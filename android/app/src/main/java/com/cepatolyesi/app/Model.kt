@@ -7,7 +7,18 @@ import org.json.JSONObject
 import java.io.File
 import java.time.LocalDate
 
-val STATUSES = listOf("Bekliyor", "Tamirde", "Hazır", "Teslim edildi")
+/**
+ * Cihaz durumları. Kayıtta sıra numarası (st) saklanır; eski kayıtlarla ve web sürümüyle uyum için
+ * yeni durumlar sona eklendi. Ekranda STATUS_ORDER sırasıyla gösterilir.
+ */
+val STATUSES = listOf("Bekliyor", "Tamirde", "Hazır", "Teslim edildi", "Parça bekliyor", "İade")
+const val ST_DELIVERED = 3
+const val ST_RETURNED = 5
+/** Ekranda gösterim sırası */
+val STATUS_ORDER = listOf(0, 1, 4, 2, 3, 5)
+/** Açık iş: henüz teslim edilmemiş ya da iade edilmemiş */
+fun isOpen(st: Int) = st != ST_DELIVERED && st != ST_RETURNED
+fun statusName(st: Int) = STATUSES[st.coerceIn(0, STATUSES.lastIndex)]
 val CAT_IN = listOf("Tamir", "Aksesuar satışı", "Diğer gelir")
 val CAT_OUT = listOf("Parça", "Kira", "Fatura", "Maaş", "Diğer gider")
 
@@ -78,7 +89,7 @@ class Store(private val file: File?) {
 
     /** Teslim: durumu "Teslim edildi" yapar; ücreti gelir, parça maliyetini gider olarak kasaya yazar. */
     fun deliver(r: Repair) {
-        val d = r.copy(st = 3)
+        val d = r.copy(st = ST_DELIVERED)
         val i = repairs.indexOfFirst { it.id == r.id }
         if (i >= 0) repairs[i] = d else repairs.add(d)
         if (r.price > 0) tx.add(Tx(uid(), "in", r.price, "Tamir", today(), r.model + " - " + r.name, r.id))
@@ -103,7 +114,7 @@ class Store(private val file: File?) {
             issue = o.optString("issue"), imei = o.optString("imei"), sup = o.optString("sup"),
             price = o.optDouble("price", 0.0).let { if (it.isNaN()) 0.0 else it },
             cost = o.optDouble("cost", 0.0).let { if (it.isNaN()) 0.0 else it },
-            st = o.optInt("st", 0).coerceIn(0, 3),
+            st = o.optInt("st", 0).coerceIn(0, STATUSES.lastIndex),
             edv = o.optJSONObject("edv")?.let { e ->
                 Edv(e.optString("imei"), e.optString("durum"), e.optString("sinif", "bilinmiyor"), e.optString("kaynak"), e.optString("tarih"), e.optString("model"))
             },

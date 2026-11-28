@@ -50,6 +50,7 @@ class PaletteTest {
         need("vurgu/kart", c.acc, c.surf, 4.5)
         need("düğme yazısı", c.onAcc, c.acc, 4.5)
         need("seçili sekme", c.st[1].first, c.st[1].second, 4.5)
+        c.st.forEachIndexed { i, (fg, bg) -> need("durum etiketi ${STATUSES[i]}", fg, bg, 4.5) }
     }
 
     @Test fun allPalettesReadable() {

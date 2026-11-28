@@ -51,7 +51,7 @@ fun Pill(text: String, fg: androidx.compose.ui.graphics.Color, bg: androidx.comp
 }
 
 @Composable
-fun StatusPill(st: Int) { val (fg, bg) = LocalColors.current.st[st.coerceIn(0, 3)]; Pill(com.cepatolyesi.app.STATUSES[st.coerceIn(0, 3)], fg, bg) }
+fun StatusPill(st: Int) { val (fg, bg) = LocalColors.current.st[st.coerceIn(0, LocalColors.current.st.lastIndex)]; Pill(com.cepatolyesi.app.statusName(st), fg, bg) }
 
 @Composable
 fun EdvPill(e: Edv) {
