@@ -1,0 +1,323 @@
+package com.cepatolyesi.app.ui
+
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Button
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.cepatolyesi.app.AppViewModel
+import com.cepatolyesi.app.CONDITIONS
+import com.cepatolyesi.app.ImeiState
+import com.cepatolyesi.app.Phone
+import com.cepatolyesi.app.amountText
+import com.cepatolyesi.app.dfmt
+import com.cepatolyesi.app.fmtPhone
+import com.cepatolyesi.app.money
+import com.cepatolyesi.app.parseAmount
+import com.cepatolyesi.app.phoneEdit
+import com.cepatolyesi.app.today
+import com.cepatolyesi.app.uid
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+
+/** Alım-Satım sekmesi: stoktaki ve satılan telefonlar */
+@Composable
+fun PhonesScreen(vm: AppViewModel, padding: PaddingValues, onOpen: (String) -> Unit) {
+    val c = LocalColors.current
+    val all = vm.store.phones
+    var flt by rememberSaveable { mutableStateOf(0) }   // 0 stokta, 1 satıldı, 2 hepsi
+    val stock = all.filter { !it.sold }
+    val month = java.time.YearMonth.now().toString()
+    val soldMonth = all.filter { it.sold && it.saleDate.startsWith(month) }
+    val list = when (flt) { 0 -> stock; 1 -> all.filter { it.sold }; else -> all.toList() }
+        .sortedByDescending { if (it.sold) it.saleDate else it.buyDate }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = padding.calculateTopPadding() + 6.dp, bottom = padding.calculateBottomPadding() + 96.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item { Text("Telefon alım-satım", style = MaterialTheme.typography.titleLarge) }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AppCard(Modifier.weight(1f)) {
+                    Text("Stokta", style = mutStyle); Text("${stock.size} telefon", fontWeight = FontWeight.Bold)
+                    Text("Alış değeri ${money(stock.sumOf { it.buyPrice })}", style = mutStyle)
+                }
+                AppCard(Modifier.weight(1f)) {
+                    Text("Bu ay satış", style = mutStyle); Text("${soldMonth.size} telefon", fontWeight = FontWeight.Bold)
+                    val k = soldMonth.sumOf { it.profit }
+                    Text("Kâr ${money(k)}", color = if (k >= 0) c.inc else c.out, fontSize = 14.sp)
+                }
+            }
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FChip("Stokta ${stock.size}", flt == 0) { flt = 0 }
+                FChip("Satıldı ${all.count { it.sold }}", flt == 1) { flt = 1 }
+                FChip("Hepsi ${all.size}", flt == 2) { flt = 2 }
+            }
+        }
+        if (list.isEmpty()) item {
+            Text(if (all.isEmpty()) "Henüz telefon yok. Sağ alttaki + ile ilk alışı kaydedin." else "Bu listede telefon yok.",
+                style = mutStyle, modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp), textAlign = TextAlign.Center)
+        }
+        items(list, key = { it.id }) { p -> PhoneCard(p) { onOpen(p.id) } }
+    }
+}
+
+@Composable
+private fun PhoneCard(p: Phone, onClick: () -> Unit) {
+    val c = LocalColors.current
+    AppCard(onClick = onClick) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(p.model, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            if (p.sold) Pill("Satıldı", c.st[2].first, c.st[2].second) else Pill("Stokta", c.st[1].first, c.st[1].second)
+        }
+        listOf(p.specs, p.condition).filter { it.isNotBlank() }.joinToString(" · ").takeIf { it.isNotEmpty() }?.let { Text(it, style = mutStyle) }
+        if (p.imei.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("IMEI ${p.imei}", style = mutStyle); p.edv?.let { Spacer(Modifier.padding(start = 6.dp)); EdvPill(it) }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Alış ${money(p.buyPrice)} · ${dfmt(p.buyDate)}", style = mutStyle)
+            if (p.sold) Text("Satış ${money(p.salePrice)}", fontWeight = FontWeight.Bold)
+        }
+        if (p.sold) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("${dfmt(p.saleDate)}${if (p.buyer.isNotBlank()) " · " + p.buyer else ""}", style = mutStyle)
+            Text("Kâr ${money(p.profit)}", color = if (p.profit >= 0) c.inc else c.out, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+/** Telefon al (id == null) ya da telefon detayı; stoktaysa satış, satıldıysa satışı geri alma */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun PhoneSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
+    val st = vm.store
+    val ctx = LocalContext.current
+    val c = LocalColors.current
+    val old = remember(id) { st.phones.firstOrNull { it.id == id } }
+    val recId = remember { old?.id ?: uid() }
+    var model by remember { mutableStateOf(old?.model ?: "") }
+    var autoModel by remember { mutableStateOf("") }
+    var specs by remember { mutableStateOf(old?.specs ?: "") }
+    var cond by remember { mutableStateOf(old?.condition ?: "") }
+    var buyPrice by remember { mutableStateOf(amountText(old?.buyPrice ?: 0.0)) }
+    var buyDate by remember { mutableStateOf(old?.buyDate ?: today()) }
+    var seller by remember { mutableStateOf(old?.seller ?: "") }
+    var sellerPhone by remember { mutableStateOf(TextFieldValue(old?.sellerPhone?.let { fmtPhone(it) } ?: "")) }
+    var sellerId by remember { mutableStateOf(old?.sellerId ?: "") }
+    var note by remember { mutableStateOf(old?.note ?: "") }
+    var toCash by remember { mutableStateOf(true) }
+    var selling by remember { mutableStateOf(false) }
+    var salePrice by remember { mutableStateOf("") }
+    var buyer by remember { mutableStateOf("") }
+    var buyerPhone by remember { mutableStateOf(TextFieldValue("")) }
+    var warranty by remember { mutableStateOf("") }
+    var pickDate by remember { mutableStateOf(false) }
+    var ask by remember { mutableStateOf<Triple<String, () -> Unit, (() -> Unit)?>?>(null) }
+    val scope = rememberCoroutineScope()
+    val imei = remember {
+        ImeiState(st, vm.tacDb, scope, solo = false, initImei = old?.imei ?: "", initEdv = old?.edv) { m ->
+            if (model.isBlank() || model == autoModel) { model = m; autoModel = m; true } else false
+        }
+    }
+    val fModel = remember { FocusRequester() }; val fPrice = remember { FocusRequester() }; val fSeller = remember { FocusRequester() }
+    val fId = remember { FocusRequester() }; val fSale = remember { FocusRequester() }
+
+    fun build(): Phone = (old ?: Phone(recId, "", "", "", "", today(), 0.0, "", "", "", "", null)).copy(
+        model = model.trim(), imei = imei.imei, specs = specs.trim(), condition = cond, buyDate = buyDate, buyPrice = parseAmount(buyPrice),
+        seller = seller.trim(), sellerPhone = sellerPhone.text.trim(), sellerId = sellerId.trim(), note = note.trim(),
+        edv = imei.edvFor(imei.imei) ?: old?.edv?.takeIf { it.imei == imei.imei },
+    )
+    fun warn(text: String, f: FocusRequester) { ask = Triple(text, { ask = null; runCatching { f.requestFocus() } }, null) }
+    fun validate(): Boolean = when {
+        model.isBlank() -> { warn("Telefonun marka/modelini yazın.", fModel); false }
+        parseAmount(buyPrice) <= 0 -> { warn("Alış fiyatını yazın.", fPrice); false }
+        seller.isBlank() -> { warn("Telefonu satan kişinin adını yazın.", fSeller); false }
+        sellerId.isNotBlank() && sellerId.filter(Char::isDigit).length != 11 -> { warn("TC kimlik numarası 11 haneli olmalı.", fId); false }
+        else -> true
+    }
+    val edvBad = imei.edv?.sinif in listOf("kapali", "kayitsiz")
+
+    ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = c.bg) {
+        Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(if (old == null) "Telefon al" else if (old.sold) "Satılan telefon" else "Stoktaki telefon", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Kapat") }
+            }
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
+                // Satılmışsa satış özeti
+                if (old?.sold == true) AppCard {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Satış: ${money(old.salePrice)}", fontWeight = FontWeight.Bold)
+                        Text("Kâr ${money(old.profit)}", color = if (old.profit >= 0) c.inc else c.out, fontWeight = FontWeight.Bold)
+                    }
+                    Text("${dfmt(old.saleDate)}${if (old.buyer.isNotBlank()) " · " + old.buyer else ""}${if (old.buyerPhone.isNotBlank()) " · " + fmtPhone(old.buyerPhone) else ""}", style = mutStyle)
+                    if (old.warranty > 0) Text("Garanti: ${old.warranty} ay (${dfmt(LocalDate.parse(old.saleDate).plusMonths(old.warranty.toLong()).toString())} tarihine kadar)", style = mutStyle)
+                }
+                Label("Telefon (marka / model)", true)
+                OutlinedTextField(model, { model = it }, Modifier.fillMaxWidth().focusRequester(fModel), singleLine = true, colors = fieldColors(), placeholder = { Text("Örn. iPhone 13 128 GB") })
+                Label("IMEI")
+                ImeiBlock(imei)
+                if (edvBad) Text("Dikkat: e-Devlet kaydı sorunlu (${imei.edv?.durum}). Bu telefonu almadan önce kontrol edin.",
+                    color = c.out, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
+                Label("Özellikler (hafıza, renk vb.)")
+                OutlinedTextField(specs, { specs = it }, Modifier.fillMaxWidth(), singleLine = true, colors = fieldColors(), placeholder = { Text("Örn. 128 GB, siyah, kutulu") })
+                Label("Kondisyon")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { CONDITIONS.forEach { k -> FChip(k, cond == k) { cond = if (cond == k) "" else k } } }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Label("Alış fiyatı (₺)", true)
+                        OutlinedTextField(buyPrice, { buyPrice = it }, Modifier.focusRequester(fPrice), singleLine = true, colors = fieldColors(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Label("Alış tarihi")
+                        OutlinedButton(onClick = { pickDate = true }, Modifier.fillMaxWidth().height(56.dp)) { Text(dfmt(buyDate)) }
+                    }
+                }
+                Label("Satan kişi", true)
+                OutlinedTextField(seller, { seller = it }, Modifier.fillMaxWidth().focusRequester(fSeller), singleLine = true, colors = fieldColors(),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Label("Satanın telefonu")
+                        PhoneField(sellerPhone) { sellerPhone = it }
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Label("TC kimlik no")
+                        OutlinedTextField(sellerId, { sellerId = it.filter(Char::isDigit).take(11) }, Modifier.focusRequester(fId), singleLine = true, colors = fieldColors(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    }
+                }
+                Label("Not")
+                OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), minLines = 2, colors = fieldColors())
+                if (old == null) Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { Text("Alışı kasaya gider yaz"); Text("Kasa’ya “Telefon alışı” olarak eklenir.", style = mutStyle) }
+                    Switch(toCash, { toCash = it })
+                }
+
+                // Satış bilgileri
+                if (selling) AppCard(Modifier.padding(top = 12.dp)) {
+                    Text("Satış", fontWeight = FontWeight.Bold)
+                    Label("Satış fiyatı (₺)", true)
+                    OutlinedTextField(salePrice, { salePrice = it }, Modifier.fillMaxWidth().focusRequester(fSale), singleLine = true, colors = fieldColors(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                    parseAmount(salePrice).takeIf { it > 0 }?.let { sp ->
+                        val k = sp - parseAmount(buyPrice)
+                        Text("Kâr: ${money(k)}", color = if (k >= 0) c.inc else c.out, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
+                    }
+                    Label("Alan kişi")
+                    OutlinedTextField(buyer, { buyer = it }, Modifier.fillMaxWidth(), singleLine = true, colors = fieldColors(), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.weight(1f)) { Label("Alanın telefonu"); PhoneField(buyerPhone) { buyerPhone = it } }
+                        Column(Modifier.weight(1f)) {
+                            Label("Garanti (ay)")
+                            OutlinedTextField(warranty, { warranty = it.filter(Char::isDigit).take(2) }, singleLine = true, colors = fieldColors(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                        }
+                    }
+                    Button(modifier = Modifier.padding(top = 10.dp), onClick = {
+                        val price = parseAmount(salePrice)
+                        if (price <= 0) { warn("Satış fiyatını yazın.", fSale); return@Button }
+                        if (!validate()) return@Button
+                        ask = Triple("${model.trim()} ${money(price)} fiyatla satılsın mı? Satış Kasa’ya gelir olarak eklenir.", {
+                            ask = null
+                            st.sellPhone(build(), price, buyer.trim(), buyerPhone.text.trim(), warranty.toIntOrNull() ?: 0)
+                            onClose()
+                        }, { ask = null })
+                    }) { Text("Satışı kaydet", fontWeight = FontWeight.Bold) }
+                }
+
+                FlowRow(Modifier.padding(top = 16.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = {
+                        if (!validate()) return@Button
+                        val p = build()
+                        if (old == null) {
+                            val save = { st.buyPhone(p, toCash); onClose() }
+                            if (edvBad) ask = Triple("e-Devlet kaydı sorunlu bir telefonu almak üzeresiniz (${imei.edv?.durum}). Yine de kaydedilsin mi?", { ask = null; save() }, { ask = null })
+                            else save()
+                        } else { st.upsertPhone(p); onClose() }
+                    }) { Text(if (old == null) "Alışı kaydet" else "Kaydet", fontWeight = FontWeight.Bold) }
+                    if (old != null && !old.sold && !selling) OutlinedButton(onClick = { selling = true }) { Text("Sat") }
+                    if (old?.sold == true) OutlinedButton(onClick = {
+                        ask = Triple("Satış geri alınsın mı? Telefon stoğa döner, Kasa’daki satış geliri silinir.", { ask = null; st.undoSale(old); onClose() }, { ask = null })
+                    }) { Text("Satışı geri al") }
+                    val callTo = sellerPhone.text.ifBlank { null }
+                    if (old != null && callTo != null) OutlinedButton(onClick = {
+                        runCatching { ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + callTo.filter { it.isDigit() || it == '+' }))) }
+                    }) { Text("Satanı ara") }
+                    if (old != null) OutlinedButton(onClick = {
+                        ask = Triple("Bu telefon kaydı silinsin mi? Kasa kayıtları silinmez.", { ask = null; st.deletePhone(old.id); onClose() }, { ask = null })
+                    }) { Text("Sil", color = c.out) }
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+        }
+    }
+    if (pickDate) {
+        val ds = rememberDatePickerState(initialSelectedDateMillis = LocalDate.parse(buyDate).atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli())
+        DatePickerDialog(onDismissRequest = { pickDate = false },
+            confirmButton = { TextButton(onClick = { ds.selectedDateMillis?.let { buyDate = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString() }; pickDate = false }) { Text("Tamam") } },
+            dismissButton = { TextButton(onClick = { pickDate = false }) { Text("Vazgeç") } }) { DatePicker(ds) }
+    }
+    ask?.let { (t, yes, no) -> AskDialog(t, yes, no) }
+}
+
+/** Telefon numarası kutusu: başa 0, 0532 123 45 67 biçimi */
+@Composable
+fun PhoneField(value: TextFieldValue, onChange: (TextFieldValue) -> Unit) {
+    OutlinedTextField(value, { v -> val (t, cur) = phoneEdit(value.text, v.text, v.selection.end); onChange(TextFieldValue(t, TextRange(cur))) },
+        Modifier.fillMaxWidth().onFocusChanged { f ->
+            if (f.isFocused && value.text.isEmpty()) onChange(TextFieldValue("0", TextRange(1)))
+            if (!f.isFocused && value.text.trim() == "0") onChange(TextFieldValue(""))
+        }, singleLine = true, colors = fieldColors(), placeholder = { Text("0532 …") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
+}

@@ -232,6 +232,18 @@ fun SummaryScreen(vm: AppViewModel, padding: PaddingValues) {
             }
         }
         item {
+            // Alım-satım: stok ve bu ayki satış kârı
+            val stock = vm.store.phones.filter { !it.sold }
+            val sold = vm.store.phones.filter { it.sold && inMonth(it.saleDate, vm.month) }
+            AppCard {
+                Text("Telefon alım-satım", style = mutStyle)
+                Text("${sold.size} telefon satıldı", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                val k = sold.sumOf { it.profit }
+                Text("Satış kârı ${money(k)}", color = if (k >= 0) c.inc else c.out, fontWeight = FontWeight.Bold)
+                Text("Stokta ${stock.size} telefon · alış değeri ${money(stock.sumOf { it.buyPrice })}", style = mutStyle)
+            }
+        }
+        item {
             AppCard {
                 Text("Gider dağılımı", fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 6.dp))
                 if (cats.isEmpty()) Text("Bu ay gider yok.", style = mutStyle)

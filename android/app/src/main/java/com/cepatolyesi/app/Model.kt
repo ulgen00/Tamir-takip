@@ -19,8 +19,12 @@ val STATUS_ORDER = listOf(0, 1, 4, 2, 3, 5)
 /** Açık iş: henüz teslim edilmemiş ya da iade edilmemiş */
 fun isOpen(st: Int) = st != ST_DELIVERED && st != ST_RETURNED
 fun statusName(st: Int) = STATUSES[st.coerceIn(0, STATUSES.lastIndex)]
-val CAT_IN = listOf("Tamir", "Aksesuar satışı", "Diğer gelir")
-val CAT_OUT = listOf("Parça", "Kira", "Fatura", "Maaş", "Diğer gider")
+val CAT_IN = listOf("Tamir", "Telefon satışı", "Aksesuar satışı", "Diğer gelir")
+val CAT_OUT = listOf("Parça", "Telefon alışı", "Kira", "Fatura", "Maaş", "Diğer gider")
+const val CAT_PHONE_SALE = "Telefon satışı"
+const val CAT_PHONE_BUY = "Telefon alışı"
+/** Alınan ikinci el telefonun kondisyonu */
+val CONDITIONS = listOf("Sıfır", "Çok iyi", "İyi", "Orta", "Kötü", "Arızalı")
 
 /** e-Devlet IMEI kaydı sonucu. sinif: kayitli / kayitsiz / kapali / bilinmiyor */
 data class Edv(val imei: String, val durum: String, val sinif: String, val kaynak: String, val tarih: String, val model: String)
@@ -30,6 +34,20 @@ data class Repair(
     val issue: String, val imei: String, val sup: String, val price: Double, val cost: Double,
     val st: Int, val edv: Edv?,
 )
+
+/**
+ * Alım-satım: dükkana alınan (ikinci el) telefon. Satılınca sold=true ve satış bilgileri dolar.
+ * sellerId: satıcının TC kimlik numarası (isteğe bağlı). warranty: satışta verilen garanti (ay).
+ */
+data class Phone(
+    val id: String, val model: String, val imei: String, val specs: String, val condition: String,
+    val buyDate: String, val buyPrice: Double, val seller: String, val sellerPhone: String, val sellerId: String,
+    val note: String, val edv: Edv?,
+    val sold: Boolean = false, val saleDate: String = "", val salePrice: Double = 0.0,
+    val buyer: String = "", val buyerPhone: String = "", val warranty: Int = 0,
+) {
+    val profit: Double get() = salePrice - buyPrice
+}
 
 data class Tx(val id: String, val type: String, val amt: Double, val cat: String, val date: String, val note: String, val rid: String?)
 
@@ -43,6 +61,8 @@ fun today(): String = LocalDate.now().toString()
 class Store(private val file: File?) {
     val repairs = mutableStateListOf<Repair>()
     val tx = mutableStateListOf<Tx>()
+    /** Alım-satım telefonları */
+    val phones = mutableStateListOf<Phone>()
     /** IMEI'nin ilk 8 hanesi -> bu dükkanda kaydedilen model adı */
     val tac = mutableStateMapOf<String, String>()
 
@@ -61,6 +81,7 @@ class Store(private val file: File?) {
     fun toJson(): String = JSONObject().apply {
         put("repairs", JSONArray().apply { repairs.forEach { put(it.toJson()) } })
         put("tx", JSONArray().apply { tx.forEach { put(it.toJson()) } })
+        put("phones", JSONArray().apply { phones.forEach { put(it.toJson()) } })
         put("tac", JSONObject().apply { tac.forEach { (k, v) -> put(k, v) } })
     }.toString()
 
@@ -71,9 +92,12 @@ class Store(private val file: File?) {
         val t = o.optJSONArray("tx") ?: JSONArray()
         val newR = (0 until r.length()).map { repairOf(r.getJSONObject(it)) }
         val newT = (0 until t.length()).map { txOf(t.getJSONObject(it)) }
+        val ph = o.optJSONArray("phones") ?: JSONArray()
+        val newP = (0 until ph.length()).map { phoneOf(ph.getJSONObject(it)) }
         val tc = o.optJSONObject("tac")
         repairs.clear(); repairs.addAll(newR)
         tx.clear(); tx.addAll(newT)
+        phones.clear(); phones.addAll(newP)
         tac.clear(); tc?.keys()?.forEach { k -> tac[k] = tc.optString(k) }
     }
 
@@ -86,6 +110,33 @@ class Store(private val file: File?) {
     fun deleteRepair(id: String) { repairs.removeAll { it.id == id }; save() }
     fun upsertTx(t: Tx) { val i = tx.indexOfFirst { it.id == t.id }; if (i >= 0) tx[i] = t else tx.add(t); save() }
     fun deleteTx(id: String) { tx.removeAll { it.id == id }; save() }
+
+    // ---- Alım-satım ----
+    fun upsertPhone(p: Phone) {
+        val i = phones.indexOfFirst { it.id == p.id }
+        if (i >= 0) phones[i] = p else phones.add(p)
+        if (p.imei.length >= 8 && p.model.isNotBlank()) tac[p.imei.take(8)] = p.model
+        save()
+    }
+    /** Yeni alış: telefonu stoğa ekler; toCash ise alış fiyatını kasaya gider yazar */
+    fun buyPhone(p: Phone, toCash: Boolean) {
+        upsertPhone(p)
+        if (toCash && p.buyPrice > 0) { tx.add(Tx(uid(), "out", p.buyPrice, CAT_PHONE_BUY, p.buyDate, p.model + if (p.seller.isNotBlank()) " - " + p.seller else "", p.id)); save() }
+    }
+    /** Satış: telefonu satıldı yapar, satış fiyatını kasaya gelir yazar */
+    fun sellPhone(p: Phone, price: Double, buyer: String, buyerPhone: String, warranty: Int, date: String = today()) {
+        val s = p.copy(sold = true, saleDate = date, salePrice = price, buyer = buyer, buyerPhone = buyerPhone, warranty = warranty)
+        upsertPhone(s)
+        if (price > 0) tx.add(Tx(uid(), "in", price, CAT_PHONE_SALE, date, p.model + if (buyer.isNotBlank()) " - " + buyer else "", p.id))
+        save()
+    }
+    /** Satışı geri al: telefon stoğa döner, kasadaki satış geliri silinir */
+    fun undoSale(p: Phone) {
+        upsertPhone(p.copy(sold = false, saleDate = "", salePrice = 0.0, buyer = "", buyerPhone = "", warranty = 0))
+        tx.removeAll { it.rid == p.id && it.cat == CAT_PHONE_SALE }
+        save()
+    }
+    fun deletePhone(id: String) { phones.removeAll { it.id == id }; save() }
 
     /** Teslim: durumu "Teslim edildi" yapar; ücreti gelir, parça maliyetini gider olarak kasaya yazar. */
     fun deliver(r: Repair) {
@@ -105,6 +156,25 @@ class Store(private val file: File?) {
                 put("imei", e.imei); put("durum", e.durum); put("sinif", e.sinif); put("kaynak", e.kaynak); put("tarih", e.tarih); put("model", e.model)
             }) }
         }
+        fun Edv.toJson() = JSONObject().apply {
+            put("imei", imei); put("durum", durum); put("sinif", sinif); put("kaynak", kaynak); put("tarih", tarih); put("model", model)
+        }
+        fun edvOf(e: JSONObject) = Edv(e.optString("imei"), e.optString("durum"), e.optString("sinif", "bilinmiyor"), e.optString("kaynak"), e.optString("tarih"), e.optString("model"))
+        fun Phone.toJson() = JSONObject().apply {
+            put("id", id); put("model", model); put("imei", imei); put("specs", specs); put("condition", condition)
+            put("buyDate", buyDate); put("buyPrice", buyPrice); put("seller", seller); put("sellerPhone", sellerPhone); put("sellerId", sellerId)
+            put("note", note); edv?.let { put("edv", it.toJson()) }
+            put("sold", sold); put("saleDate", saleDate); put("salePrice", salePrice); put("buyer", buyer); put("buyerPhone", buyerPhone); put("warranty", warranty)
+        }
+        private fun num(o: JSONObject, k: String) = o.optDouble(k, 0.0).let { if (it.isNaN()) 0.0 else it }
+        fun phoneOf(o: JSONObject) = Phone(
+            id = o.optString("id").ifEmpty { uid() }, model = o.optString("model"), imei = o.optString("imei"), specs = o.optString("specs"),
+            condition = o.optString("condition"), buyDate = o.optString("buyDate").ifEmpty { today() }, buyPrice = num(o, "buyPrice"),
+            seller = o.optString("seller"), sellerPhone = o.optString("sellerPhone"), sellerId = o.optString("sellerId"), note = o.optString("note"),
+            edv = o.optJSONObject("edv")?.let { edvOf(it) },
+            sold = o.optBoolean("sold"), saleDate = o.optString("saleDate"), salePrice = num(o, "salePrice"),
+            buyer = o.optString("buyer"), buyerPhone = o.optString("buyerPhone"), warranty = o.optInt("warranty"),
+        )
         fun Tx.toJson() = JSONObject().apply {
             put("id", id); put("type", type); put("amt", amt); put("cat", cat); put("date", date); put("note", note); rid?.let { put("rid", it) }
         }

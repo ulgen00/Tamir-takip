@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.DrawerValue
@@ -66,14 +67,15 @@ import kotlinx.coroutines.launch
 
 enum class Tab(val title: String, val short: String, val icon: ImageVector) {
     REPAIRS("Tamir", "Tamir", Icons.Filled.Build),
+    PHONES("Alım-Satım", "Al-Sat", Icons.Filled.PhoneAndroid),
     CASH("Kasa", "Kasa", Icons.Filled.AccountBalanceWallet),
     SUM("Özet", "Özet", Icons.Filled.BarChart),
     IMEI("IMEI Sorgula", "IMEI", Icons.Filled.QrCodeScanner),
     SETTINGS("Ayarlar", "Ayarlar", Icons.Filled.Settings),
 }
 
-/** Açık olan alttan form: (hangi form, kayıt id'si ya da null = yeni) */
-private data class SheetReq(val tx: Boolean, val id: String?)
+/** Açık olan alttan form: kind 0 cihaz (tamir), 1 kasa kaydı, 2 alım-satım telefonu; id null = yeni */
+private data class SheetReq(val kind: Int, val id: String?)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -81,8 +83,8 @@ fun AppRoot(vm: AppViewModel, dark: Boolean) {
     val c = LocalColors.current
     var tab by rememberSaveable { mutableStateOf(Tab.REPAIRS) }
     var sheet by rememberSaveable(stateSaver = androidx.compose.runtime.saveable.listSaver(
-        save = { s -> if (s == null) emptyList() else listOf(s.tx, s.id ?: "") },
-        restore = { l -> if (l.isEmpty()) null else SheetReq(l[0] as Boolean, (l[1] as String).ifEmpty { null }) },
+        save = { s -> if (s == null) emptyList() else listOf(s.kind, s.id ?: "") },
+        restore = { l -> if (l.isEmpty()) null else SheetReq(l[0] as Int, (l[1] as String).ifEmpty { null }) },
     )) { mutableStateOf<SheetReq?>(null) }
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -115,8 +117,8 @@ fun AppRoot(vm: AppViewModel, dark: Boolean) {
                 }
             },
             floatingActionButton = {
-                if (tab == Tab.REPAIRS || tab == Tab.CASH) FloatingActionButton(onClick = { sheet = SheetReq(tab == Tab.CASH, null) }, containerColor = c.acc, contentColor = c.onAcc, shape = CircleShape) {
-                    Icon(Icons.Filled.Add, "Yeni kayıt ekle")
+                if (tab == Tab.REPAIRS || tab == Tab.CASH || tab == Tab.PHONES) FloatingActionButton(onClick = { sheet = SheetReq(when (tab) { Tab.CASH -> 1; Tab.PHONES -> 2; else -> 0 }, null) }, containerColor = c.acc, contentColor = c.onAcc, shape = CircleShape) {
+                    Icon(Icons.Filled.Add, if (tab == Tab.PHONES) "Telefon al" else "Yeni kayıt ekle")
                 }
             },
         ) { padding ->
@@ -126,8 +128,9 @@ fun AppRoot(vm: AppViewModel, dark: Boolean) {
                 (slideInHorizontally(tween(320)) { it / 12 * dir } + fadeIn(tween(320))) togetherWith fadeOut(tween(120))
             }) { t ->
                 when (t) {
-                    Tab.REPAIRS -> RepairsScreen(vm, padding) { sheet = SheetReq(false, it) }
-                    Tab.CASH -> CashScreen(vm, padding) { sheet = SheetReq(true, it) }
+                    Tab.REPAIRS -> RepairsScreen(vm, padding) { sheet = SheetReq(0, it) }
+                    Tab.PHONES -> PhonesScreen(vm, padding) { sheet = SheetReq(2, it) }
+                    Tab.CASH -> CashScreen(vm, padding) { sheet = SheetReq(1, it) }
                     Tab.SUM -> SummaryScreen(vm, padding)
                     Tab.IMEI -> ImeiScreen(vm, padding)
                     Tab.SETTINGS -> SettingsScreen(vm, padding)
@@ -155,7 +158,7 @@ fun AppRoot(vm: AppViewModel, dark: Boolean) {
     )
 
     sheet?.let { s ->
-        if (s.tx) TxSheet(vm, s.id) { sheet = null } else RepairSheet(vm, s.id) { sheet = null }
+        when (s.kind) { 1 -> TxSheet(vm, s.id) { sheet = null }; 2 -> PhoneSheet(vm, s.id) { sheet = null }; else -> RepairSheet(vm, s.id) { sheet = null } }
     }
 }
 
