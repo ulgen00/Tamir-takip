@@ -510,6 +510,7 @@ private fun PrinterSection(vm: AppViewModel, say: (String) -> Unit) {
     val cfg = vm.printer
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
+    var busyKind by remember { mutableStateOf<com.cepatolyesi.app.LabelKind?>(null) }
     var scanning by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf(0f) }
     var found by remember { mutableStateOf(emptyList<PrinterScan.Found>()) }
@@ -608,15 +609,25 @@ private fun PrinterSection(vm: AppViewModel, say: (String) -> Unit) {
             if (sale) SwitchRow("Satış etiketinde IMEI'yi sansürle", "İlk 3 ve son 3 hane görünür, aradakiler * olur (356*********519). Barkoda da sansürlü hali basılır.",
                 vm.maskSaleImei) { vm.updateMaskSaleImei(it) }
         }
-        OutlinedButton(enabled = !busy, modifier = Modifier.padding(top = 8.dp), onClick = {
-            busy = true
-            scope.launch {
-                val k = if (vm.showTech) com.cepatolyesi.app.LabelKind.REPAIR else com.cepatolyesi.app.LabelKind.SALE
-                val err = LabelPrinter.print(sampleData(k, vm.shopTitle, vm.maskSaleImei), vm.printer, vm.templateFor(k))
-                busy = false
-                say(err ?: "Deneme etiketi yazıcıya gönderildi.")
+        // Deneme etiketi: tamir ya da satış etiketi örnek kayıtla basılır (kapalı bölümünki gösterilmez)
+        Text("Deneme etiketi", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
+        Text("Örnek bir kayıtla, şu anki tasarımla basılır.", style = mutStyle)
+        Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (k in listOfNotNull(com.cepatolyesi.app.LabelKind.REPAIR.takeIf { vm.showTech }, com.cepatolyesi.app.LabelKind.SALE.takeIf { vm.showSales })) {
+                val sale = k == com.cepatolyesi.app.LabelKind.SALE
+                OutlinedButton(enabled = busyKind == null, onClick = {
+                    busyKind = k
+                    scope.launch {
+                        val err = LabelPrinter.print(sampleData(k, vm.shopTitle, vm.maskSaleImei), vm.printer, vm.templateFor(k))
+                        busyKind = null
+                        say(err ?: if (sale) "Satış deneme etiketi yazıcıya gönderildi." else "Tamir deneme etiketi yazıcıya gönderildi.")
+                    }
+                }) {
+                    Icon(Icons.Filled.Print, null, Modifier.padding(end = 6.dp))
+                    Text(if (busyKind == k) "Gönderiliyor…" else if (sale) "Satış etiketi" else "Tamir etiketi")
+                }
             }
-        }) { Text(if (busy) "Gönderiliyor…" else "Deneme etiketi yazdır") }
+        }
     }
     }
 }
