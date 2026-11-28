@@ -111,11 +111,51 @@ class Store(private val file: File?) {
         if (f.exists()) runCatching { fromJson(f.readText()) }
     }
 
+    /** Her kayıttan sonra çağrılır (online eşitlemeyi tetikler) */
+    var onChange: (() -> Unit)? = null
+    private var muted = false
+
     fun save() {
-        val f = file ?: return
-        val tmp = File(f.parentFile, f.name + ".tmp")
-        tmp.writeText(toJson())
-        tmp.renameTo(f)
+        val f = file
+        if (f != null) {
+            val tmp = File(f.parentFile, f.name + ".tmp")
+            tmp.writeText(toJson())
+            tmp.renameTo(f)
+        }
+        if (!muted) onChange?.invoke()
+    }
+
+    // ---- Online eşitleme ----
+    /** Koleksiyon -> kayıt kimliği -> JSON metni (sunucuya gönderilen biçim) */
+    fun snapshot(): Map<String, Map<String, String>> = linkedMapOf(
+        "repairs" to repairs.associate { it.id to it.toJson().toString() },
+        "tx" to tx.associate { it.id to it.toJson().toString() },
+        "phones" to phones.associate { it.id to it.toJson().toString() },
+        "stock" to stock.associate { it.id to it.toJson().toString() },
+        "stockLog" to stockLog.associate { it.id to it.toJson().toString() },
+        "tac" to tac.entries.associate { it.key to JSONObject.quote(it.value) },
+    )
+    fun isEmptyData() = repairs.isEmpty() && tx.isEmpty() && phones.isEmpty() && stock.isEmpty() && stockLog.isEmpty()
+
+    /** Sunucudan gelen kayıtları yazar (d == null: silindi). Yan etkisi yoktur (stok düşme vb. yapılmaz), eşitlemeyi tetiklemez. */
+    fun applyRemote(changes: List<Triple<String, String, String?>>) {
+        fun <T> put(list: MutableList<T>, id: String, idOf: (T) -> String, v: T?) {
+            val i = list.indexOfFirst { idOf(it) == id }
+            if (v == null) { if (i >= 0) list.removeAt(i) } else if (i >= 0) list[i] = v else list.add(v)
+        }
+        for ((c, id, d) in changes) runCatching {
+            val o = if (d == null || c == "tac") null else JSONObject(d)
+            when (c) {
+                "repairs" -> put(repairs, id, { it.id }, o?.let { repairOf(it) })
+                "tx" -> put(tx, id, { it.id }, o?.let { txOf(it) })
+                "phones" -> put(phones, id, { it.id }, o?.let { phoneOf(it) })
+                "stock" -> put(stock, id, { it.id }, o?.let { stockOf(it) })
+                "stockLog" -> put(stockLog, id, { it.id }, o?.let { moveOf(it) })
+                "tac" -> if (d == null) tac.remove(id) else tac[id] = org.json.JSONTokener(d).nextValue().toString()
+            }
+        }
+        muted = true
+        try { save() } finally { muted = false }
     }
 
     fun toJson(): String = JSONObject().apply {

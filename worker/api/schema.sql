@@ -1,0 +1,55 @@
+-- Cep Atölyesi online sistem veritabanı (Cloudflare D1 / SQLite)
+
+CREATE TABLE IF NOT EXISTS shops (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  created INTEGER NOT NULL
+);
+
+-- Kullanıcılar: dükkan sahibi (owner) ve çalışanlar (staff). Şifre PBKDF2-SHA256 ile saklanır.
+CREATE TABLE IF NOT EXISTS users (
+  id TEXT PRIMARY KEY,
+  shop_id TEXT NOT NULL REFERENCES shops(id),
+  username TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL DEFAULT '',
+  role TEXT NOT NULL,
+  hash TEXT NOT NULL,
+  salt TEXT NOT NULL,
+  iter INTEGER NOT NULL,
+  created INTEGER NOT NULL,
+  fails INTEGER NOT NULL DEFAULT 0,
+  locked_until INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS users_shop ON users(shop_id);
+
+-- Oturumlar: istemcide rastgele anahtar, burada yalnızca SHA-256 özeti tutulur
+CREATE TABLE IF NOT EXISTS sessions (
+  token_hash TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  shop_id TEXT NOT NULL,
+  created INTEGER NOT NULL,
+  last_used INTEGER NOT NULL,
+  expires INTEGER NOT NULL,
+  device TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
+
+-- Her dükkanın değişiklik sayacı: her kayıt değişikliği bir sonraki numarayı alır
+CREATE TABLE IF NOT EXISTS meta (
+  shop_id TEXT PRIMARY KEY,
+  seq INTEGER NOT NULL DEFAULT 0
+);
+
+-- Kayıtlar: tamir, kasa, telefon, stok... her biri JSON metin; silinen kayıt deleted=1 olarak kalır
+CREATE TABLE IF NOT EXISTS records (
+  shop_id TEXT NOT NULL,
+  coll TEXT NOT NULL,
+  id TEXT NOT NULL,
+  data TEXT,
+  deleted INTEGER NOT NULL DEFAULT 0,
+  seq INTEGER NOT NULL,
+  updated_by TEXT NOT NULL DEFAULT '',
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (shop_id, coll, id)
+);
+CREATE INDEX IF NOT EXISTS records_seq ON records(shop_id, seq);

@@ -25,6 +25,10 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.CloudSync
+import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Menu
@@ -114,7 +118,7 @@ fun AppRoot(vm: AppViewModel, dark: Boolean) {
                         if (drawerMode) OutlinedIconButton(onClick = { scope.launch { drawer.open() } }, Modifier.padding(start = 8.dp),
                             shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, c.line)) { Icon(Icons.Filled.Menu, "Seçenekler") }
                     },
-                    actions = { ThemeSwitch(dark) { vm.updateTheme(it) } },
+                    actions = { if (vm.account != null) SyncButton(vm); ThemeSwitch(dark) { vm.updateTheme(it) } },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = c.bg, scrolledContainerColor = c.bg),
                 )
             },
@@ -187,4 +191,18 @@ private fun ThemeSwitch(dark: Boolean, onSet: (ThemeMode) -> Unit) {
             if (mode == ThemeMode.LIGHT) Spacer(Modifier.width(2.dp))
         }
     }
+}
+
+/** Üst çubukta eşitleme durumu: dokununca hemen eşitler */
+@Composable
+private fun SyncButton(vm: AppViewModel) {
+    val c = LocalColors.current
+    val scope = rememberCoroutineScope()
+    val (icon, label, tint) = when {
+        vm.syncBusy -> Triple(Icons.Filled.CloudSync, "Eşitleniyor", c.mut)
+        vm.syncError.isNotEmpty() -> Triple(Icons.Filled.CloudOff, "Eşitlenemedi: ${vm.syncError}", c.out)
+        vm.syncPending > 0 -> Triple(Icons.Filled.CloudUpload, "${vm.syncPending} değişiklik gönderilecek", c.mut)
+        else -> Triple(Icons.Filled.CloudDone, "Eşitlendi", c.inc)
+    }
+    IconButton(onClick = { scope.launch { vm.syncNow() } }) { Icon(icon, label, tint = tint) }
 }

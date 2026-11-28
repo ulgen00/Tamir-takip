@@ -1,0 +1,166 @@
+package com.cepatolyesi.app
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlin.coroutines.CoroutineContext
+
+/** Online sistemin adresi (Cloudflare Worker + D1, worker/api) */
+const val API_BASE = "https://cep-atolyesi-api.hvt8b9y5zt.workers.dev"
+
+/** Giriş yapmış kullanıcı */
+data class Account(
+    val token: String, val userId: String, val username: String, val name: String, val role: String,
+    val shopId: String, val shopName: String,
+) {
+    val isOwner get() = role == "owner"
+}
+
+data class TeamUser(val id: String, val username: String, val name: String, val role: String)
+
+/** Sunucunun Türkçe hata mesajı; code 0 = internete ulaşılamadı */
+class ApiError(message: String, val code: Int) : Exception(message)
+
+/** Sunucu istemcisi. Hatalarda ApiError atar (mesaj kullanıcıya gösterilebilir). */
+class Api(private val base: String) {
+    private fun call(method: String, path: String, body: JSONObject?, token: String?): JSONObject {
+        val c = try { URL(base.trimEnd('/') + path).openConnection() as HttpURLConnection } catch (e: Exception) { throw ApiError("Sunucu adresi hatalı.", 0) }
+        try {
+            c.requestMethod = method
+            c.connectTimeout = 15000; c.readTimeout = 30000
+            c.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            c.setRequestProperty("User-Agent", "CepAtolyesi-Android")
+            token?.let { c.setRequestProperty("Authorization", "Bearer $it") }
+            if (body != null) { c.doOutput = true; c.outputStream.use { it.write(body.toString().toByteArray()) } }
+            val code = c.responseCode
+            val text = (if (code in 200..299) c.inputStream else c.errorStream)?.use { it.readBytes().decodeToString() } ?: ""
+            val o = runCatching { JSONObject(text) }.getOrNull()
+            if (code !in 200..299) throw ApiError(o?.optString("error")?.ifEmpty { null } ?: "Sunucu hatası ($code).", code)
+            return o ?: throw ApiError("Sunucudan beklenmeyen yanıt.", code)
+        } catch (e: IOException) {
+            throw ApiError("İnternete bağlanılamadı. Bağlantıyı kontrol edin.", 0)
+        } finally { c.disconnect() }
+    }
+
+    private fun account(o: JSONObject, token: String? = null): Account {
+        val u = o.getJSONObject("user"); val s = o.getJSONObject("shop")
+        return Account(token ?: o.getString("token"), u.getString("id"), u.getString("username"), u.optString("name"), u.getString("role"), s.getString("id"), s.getString("name"))
+    }
+
+    fun register(shopName: String, username: String, password: String, name: String, device: String) =
+        account(call("POST", "/api/register", JSONObject().put("shopName", shopName).put("username", username).put("password", password).put("name", name).put("device", device), null))
+    fun login(username: String, password: String, device: String) =
+        account(call("POST", "/api/login", JSONObject().put("username", username).put("password", password).put("device", device), null))
+    fun me(token: String) = account(call("GET", "/api/me", null, token), token)
+    fun logout(token: String) { call("POST", "/api/logout", null, token) }
+    fun changePassword(token: String, old: String, new: String) { call("POST", "/api/password", JSONObject().put("old", old).put("new", new), token) }
+    fun users(token: String): List<TeamUser> = call("GET", "/api/users", null, token).getJSONArray("users").let { a ->
+        (0 until a.length()).map { a.getJSONObject(it).let { u -> TeamUser(u.getString("id"), u.getString("username"), u.optString("name"), u.getString("role")) } }
+    }
+    fun addUser(token: String, username: String, password: String, name: String) {
+        call("POST", "/api/users", JSONObject().put("username", username).put("password", password).put("name", name), token)
+    }
+    fun deleteUser(token: String, id: String) { call("DELETE", "/api/users/$id", null, token) }
+    fun resetPassword(token: String, id: String, password: String) { call("POST", "/api/users/$id/password", JSONObject().put("password", password), token) }
+
+    data class SyncResult(val seq: Long, val changes: List<Triple<String, String, String?>>, val more: Boolean)
+    fun sync(token: String, since: Long, changes: List<Triple<String, String, String?>>): SyncResult {
+        val o = call("POST", "/api/sync", JSONObject().put("since", since).put("changes", JSONArray().apply {
+            changes.forEach { (c, i, d) -> put(JSONObject().put("c", c).put("i", i).put("d", d ?: JSONObject.NULL)) }
+        }), token)
+        val a = o.getJSONArray("changes")
+        return SyncResult(o.getLong("seq"), (0 until a.length()).map { k ->
+            a.getJSONObject(k).let { Triple(it.getString("c"), it.getString("i"), if (it.isNull("d")) null else it.getString("d")) }
+        }, o.optBoolean("more"))
+    }
+}
+
+/**
+ * Kayıt kayıt eşitleme. Telefondaki kayıtlar, sunucuyla en son eşit oldukları haliyle (base) karşılaştırılır:
+ * farklı olanlar ve silinenler gönderilir, sunucudaki yeniler alınır. İnternet yokken değişiklikler telefonda
+ * birikir, bağlantı gelince gönderilir. base ve son numara (since) dosyada tutulur; uygulama kapansa da kaybolmaz.
+ */
+class SyncEngine(private val store: Store, private val stateFile: File, private val ui: CoroutineContext = Dispatchers.Main) {
+    private var shopId = ""
+    var since = 0L; private set
+    private var base = mutableMapOf<String, MutableMap<String, String>>()
+
+    init { load() }
+
+    private fun load() = runCatching {
+        if (!stateFile.exists()) return@runCatching
+        val o = JSONObject(stateFile.readText())
+        shopId = o.optString("shop"); since = o.optLong("since")
+        val b = o.getJSONObject("base")
+        b.keys().forEach { c -> val m = b.getJSONObject(c); base[c] = m.keys().asSequence().associateWith { m.getString(it) }.toMutableMap() }
+    }
+    private fun persist() {
+        val o = JSONObject().put("shop", shopId).put("since", since).put("base", JSONObject().apply {
+            base.forEach { (c, m) -> put(c, JSONObject().apply { m.forEach { (k, v) -> put(k, v) } }) }
+        })
+        val tmp = File(stateFile.parentFile, stateFile.name + ".tmp"); tmp.writeText(o.toString()); tmp.renameTo(stateFile)
+    }
+
+    /** Bu telefondaki eşitleme bilgisi başka bir dükkana aitse (ya da hiç yoksa) sıfırdan başlar */
+    fun bind(shop: String) { if (shop != shopId) { shopId = shop; since = 0; base.clear(); persist() } }
+    fun boundShop() = shopId
+    /** Çıkışta: eşitleme bilgisini siler */
+    fun reset() { shopId = ""; since = 0; base.clear(); stateFile.delete() }
+
+    /** Gönderilmeyi bekleyen değişiklikler */
+    fun pending(snap: Map<String, Map<String, String>> = store.snapshot()): List<Triple<String, String, String?>> {
+        val out = ArrayList<Triple<String, String, String?>>()
+        for ((c, m) in snap) {
+            val b = base[c] ?: emptyMap()
+            for ((id, d) in m) if (b[id] != d) out.add(Triple(c, id, d))
+            for (id in b.keys) if (id !in m) out.add(Triple(c, id, null))
+        }
+        return out
+    }
+
+    /** Bir eşitleme turu: bekleyenleri parça parça gönderir, sunucudaki yenileri alır. Hata ApiError olarak atılır. */
+    suspend fun run(api: Api, token: String): Int {
+        var received = 0
+        var queue = withContext(ui) { pending() }
+        var first = true
+        while (true) {
+            val chunk = queue.take(CHUNK); queue = queue.drop(CHUNK)
+            val res = withContext(Dispatchers.IO) { api.sync(token, since, chunk) }
+            val waiting = queue.mapTo(HashSet()) { it.first + "\u0000" + it.second }
+            withContext(ui) {
+                for ((c, i, d) in chunk) setBase(c, i, d)
+                // Henüz gönderilmemiş yerel değişikliğin üstüne yazılmaz; sıradaki parçada gönderilir
+                val incoming = res.changes.filter { (c, i, _) -> c + "\u0000" + i !in waiting }
+                val mine = chunk.associate { (c, i, d) -> c + "\u0000" + i to d }
+                val foreign = incoming.filter { (c, i, d) -> !(mine.containsKey(c + "\u0000" + i) && mine[c + "\u0000" + i] == d) }
+                if (foreign.isNotEmpty()) {
+                    store.applyRemote(foreign)
+                    received += foreign.size
+                    // base, telefondaki halin kendi yazımıyla tutulur (gereksiz yeniden gönderim olmasın)
+                    val snap = store.snapshot()
+                    for ((c, i, _) in foreign) setBase(c, i, snap[c]?.get(i))
+                }
+                since = res.seq
+                persist()
+            }
+            if (queue.isEmpty() && !res.more) {
+                // Bu sırada telefonda yeni değişiklik olduysa bir tur daha
+                val again = withContext(ui) { pending() }
+                if (again.isEmpty() || !first) break
+                queue = again; first = false
+            }
+        }
+        return received
+    }
+
+    private fun setBase(c: String, i: String, d: String?) {
+        if (d == null) base[c]?.remove(i) else base.getOrPut(c) { mutableMapOf() }[i] = d
+    }
+
+    companion object { const val CHUNK = 400 }
+}

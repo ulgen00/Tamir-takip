@@ -51,9 +51,32 @@ Tarayıcı e-Devlet'e doğrudan bağlanamadığı için sorgu küçük bir Cloud
 `EDV_API` boşken bu özellik görünmez. Sonuç bilgilendirme amaçlıdır; e-Devlet'in kendi notuna göre
 kesin kayıt değildir.
 
+## Online sistem (kullanıcı adı ve şifreyle giriş)
+
+Android uygulaması 4.0'dan itibaren online çalışır: dükkanın kayıtları (tamir, alım-satım, stok, stok geçmişi, kasa)
+sunucuda tutulur, dükkan sahibi ve çalışanları kendi kullanıcı adı ve şifresiyle girer, hepsi aynı kayıtları görür.
+
+- **Hesap oluşturma:** uygulamanın ilk ekranında "Hesap oluştur" ile dükkan adı, kullanıcı adı ve şifre belirlenir.
+  Telefonda daha önce girilmiş kayıtlar yeni dükkan hesabına yüklenir.
+- **Çalışanlar:** dükkan sahibi Ayarlar > Hesap > "Çalışan ekle" ile kullanıcı açar, şifresini yeniler ya da siler.
+- **Çevrimdışı:** kayıtlar telefonda da durur; internet yokken eklenen/değiştirilen kayıtlar birikir, bağlantı gelince
+  gönderilir. Uygulama öndeyken dakikada bir, ayrıca her değişiklikten kısa süre sonra eşitlenir. Sağ üstteki bulut
+  simgesi durumu gösterir (dokununca hemen eşitler).
+- **Aynı kayıt iki telefonda aynı anda değişirse** sunucuya son ulaşan geçerli olur.
+- Var olan bir dükkana, telefonda başka kayıtlar varken girilirse "Dükkana ekle / Telefondan sil" diye sorulur.
+- Çıkışta telefondaki kayıtlar silinir (tekrar girince sunucudan iner); gönderilemeyen değişiklik varsa uyarır.
+
+Sunucu: `worker/api/` (Cloudflare Worker + D1 veritabanı), adres `https://cep-atolyesi-api.hvt8b9y5zt.workers.dev`.
+Şifreler PBKDF2-SHA256 (100.000 tur) ile saklanır; oturum anahtarının yalnızca özeti tutulur; 10 hatalı denemede hesap
+15 dakika kilitlenir; şifre değişince diğer telefonlardaki oturumlar kapanır.
+
+- `schema.sql` tablolar, `api-worker.js` sunucu, `test.mjs` testler (`node --no-warnings worker/api/test.mjs`),
+  `dev-server.mjs` sunucuyu bilgisayarda bellekteki veritabanıyla çalıştırır (Android testleri bunu kullanır).
+- Yükleme: D1 veritabanı `cep-atolyesi` (şema `schema.sql`), Worker `cep-atolyesi-api`, D1 bağlantı adı `DB`.
+
 ## Android uygulaması (APK)
 
-`android/` klasöründe Kotlin + Jetpack Compose ile yazılmış **yerel** Android uygulaması var (sürüm 3.8).
+`android/` klasöründe Kotlin + Jetpack Compose ile yazılmış **yerel** Android uygulaması var (sürüm 4.0).
 Siteye bağlı değildir; internetsiz çalışır (internet yalnızca e-Devlet IMEI sorgusu için gerekir).
 Geliştirmeye bu uygulama üzerinden devam ediliyor; iPhone için web sürümü (`index.html`) kullanılmaya devam ediyor.
 

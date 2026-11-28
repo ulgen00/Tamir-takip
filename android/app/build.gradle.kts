@@ -35,8 +35,8 @@ android {
         applicationId = "com.cepatolyesi.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 20
-        versionName = "3.8"
+        versionCode = 21
+        versionName = "4.0"
         // Telefon işlemcileri (x86 yalnızca emülatörde kullanılır; çıkarınca APK yarıya iner)
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
@@ -72,6 +72,8 @@ android {
         unitTests.all {
             it.systemProperty("roborazzi.test.record", "true")
             it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2/")
+            // Testlerde giriş ekranı atlanır (giriş/eşitleme testleri kendisi açar)
+            it.systemProperty("cep.girisSiz", "1")
             it.maxHeapSize = "3g"
         }
     }
