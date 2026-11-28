@@ -36,6 +36,8 @@ class ScreensTest {
     private fun field(i: Int) = rule.onAllNodes(hasSetTextAction())[i]
 
     @Test fun repairFlow() {
+        // Önceki testlerden kalan kayıtları temizle
+        androidx.lifecycle.ViewModelProvider(rule.activity)[AppViewModel::class.java].let { v -> rule.runOnUiThread { v.store.fromJson("{}"); v.store.save() } }
         shot("01-tamir-bos")
         rule.onNodeWithContentDescription("Yeni kayıt ekle").performClick()
         shot("02-yeni-cihaz")

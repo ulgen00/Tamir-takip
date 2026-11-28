@@ -60,6 +60,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.material.icons.filled.CloudUpload
+import com.cepatolyesi.app.DriveBackup
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -290,6 +292,8 @@ fun SettingsScreen(vm: AppViewModel, padding: PaddingValues) {
 
         PrinterSection(vm) { t -> ask = Triple(t, { ask = null }, null) }
 
+        DriveSection(vm) { t -> ask = Triple(t, { ask = null }, null) }
+
         Text("Yedekleme", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
         Text("Kayıtlar yalnızca bu telefonda durur. Telefon değiştirirken ya da kaybolmaya karşı yedek alın. Yedek dosyası web sürümüyle de uyumludur.", style = mutStyle)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -321,6 +325,123 @@ private fun PaletteSection(vm: AppViewModel) {
         androidx.compose.material3.Slider(vm.customHue, { vm.updatePalette("ozel", it) }, valueRange = 0f..359f,
             modifier = Modifier.testTag("palet-ton"))
     }
+    }
+}
+
+/** Google Drive'a günlük yedek: hesap bağlama, otomatik yedek, şimdi yedekle, geri yükle */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DriveSection(vm: AppViewModel, say: (String) -> Unit) {
+    val ctx = LocalContext.current
+    // Yedek ve durum her zaman uygulamanın kendi nesnesi üzerinden (ViewModel ve günlük görevle aynı ayar/dosya)
+    val appCtx: android.content.Context = vm.getApplication()
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf("") }   // boş değilse işlem sürüyor; metni düğmede görünür
+    var backups by remember { mutableStateOf<List<com.cepatolyesi.app.DriveClient.Backup>?>(null) }
+    var token by remember { mutableStateOf<String?>(null) }
+    var confirm by remember { mutableStateOf<com.cepatolyesi.app.DriveClient.Backup?>(null) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { vm.refreshDrive() }   // arka planda alınan yedek de görünsün
+    val email = vm.driveEmail
+    val tr = java.util.Locale("tr", "TR")
+    fun whenText(ms: Long) = if (ms == 0L) "henüz yok" else java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", tr).format(java.util.Date(ms))
+
+    /** Erişim anahtarıyla bir işi arka planda yürütür; hatayı anlaşılır mesaja çevirir */
+    fun withToken(t: String, label: String, job: suspend (String) -> String?) {
+        busy = label
+        scope.launch {
+            val msg = runCatching { job(t) }.getOrElse { DriveBackup.explain(it).also { m -> DriveBackup.recordError(appCtx, m) } }
+            vm.refreshDrive()
+            busy = ""; msg?.let(say)
+        }
+    }
+    // Google'ın izin ekranından dönüş
+    var pending by remember { mutableStateOf<(suspend (String) -> String?)?>(null) }
+    var pendingLabel by remember { mutableStateOf("") }
+    val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { res ->
+        val job = pending; pending = null
+        if (res.resultCode != android.app.Activity.RESULT_OK || job == null) { busy = ""; say("Google hesabına izin verilmedi."); return@rememberLauncherForActivityResult }
+        val t = runCatching { com.google.android.gms.auth.api.identity.Identity.getAuthorizationClient(ctx).getAuthorizationResultFromIntent(res.data).accessToken }.getOrNull()
+        if (t == null) { busy = ""; say("Google izni alınamadı.") } else { token = t; withToken(t, pendingLabel, job) }
+    }
+    /** Önce izin (gerekirse Google ekranı), sonra iş */
+    fun run(label: String, job: suspend (String) -> String?) {
+        busy = label
+        scope.launch {
+            try {
+                DriveBackup.tokenOverride?.let { o -> val t = o(ctx); if (t != null) { token = t; withToken(t, label, job) } else { busy = ""; say("Google izni alınamadı.") }; return@launch }
+                val r = DriveBackup.authorize(ctx)
+                if (r.hasResolution()) {
+                    pending = job; pendingLabel = label
+                    consent.launch(androidx.activity.result.IntentSenderRequest.Builder(r.pendingIntent!!.intentSender).build())
+                } else { token = r.accessToken; withToken(r.accessToken!!, label, job) }
+            } catch (e: Exception) { busy = ""; say(DriveBackup.explain(e)) }
+        }
+    }
+
+    val summary = when {
+        email == null -> "Bağlı değil"
+        vm.driveError -> "$email · Son yedekte sorun var"
+        else -> "$email · Son yedek: ${whenText(vm.driveLast)}"
+    }
+    ExpandRow("Google Drive yedekleme", summary, Icons.Filled.CloudUpload, "drive") {
+        Text("Kayıtlar her gün Google Drive’ınızdaki “${com.cepatolyesi.app.DriveClient.FOLDER}” klasörüne yüklenir; son ${com.cepatolyesi.app.DriveClient.KEEP} günün yedeği tutulur. Uygulama Drive’da yalnızca kendi oluşturduğu dosyalara erişebilir.", style = mutStyle)
+        if (email == null) {
+            Button(enabled = busy.isEmpty(), modifier = Modifier.padding(top = 8.dp), onClick = {
+                run("Bağlanıyor…") { t ->
+                    val c = DriveBackup.clientFactory(t)
+                    val mail = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { c.email() }
+                    vm.driveConnected(mail.ifEmpty { "Google hesabı" })
+                    "Google hesabı bağlandı ($mail). " + DriveBackup.backup(appCtx, t, vm.store.toJson())
+                }
+            }) { Text(busy.ifEmpty { "Google hesabını bağla" }) }
+        } else {
+            Text("Hesap: $email", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+            Text("Son yedek: ${whenText(vm.driveLast)}", style = mutStyle)
+            if (vm.driveStatus.isNotBlank()) Text(vm.driveStatus, style = if (vm.driveError) mutStyle.copy(color = LocalColors.current.out) else mutStyle)
+            SwitchRow("Her gün otomatik yedekle", "İnternet varken günde bir kez, arka planda.", vm.driveAuto) { vm.driveSetAuto(it) }
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+                Button(enabled = busy.isEmpty(), onClick = { run("Yedekleniyor…") { t -> DriveBackup.backup(appCtx, t, vm.store.toJson()) } }) { Text(if (busy == "Yedekleniyor…") busy else "Şimdi yedekle") }
+                OutlinedButton(enabled = busy.isEmpty(), onClick = {
+                    run("Yedekler getiriliyor…") { t ->
+                        val c = DriveBackup.clientFactory(t)
+                        val l = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { c.list(c.folderId()) }
+                        if (l.isEmpty()) "Drive’da henüz yedek yok." else { backups = l; null }
+                    }
+                }) { Text(if (busy == "Yedekler getiriliyor…") busy else "Drive’dan geri yükle") }
+                OutlinedButton(enabled = busy.isEmpty(), onClick = { vm.driveDisconnect(); say("Google hesabı kaldırıldı. Drive’daki yedekler silinmedi.") }) { Text("Hesabı kaldır") }
+            }
+        }
+    }
+
+    // Yedek seçimi ve onay
+    backups?.let { list ->
+        androidx.compose.material3.AlertDialog(onDismissRequest = { backups = null }, containerColor = LocalColors.current.bg,
+            title = { Text("Hangi yedek yüklensin?") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    list.forEach { b ->
+                        val d = b.createdTime.take(16).replace('T', ' ').let { iso -> runCatching {
+                            java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", tr).format(java.time.Instant.parse(b.createdTime).toEpochMilli().let { java.util.Date(it) }) }.getOrDefault(iso) }
+                        TextButton(onClick = { confirm = b; backups = null }, modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.fillMaxWidth()) { Text(d, fontWeight = FontWeight.Bold); Text("${b.name} · ${(b.size / 1024.0).let { "%.1f".format(it) }} KB", style = mutStyle) }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { backups = null }) { Text("Vazgeç") } })
+    }
+    confirm?.let { b ->
+        AskDialog("“${b.name}” yedeği telefondaki kayıtların yerine konsun mu? Şu anki kayıtlar silinir.", {
+            confirm = null
+            val t = token
+            if (t == null) say("Google izni alınamadı.") else withToken(t, "Yükleniyor…") { tk ->
+                val c = DriveBackup.clientFactory(tk)
+                val text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { String(c.download(b.id), Charsets.UTF_8) }
+                val probe = com.cepatolyesi.app.Store(null)
+                if (runCatching { probe.fromJson(text) }.isFailure) "Bu dosya bir Cep Atölyesi yedeği değil."
+                else { vm.restoreFrom(text); "Yedek yüklendi: ${probe.repairs.size} cihaz, ${probe.tx.size} kasa kaydı." }
+            }
+        }, { confirm = null })
     }
 }
 
