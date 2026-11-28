@@ -53,7 +53,7 @@ kesin kayıt değildir.
 
 ## Android uygulaması (APK)
 
-`android/` klasöründe Kotlin + Jetpack Compose ile yazılmış **yerel** Android uygulaması var (sürüm 3.7).
+`android/` klasöründe Kotlin + Jetpack Compose ile yazılmış **yerel** Android uygulaması var (sürüm 3.8).
 Siteye bağlı değildir; internetsiz çalışır (internet yalnızca e-Devlet IMEI sorgusu için gerekir).
 Geliştirmeye bu uygulama üzerinden devam ediliyor; iPhone için web sürümü (`index.html`) kullanılmaya devam ediyor.
 
@@ -66,6 +66,10 @@ Geliştirmeye bu uygulama üzerinden devam ediliyor; iPhone için web sürümü 
 - Ekran kilidi (cihaz formu): Yok / PIN / Şifre / Desen. Desen 3×3 alanda parmakla çizilir ya da noktalara sırayla
   dokunularak girilir (1-9 olarak saklanır). Kartta görünür; hazır etikette sağda basılır: desen küçük 3×3 çizim
   (başlangıç noktası halkalı), PIN/şifre yazı olarak. Tasarımda "+ Kilit" öğesi ve `{sifre}` alanı var (`ui/LockInput.kt`).
+- Stoktan parça (cihaz formu): "Parça toptancıdan alındı" anahtarı açıkken toptancı kutusu, kapalıyken stoktaki
+  tamir parçalarından seçim (adet −/+). Parça maliyeti seçilenlerden hesaplanır; kaydedince stoktan düşer, cihazdan
+  çıkarılınca ya da kayıt silinince stoğa döner. Stoktan takılan parçanın gideri teslimde tekrar yazılmaz (alışta
+  yazılır). Stok kaleminde "Stok geçmişi": eklendi, düzeltildi, satıldı, hangi cihaza takıldı (kayıt no ile).
 - Rehberden seç: müşteri, satan ve alan kişi adının yanındaki rehber düğmesiyle kişi seçilir; ad ve numara
   (+90/0090 temizlenip 0532 123 45 67 biçiminde) forma yazılır. Rehber izni istenmez (`ui/Contacts.kt`).
 - Satış etiketi: tamir etiketinden ayrı, ayrı özelleştirilen şablon (Ayarlar > Etiket yazıcısı > Etiket tasarımları).
