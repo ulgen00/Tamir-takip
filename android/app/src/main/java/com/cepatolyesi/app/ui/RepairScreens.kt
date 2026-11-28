@@ -1,5 +1,7 @@
 package com.cepatolyesi.app.ui
 
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -183,7 +185,7 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                 Text(if (old == null) "Yeni cihaz" else "Cihaz detayı", style = androidx.compose.material3.MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                 IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Kapat") }
             }
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
+            Column(Modifier.fillMaxWidth().nestedScroll(KeepSheetOpen).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
             Label("Müşteri adı", true)
             OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().focusRequester(fName), singleLine = true, colors = fieldColors(),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),

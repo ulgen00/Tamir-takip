@@ -1,5 +1,7 @@
 package com.cepatolyesi.app.ui
 
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
@@ -204,7 +206,7 @@ fun PhoneSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                 Text(if (old == null) "Telefon al" else if (old.sold) "Satılan telefon" else "Stoktaki telefon", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                 IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Kapat") }
             }
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
+            Column(Modifier.fillMaxWidth().nestedScroll(KeepSheetOpen).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
                 // Satılmışsa satış özeti
                 if (old?.sold == true) AppCard {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

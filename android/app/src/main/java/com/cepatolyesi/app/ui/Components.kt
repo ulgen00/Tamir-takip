@@ -105,3 +105,13 @@ fun Label(text: String, required: Boolean = false) {
     }
 }
 
+
+/**
+ * Alttan açılan formlarda içerik kaydırılırken artan çekme hareketi panele geçmesin: içerik en üstteyken aşağı
+ * kaydırmak paneli kapatmaz. Panel yine başlıktan aşağı çekilerek, × ya da geri tuşuyla kapanır.
+ */
+object KeepSheetOpen : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+    override fun onPostScroll(consumed: androidx.compose.ui.geometry.Offset, available: androidx.compose.ui.geometry.Offset,
+                              source: androidx.compose.ui.input.nestedscroll.NestedScrollSource) = available.copy(x = 0f)
+    override suspend fun onPostFling(consumed: androidx.compose.ui.unit.Velocity, available: androidx.compose.ui.unit.Velocity) = available
+}
