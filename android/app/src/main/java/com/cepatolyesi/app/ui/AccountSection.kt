@@ -5,6 +5,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -47,6 +53,7 @@ fun AccountSection(vm: AppViewModel, say: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     var dialog by remember { mutableStateOf<String?>(null) }        // "sifre", "ekle"
     var team by remember { mutableStateOf<List<TeamUser>?>(null) }
+    var permsFor by remember { mutableStateOf<TeamUser?>(null) }
     var teamError by remember { mutableStateOf("") }
     var ask by remember { mutableStateOf<Triple<String, () -> Unit, (() -> Unit)?>?>(null) }
     val tr = java.util.Locale("tr", "TR")
@@ -77,25 +84,36 @@ fun AccountSection(vm: AppViewModel, say: (String) -> Unit) {
             OutlinedButton(onClick = { dialog = "sifre" }) { Text("Şifre değiştir") }
         }
 
+        if (!a.isOwner) {
+            val mine = com.cepatolyesi.app.Perm.resolve(a.perms)
+            Text("Yetkileriniz", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp))
+            Text("Dükkan sahibi değiştirebilir; değişiklik bir sonraki eşitlemede gelir.", style = mutStyle)
+            com.cepatolyesi.app.Perm.entries.forEach { p ->
+                Text((if (p in mine) "✓ " else "✗ ") + p.title, color = if (p in mine) c.inc else c.mut, modifier = Modifier.padding(top = 2.dp))
+            }
+        }
         if (a.isOwner) {
             Text("Çalışanlar", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp))
             Text("Davet ettiğiniz kişinin e-postasına kod gider; uygulamada “Davet kodum var” ile kendi şifresini belirler, dükkanın kayıtlarını görür ve ekler.", style = mutStyle)
             if (teamError.isNotEmpty()) Text(teamError, color = c.out)
             team?.forEach { u ->
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(u.name.ifBlank { u.email }, fontWeight = FontWeight.Bold)
-                        Text(u.email + " · " + (if (u.role == "owner") "Dükkan sahibi" else if (u.verified) "Çalışan" else "Davet bekliyor") + if (u.id == a.userId) " (siz)" else "", style = mutStyle)
-                    }
-                    if (u.id != a.userId) {
-                        if (!u.verified) TextButton(onClick = {
-                            act("${u.email} adresine davet tekrar gönderildi.") { withContext(Dispatchers.IO) { vm.api.reinvite(a.token, u.id) } }
-                        }) { Text("Tekrar gönder") }
-                        TextButton(onClick = {
-                            ask = Triple("${u.email} silinsin mi? Bu kişi artık giriş yapamaz; girdiği kayıtlar silinmez.", {
-                                ask = null; act("${u.email} silindi.") { withContext(Dispatchers.IO) { vm.api.deleteUser(a.token, u.id) }; loadTeam() }
-                            }, { ask = null })
-                        }) { Text("Sil", color = c.out) }
+                Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
+                    Text(u.name.ifBlank { u.email }, fontWeight = FontWeight.Bold)
+                    Text(u.email + " · " + (if (u.role == "owner") "Dükkan sahibi" else if (u.verified) "Çalışan" else "Davet bekliyor") + if (u.id == a.userId) " (siz)" else "", style = mutStyle)
+                    if (u.role != "owner") {
+                        val n = com.cepatolyesi.app.Perm.resolve(u.perms).size
+                        Text("$n / ${com.cepatolyesi.app.Perm.entries.size} yetki açık", style = mutStyle)
+                        Row {
+                            TextButton(onClick = { permsFor = u }) { Text("Yetkiler") }
+                            if (!u.verified) TextButton(onClick = {
+                                act("${u.email} adresine davet tekrar gönderildi.") { withContext(Dispatchers.IO) { vm.api.reinvite(a.token, u.id) } }
+                            }) { Text("Daveti gönder") }
+                            TextButton(onClick = {
+                                ask = Triple("${u.email} silinsin mi? Bu kişi artık giriş yapamaz; girdiği kayıtlar silinmez.", {
+                                    ask = null; act("${u.email} silindi.") { withContext(Dispatchers.IO) { vm.api.deleteUser(a.token, u.id) }; loadTeam() }
+                                }, { ask = null })
+                            }) { Text("Sil", color = c.out) }
+                        }
                     }
                 }
             }
@@ -130,7 +148,55 @@ fun AccountSection(vm: AppViewModel, say: (String) -> Unit) {
         }
         else -> {}
     }
+    permsFor?.let { u ->
+        PermDialog(u, { permsFor = null }) { set ->
+            try {
+                withContext(Dispatchers.IO) { vm.api.setPerms(a.token, u.id, com.cepatolyesi.app.Perm.toMap(set)) }
+                permsFor = null; loadTeam(); say("${u.name.ifBlank { u.email }} için yetkiler kaydedildi. Çalışanın telefonunda bir sonraki eşitlemede geçerli olur."); null
+            } catch (e: ApiError) { e.message }
+        }
+    }
     ask?.let { (t, yes, no) -> AskDialog(t, yes, no) }
+}
+
+/** Çalışanın yetkilerini açıp kapatma penceresi; onSave hata metni döner (null = tamam) */
+@Composable
+private fun PermDialog(u: TeamUser, onClose: () -> Unit, onSave: suspend (Set<com.cepatolyesi.app.Perm>) -> String?) {
+    val c = LocalColors.current
+    val scope = rememberCoroutineScope()
+    val on = remember { androidx.compose.runtime.mutableStateListOf(*com.cepatolyesi.app.Perm.resolve(u.perms).toTypedArray()) }
+    var error by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        Column(Modifier.padding(16.dp).widthIn(max = 480.dp).fillMaxWidth().background(c.surf, RoundedCornerShape(20.dp)).padding(18.dp)) {
+            Text("Yetkiler", style = androidx.compose.material3.MaterialTheme.typography.titleLarge)
+            Text(u.name.ifBlank { u.email } + " · " + u.email, style = mutStyle)
+            Column(Modifier.weight(1f, fill = false).heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
+                com.cepatolyesi.app.Perm.GROUPS.forEach { g ->
+                    Text(g, fontWeight = FontWeight.Bold, color = c.acc, modifier = Modifier.padding(top = 12.dp))
+                    com.cepatolyesi.app.Perm.entries.filter { it.group == g }.forEach { p ->
+                        val checked = p in on
+                        Row(Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch) { if (it) on.add(p) else on.remove(p) }.padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(p.title)
+                                if (p.desc.isNotEmpty()) Text(p.desc, style = mutStyle)
+                            }
+                            androidx.compose.material3.Switch(checked, null)
+                        }
+                    }
+                }
+            }
+            if (error.isNotEmpty()) Text(error, color = c.out, modifier = Modifier.padding(top = 8.dp))
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { on.clear(); on.addAll(com.cepatolyesi.app.Perm.entries) }) { Text("Hepsi") }
+                TextButton(onClick = { on.clear(); on.addAll(com.cepatolyesi.app.Perm.entries.filter { it.default }) }) { Text("Varsayılan") }
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = onClose) { Text("Vazgeç") }
+                TextButton(enabled = !busy, onClick = { busy = true; scope.launch { error = onSave(on.toSet()) ?: ""; busy = false } }) { Text(if (busy) "…" else "Kaydet") }
+            }
+        }
+    }
 }
 
 /** Birkaç alanlı küçük form penceresi; onSubmit hata metni döner (null = tamam) */

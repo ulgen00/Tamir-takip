@@ -81,6 +81,8 @@ fun StockScreen(vm: AppViewModel, padding: PaddingValues, onOpen: (String) -> Un
     val qn = q.trim().norm()
     fun hit(vararg s: String) = qn.isEmpty() || s.any { it.norm().contains(qn) }
 
+    // −/+ yalnızca adet değiştirme yetkisiyle
+    val adjust: ((String, Int) -> Unit)? = if (vm.can(com.cepatolyesi.app.Perm.STOCK_QTY)) { id, d -> vm.store.adjustStock(id, d) } else null
     val parts = vm.store.stock.filter { it.kind == STOCK_PART }
     val sale = vm.store.stock.filter { it.kind == STOCK_SALE }
     val phones = vm.store.phones.filter { !it.sold }
@@ -98,12 +100,12 @@ fun StockScreen(vm: AppViewModel, padding: PaddingValues, onOpen: (String) -> Un
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (vm.showTech) AppCard(Modifier.weight(1f)) {
                     Text("Tamir parçaları", style = mutStyle); Text("${parts.sumOf { it.qty }} adet", fontWeight = FontWeight.Bold)
-                    Text("Değer ${money(parts.sumOf { it.qty * it.cost })}", style = mutStyle)
+                    if (vm.can(com.cepatolyesi.app.Perm.CASH_VIEW)) Text("Değer ${money(parts.sumOf { it.qty * it.cost })}", style = mutStyle)
                 }
                 if (vm.showSales) AppCard(Modifier.weight(1f)) {
                     Text("Satış ürünleri", style = mutStyle)
                     Text("${sale.sumOf { it.qty }} ürün · ${phones.size} telefon", fontWeight = FontWeight.Bold)
-                    Text("Değer ${money(sale.sumOf { it.qty * it.cost } + phones.sumOf { it.buyPrice })}", style = mutStyle)
+                    if (vm.can(com.cepatolyesi.app.Perm.CASH_VIEW)) Text("Değer ${money(sale.sumOf { it.qty * it.cost } + phones.sumOf { it.buyPrice })}", style = mutStyle)
                 }
             }
         }
@@ -130,11 +132,11 @@ fun StockScreen(vm: AppViewModel, padding: PaddingValues, onOpen: (String) -> Un
         }
         if (partList.isNotEmpty()) {
             if (both) item { SectionTitle("Tamir parçaları") }
-            items(partList, key = { it.id }) { s -> StockCard(s, { vm.store.adjustStock(s.id, it) }) { onOpen(s.id) } }
+            items(partList, key = { it.id }) { s -> StockCard(s, adjust?.let { f -> { d: Int -> f(s.id, d) } }) { onOpen(s.id) } }
         }
         if (saleList.isNotEmpty() || phoneList.isNotEmpty()) {
             if (both) item { SectionTitle("Satış ürünleri") }
-            items(saleList, key = { it.id }) { s -> StockCard(s, { vm.store.adjustStock(s.id, it) }) { onOpen(s.id) } }
+            items(saleList, key = { it.id }) { s -> StockCard(s, adjust?.let { f -> { d: Int -> f(s.id, d) } }) { onOpen(s.id) } }
             if (phoneList.isNotEmpty()) {
                 item { Text("Telefonlar (Alım-Satım)", style = mutStyle, modifier = Modifier.padding(top = 4.dp)) }
                 items(phoneList, key = { "p" + it.id }) { p -> StockPhoneCard(p) { onOpenPhone(p.id) } }
@@ -147,7 +149,7 @@ fun StockScreen(vm: AppViewModel, padding: PaddingValues, onOpen: (String) -> Un
 private fun SectionTitle(t: String) = Text(t, fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.padding(top = 6.dp))
 
 @Composable
-private fun StockCard(s: StockItem, onAdjust: (Int) -> Unit, onClick: () -> Unit) {
+private fun StockCard(s: StockItem, onAdjust: ((Int) -> Unit)?, onClick: () -> Unit) {
     val c = LocalColors.current
     AppCard(onClick = onClick) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -160,9 +162,9 @@ private fun StockCard(s: StockItem, onAdjust: (Int) -> Unit, onClick: () -> Unit
                 Text(listOfNotNull("Alış ${money(s.cost)}", if (s.price > 0) "Satış ${money(s.price)}" else null).joinToString(" · "), style = mutStyle)
                 if (s.note.isNotBlank()) Text(s.note, style = mutStyle, maxLines = 1)
             }
-            OutlinedIconButton(onClick = { onAdjust(-1) }, Modifier.size(38.dp), enabled = s.qty > 0) { Icon(Icons.Filled.Remove, "${s.name} bir azalt") }
+            if (onAdjust != null) OutlinedIconButton(onClick = { onAdjust(-1) }, Modifier.size(38.dp), enabled = s.qty > 0) { Icon(Icons.Filled.Remove, "${s.name} bir azalt") }
             Text("${s.qty}", fontWeight = FontWeight.Bold, fontSize = 20.sp, textAlign = TextAlign.Center, modifier = Modifier.widthIn(min = 44.dp))
-            OutlinedIconButton(onClick = { onAdjust(1) }, Modifier.size(38.dp)) { Icon(Icons.Filled.Add, "${s.name} bir artır") }
+            if (onAdjust != null) OutlinedIconButton(onClick = { onAdjust(1) }, Modifier.size(38.dp)) { Icon(Icons.Filled.Add, "${s.name} bir artır") }
         }
     }
 }
@@ -196,6 +198,11 @@ fun StockSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
     var price by remember { mutableStateOf(amountText(old?.price ?: 0.0)) }
     var note by remember { mutableStateOf(old?.note ?: "") }
     var toCash by remember { mutableStateOf(true) }
+    // Yetkiler: yeni üründe adet ve fiyat yazmak serbest (stoğa ekleme yetkisiyle); kayıtlıda ayrı yetkiler
+    val canAdd = vm.can(com.cepatolyesi.app.Perm.STOCK_ADD)
+    val canQty = if (old == null) canAdd else vm.can(com.cepatolyesi.app.Perm.STOCK_QTY)
+    val canPrice = if (old == null) canAdd else vm.can(com.cepatolyesi.app.Perm.STOCK_PRICE)
+    val canSave = if (old == null) canAdd else canAdd || canQty || canPrice
     var selling by remember { mutableStateOf(false) }
     var sellN by remember { mutableStateOf("1") }
     var sellPrice by remember { mutableStateOf(amountText(old?.price ?: 0.0)) }
@@ -226,7 +233,7 @@ fun StockSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(Modifier.weight(1f)) {
                         Label("Adet")
-                        OutlinedTextField(qty, { qty = it.filter(Char::isDigit).take(5) }, singleLine = true, colors = fieldColors(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                        OutlinedTextField(qty, { qty = it.filter(Char::isDigit).take(5) }, enabled = canQty, singleLine = true, colors = fieldColors(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                     }
                     Column(Modifier.weight(1f)) {
                         Label("Uyarı adedi")
@@ -238,11 +245,11 @@ fun StockSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(Modifier.weight(1f)) {
                         Label("Alış fiyatı (₺)")
-                        OutlinedTextField(cost, { cost = it }, singleLine = true, colors = fieldColors(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                        OutlinedTextField(cost, { cost = it }, enabled = canPrice, singleLine = true, colors = fieldColors(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                     }
                     Column(Modifier.weight(1f)) {
                         Label("Satış fiyatı (₺)")
-                        OutlinedTextField(price, { price = it }, singleLine = true, colors = fieldColors(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                        OutlinedTextField(price, { price = it }, enabled = canPrice, singleLine = true, colors = fieldColors(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                     }
                 }
                 Label("Not")
@@ -283,15 +290,17 @@ fun StockSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                     }) { Text("Satışı kaydet", fontWeight = FontWeight.Bold) }
                 }
 
+                if (old != null && !(canQty && canPrice)) Text(listOfNotNull(if (!canQty) "adedini" else null, if (!canPrice) "fiyatını" else null)
+                    .joinToString(" ve ").let { "Kayıtlı ürünün $it değiştirme yetkiniz yok." }, style = mutStyle, modifier = Modifier.padding(top = 8.dp))
                 FlowRow(Modifier.padding(top = 16.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = {
+                    if (canSave) Button(onClick = {
                         if (name.isBlank()) { warn("Ürün adını yazın.", fName); return@Button }
                         val s = build()
                         if (old == null) st.addStock(s, toCash) else st.upsertStock(s)
                         onClose()
                     }) { Text(if (old == null) "Stoğa ekle" else "Kaydet", fontWeight = FontWeight.Bold) }
-                    if (old != null && old.kind == STOCK_SALE && kind == STOCK_SALE && !selling && old.qty > 0) OutlinedButton(onClick = { selling = true }) { Text("Sat") }
-                    if (old != null) OutlinedButton(onClick = {
+                    if (old != null && old.kind == STOCK_SALE && kind == STOCK_SALE && !selling && old.qty > 0 && vm.can(com.cepatolyesi.app.Perm.STOCK_SELL)) OutlinedButton(onClick = { selling = true }) { Text("Sat") }
+                    if (old != null && vm.can(com.cepatolyesi.app.Perm.STOCK_DELETE)) OutlinedButton(onClick = {
                         ask = Triple("${old.name} stoktan silinsin mi? Kasa kayıtları silinmez.", { ask = null; st.deleteStock(old.id); onClose() }, { ask = null })
                     }) { Text("Sil", color = c.out) }
                 }

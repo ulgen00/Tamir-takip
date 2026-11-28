@@ -177,7 +177,8 @@ fun TxSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
             Label("Not")
             OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), singleLine = true, colors = fieldColors())
             Row(Modifier.padding(vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = {
+                if (!vm.can(com.cepatolyesi.app.Perm.CASH_EDIT)) Text("Kasa kaydı değiştirme yetkiniz yok.", color = LocalColors.current.out)
+                else Button(onClick = {
                     val a = parseAmount(amt)
                     if (a <= 0) ask = Triple("Geçerli bir tutar girin.", { ask = null }, null)
                     else {
@@ -185,7 +186,7 @@ fun TxSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                         vm.month = YearMonth.parse(date.take(7)); onClose()
                     }
                 }) { Text("Kaydet", fontWeight = FontWeight.Bold) }
-                if (old != null) OutlinedButton(onClick = {
+                if (old != null && vm.can(com.cepatolyesi.app.Perm.CASH_EDIT)) OutlinedButton(onClick = {
                     ask = Triple("Bu kayıt silinsin mi?", { ask = null; st.deleteTx(old.id); onClose() }, { ask = null })
                 }) { Text("Sil", color = LocalColors.current.out) }
             }
@@ -321,7 +322,7 @@ fun SettingsScreen(vm: AppViewModel, padding: PaddingValues) {
         Text("Kayıtlar yalnızca bu telefonda durur. Telefon değiştirirken ya da kaybolmaya karşı yedek alın. Yedek dosyası web sürümüyle de uyumludur.", style = mutStyle)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { export.launch("cep-atolyesi-yedek-${today()}.json") }) { Text("Yedeği kaydet") }
-            OutlinedButton(onClick = { import.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }) { Text("Yedekten yükle") }
+            if (vm.can(com.cepatolyesi.app.Perm.BACKUP_RESTORE)) OutlinedButton(onClick = { import.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }) { Text("Yedekten yükle") }
         }
         Text("Sürüm ${BuildConfigInfo.versionName(ctx)}", style = mutStyle, modifier = Modifier.padding(top = 16.dp))
     }
@@ -424,7 +425,7 @@ private fun DriveSection(vm: AppViewModel, say: (String) -> Unit) {
             SwitchRow("Her gün otomatik yedekle", "İnternet varken günde bir kez, arka planda.", vm.driveAuto) { vm.driveSetAuto(it) }
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
                 Button(enabled = busy.isEmpty(), onClick = { run("Yedekleniyor…") { t -> DriveBackup.backup(appCtx, t, vm.store.toJson()) } }) { Text(if (busy == "Yedekleniyor…") busy else "Şimdi yedekle") }
-                OutlinedButton(enabled = busy.isEmpty(), onClick = {
+                if (vm.can(com.cepatolyesi.app.Perm.BACKUP_RESTORE)) OutlinedButton(enabled = busy.isEmpty(), onClick = {
                     run("Yedekler getiriliyor…") { t ->
                         val c = DriveBackup.clientFactory(t)
                         val l = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { c.list(c.folderId()) }

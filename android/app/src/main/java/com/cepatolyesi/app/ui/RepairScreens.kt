@@ -139,6 +139,9 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
     var fromSup by remember { mutableStateOf(old?.parts.isNullOrEmpty()) }
     var parts by remember { mutableStateOf(old?.parts ?: emptyList()) }
     var status by remember { mutableStateOf(old?.st ?: 0) }
+    // Yetkiler: yeni kayıtta ücret yazmak serbest; kayıtlı cihazın ücretini değiştirmek ayrı yetki
+    val canEdit = vm.can(com.cepatolyesi.app.Perm.REPAIR_EDIT)
+    val canPrice = canEdit && (old == null || vm.can(com.cepatolyesi.app.Perm.REPAIR_PRICE))
     var lockType by remember { mutableStateOf(old?.lockType ?: "") }
     var lockPin by remember { mutableStateOf(if (old?.lockType == "pin") old.lock else "") }
     var lockPass by remember { mutableStateOf(if (old?.lockType == "sifre") old.lock else "") }
@@ -208,13 +211,14 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f)) {
                     Label("Ücret (₺)")
-                    OutlinedTextField(price, { price = it }, singleLine = true, colors = fieldColors(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                    OutlinedTextField(price, { price = it }, enabled = canPrice, singleLine = true, colors = fieldColors(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                 }
                 Column(Modifier.weight(1f)) {
                     Label("Parça maliyeti (₺)")
-                    OutlinedTextField(cost, { cost = it }, singleLine = true, colors = fieldColors(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                    OutlinedTextField(cost, { cost = it }, enabled = canPrice, singleLine = true, colors = fieldColors(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                 }
             }
+            if (!canPrice) Text("Kayıtlı cihazın ücretini değiştirme yetkiniz yok.", style = mutStyle)
             SupplierToggle(fromSup) { fromSup = it; if (!it && parts.isNotEmpty()) cost = amountText(parts.sumOf { p -> p.qty * p.cost }) }
             if (fromSup) {
                 Label("Parçanın alındığı toptancı")
@@ -225,8 +229,9 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
             Label("Durum")
             StatusField(status) { status = it }
 
+            if (!canEdit) Text("Cihaz kaydı değiştirme yetkiniz yok; yalnızca görüntüleyebilirsiniz.", color = LocalColors.current.out, modifier = Modifier.padding(top = 12.dp))
             FlowRow(Modifier.padding(top = 16.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = {
+                if (canEdit) Button(onClick = {
                     if (validate()) {
                         val r = build(); st.upsertRepair(r)
                         // Yeni kayıtta otomatik etiket (Ayarlar'dan açılır); form kapansa da arka planda gönderilir
@@ -241,7 +246,7 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                 }) {
                     Icon(Icons.Filled.Print, null, Modifier.padding(end = 6.dp)); Text(if (printing) "Gönderiliyor…" else "Etiket yazdır")
                 }
-                if (old != null && com.cepatolyesi.app.isOpen(old.st)) OutlinedButton(onClick = {
+                if (old != null && com.cepatolyesi.app.isOpen(old.st) && vm.can(com.cepatolyesi.app.Perm.REPAIR_DELIVER)) OutlinedButton(onClick = {
                     val r = build()
                     ask = Triple("${money(r.price)} tahsil edilip kasaya gelir olarak eklensin mi?", {
                         ask = null; st.deliver(r); onClose()
@@ -250,7 +255,7 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                 if (old != null && phone.text.isNotBlank()) OutlinedButton(onClick = {
                     runCatching { ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + phone.text.filter { it.isDigit() || it == '+' }))) }
                 }) { Text("Ara") }
-                if (old != null) OutlinedButton(onClick = {
+                if (old != null && vm.can(com.cepatolyesi.app.Perm.REPAIR_DELETE)) OutlinedButton(onClick = {
                     ask = Triple("Bu cihaz kaydı silinsin mi?", { ask = null; st.deleteRepair(old.id); onClose() }, { ask = null })
                 }) { Text("Sil", color = LocalColors.current.out) }
             }

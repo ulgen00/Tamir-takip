@@ -68,6 +68,18 @@ r = await call("GET", "/api/users", null, owner);
 assert.deepEqual(r.body.users.map((u) => [u.email, u.role, u.verified]), [["ahmet@ornek.com", "owner", true], ["usta@ornek.com", "staff", true]]);
 ok("çalışan daveti ve şifre belirleme");
 
+// Yetkiler: sahip verir/alır; çalışan girişte ve eşitlemede görür; sahibinki değişmez, çalışan değiştiremez
+assert.deepEqual((await call("GET", "/api/me", null, staff)).body.user.perms, {});
+assert.equal((await call("POST", `/api/users/${ustaId}/perms`, { perms: { stok_ekle: true, kasa_gor: false } }, owner)).status, 200);
+assert.deepEqual((await call("GET", "/api/me", null, staff)).body.user.perms, { stok_ekle: true, kasa_gor: false });
+assert.deepEqual((await call("POST", "/api/sync", { since: 0 }, staff)).body.me, { role: "staff", perms: { stok_ekle: true, kasa_gor: false } });
+assert.deepEqual((await call("GET", "/api/users", null, owner)).body.users.find((u) => u.id === ustaId).perms, { stok_ekle: true, kasa_gor: false });
+assert.equal((await call("POST", `/api/users/${ustaId}/perms`, { perms: { stok_ekle: true } }, staff)).status, 403);
+assert.equal((await call("POST", `/api/users/${ustaId}/perms`, { perms: { "Kötü": 1 } }, owner)).status, 400);
+const ownerId = (await call("GET", "/api/me", null, owner)).body.user.id;
+assert.equal((await call("POST", `/api/users/${ownerId}/perms`, { perms: { stok_ekle: false } }, owner)).status, 400);
+ok("çalışan yetkileri");
+
 // Davet tekrar gönderme yalnızca şifresini belirlememişe
 r = await call("POST", "/api/users", { email: "cirak@ornek.com" }, owner); const cirakId = r.body.user.id;
 age("cirak@ornek.com");

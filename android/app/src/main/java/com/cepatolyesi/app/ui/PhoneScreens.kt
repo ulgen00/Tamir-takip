@@ -98,7 +98,7 @@ fun PhonesScreen(vm: AppViewModel, padding: PaddingValues, onOpen: (String) -> U
                 AppCard(Modifier.weight(1f)) {
                     Text("Bu ay satış", style = mutStyle); Text("${soldMonth.size} telefon", fontWeight = FontWeight.Bold)
                     val k = soldMonth.sumOf { it.profit }
-                    Text("Kâr ${money(k)}", color = if (k >= 0) c.inc else c.out, fontSize = 14.sp)
+                    if (vm.can(com.cepatolyesi.app.Perm.CASH_VIEW)) Text("Kâr ${money(k)}", color = if (k >= 0) c.inc else c.out, fontSize = 14.sp)
                 }
             }
         }
@@ -113,12 +113,13 @@ fun PhonesScreen(vm: AppViewModel, padding: PaddingValues, onOpen: (String) -> U
             Text(if (all.isEmpty()) "Henüz telefon yok. Sağ alttaki + ile ilk alışı kaydedin." else "Bu listede telefon yok.",
                 style = mutStyle, modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp), textAlign = TextAlign.Center)
         }
-        items(list, key = { it.id }) { p -> PhoneCard(p) { onOpen(p.id) } }
+        val showProfit = vm.can(com.cepatolyesi.app.Perm.CASH_VIEW)
+        items(list, key = { it.id }) { p -> PhoneCard(p, showProfit) { onOpen(p.id) } }
     }
 }
 
 @Composable
-private fun PhoneCard(p: Phone, onClick: () -> Unit) {
+private fun PhoneCard(p: Phone, showProfit: Boolean, onClick: () -> Unit) {
     val c = LocalColors.current
     AppCard(onClick = onClick) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -136,7 +137,7 @@ private fun PhoneCard(p: Phone, onClick: () -> Unit) {
         }
         if (p.sold) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("${dfmt(p.saleDate)}${if (p.buyer.isNotBlank()) " · " + p.buyer else ""}", style = mutStyle)
-            Text("Kâr ${money(p.profit)}", color = if (p.profit >= 0) c.inc else c.out, fontWeight = FontWeight.Bold)
+            if (showProfit) Text("Kâr ${money(p.profit)}", color = if (p.profit >= 0) c.inc else c.out, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -161,6 +162,9 @@ fun PhoneSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
     var sellerId by remember { mutableStateOf(old?.sellerId ?: "") }
     var note by remember { mutableStateOf(old?.note ?: "") }
     var askPrice by remember { mutableStateOf(amountText(old?.askPrice ?: 0.0)) }
+    // Yetkiler: yeni alışta fiyat yazmak serbest; kayıtlı telefonun fiyatını değiştirmek ayrı yetki
+    val canEdit = vm.can(com.cepatolyesi.app.Perm.PHONE_BUY)
+    val canPrice = canEdit && (old == null || vm.can(com.cepatolyesi.app.Perm.PHONE_PRICE))
     var printing by remember { mutableStateOf(false) }
     var toCash by remember { mutableStateOf(true) }
     var selling by remember { mutableStateOf(false) }
@@ -205,7 +209,7 @@ fun PhoneSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                 if (old?.sold == true) AppCard {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("Satış: ${money(old.salePrice)}", fontWeight = FontWeight.Bold)
-                        Text("Kâr ${money(old.profit)}", color = if (old.profit >= 0) c.inc else c.out, fontWeight = FontWeight.Bold)
+                        if (vm.can(com.cepatolyesi.app.Perm.CASH_VIEW)) Text("Kâr ${money(old.profit)}", color = if (old.profit >= 0) c.inc else c.out, fontWeight = FontWeight.Bold)
                     }
                     Text("${dfmt(old.saleDate)}${if (old.buyer.isNotBlank()) " · " + old.buyer else ""}${if (old.buyerPhone.isNotBlank()) " · " + fmtPhone(old.buyerPhone) else ""}", style = mutStyle)
                     if (old.warranty > 0) Text("Garanti: ${old.warranty} ay (${dfmt(LocalDate.parse(old.saleDate).plusMonths(old.warranty.toLong()).toString())} tarihine kadar)", style = mutStyle)
@@ -223,7 +227,7 @@ fun PhoneSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(Modifier.weight(1f)) {
                         Label("Alış fiyatı (₺)", true)
-                        OutlinedTextField(buyPrice, { buyPrice = it }, Modifier.focusRequester(fPrice), singleLine = true, colors = fieldColors(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                        OutlinedTextField(buyPrice, { buyPrice = it }, Modifier.focusRequester(fPrice), enabled = canPrice, singleLine = true, colors = fieldColors(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                     }
                     Column(Modifier.weight(1f)) {
                         Label("Alış tarihi")
@@ -232,7 +236,7 @@ fun PhoneSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                 }
                 if (old?.sold != true) {
                     Label("Satış fiyatı (etiket)")
-                    OutlinedTextField(askPrice, { askPrice = it }, Modifier.fillMaxWidth(), singleLine = true, colors = fieldColors(),
+                    OutlinedTextField(askPrice, { askPrice = it }, Modifier.fillMaxWidth(), enabled = canPrice, singleLine = true, colors = fieldColors(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), placeholder = { Text("Satış etiketine basılır") })
                 }
                 Label("Satan kişi", true)
@@ -264,7 +268,7 @@ fun PhoneSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                     OutlinedTextField(salePrice, { salePrice = it }, Modifier.fillMaxWidth().focusRequester(fSale), singleLine = true, colors = fieldColors(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                     parseAmount(salePrice).takeIf { it > 0 }?.let { sp ->
                         val k = sp - parseAmount(buyPrice)
-                        Text("Kâr: ${money(k)}", color = if (k >= 0) c.inc else c.out, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
+                        if (vm.can(com.cepatolyesi.app.Perm.CASH_VIEW)) Text("Kâr: ${money(k)}", color = if (k >= 0) c.inc else c.out, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
                     }
                     Label("Alan kişi")
                     OutlinedTextField(buyer, { buyer = it }, Modifier.fillMaxWidth(), singleLine = true, colors = fieldColors(), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
@@ -288,8 +292,10 @@ fun PhoneSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                     }) { Text("Satışı kaydet", fontWeight = FontWeight.Bold) }
                 }
 
+                if (!canEdit) Text("Telefon kaydı değiştirme yetkiniz yok.", color = c.out, modifier = Modifier.padding(top = 12.dp))
+                else if (!canPrice) Text("Kayıtlı telefonun fiyatını değiştirme yetkiniz yok.", style = mutStyle, modifier = Modifier.padding(top = 12.dp))
                 FlowRow(Modifier.padding(top = 16.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = {
+                    if (canEdit) Button(onClick = {
                         if (!validate()) return@Button
                         val p = build()
                         if (old == null) {
@@ -298,7 +304,7 @@ fun PhoneSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                             else save()
                         } else { st.upsertPhone(p); onClose() }
                     }) { Text(if (old == null) "Alışı kaydet" else "Kaydet", fontWeight = FontWeight.Bold) }
-                    if (old != null && !old.sold && !selling) OutlinedButton(onClick = {
+                    if (old != null && !old.sold && !selling && vm.can(com.cepatolyesi.app.Perm.PHONE_SELL)) OutlinedButton(onClick = {
                         selling = true; if (parseAmount(salePrice) <= 0 && parseAmount(askPrice) > 0) salePrice = askPrice
                     }) { Text("Sat") }
                     OutlinedButton(enabled = !printing, onClick = {
@@ -306,14 +312,14 @@ fun PhoneSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                         printing = true
                         vm.printSaleLabel(build()) { msg -> printing = false; ask = Triple(msg, { ask = null }, null) }
                     }) { Icon(Icons.Filled.Print, null, Modifier.padding(end = 6.dp)); Text(if (printing) "Gönderiliyor…" else "Etiket yazdır") }
-                    if (old?.sold == true) OutlinedButton(onClick = {
+                    if (old?.sold == true && vm.can(com.cepatolyesi.app.Perm.PHONE_SELL)) OutlinedButton(onClick = {
                         ask = Triple("Satış geri alınsın mı? Telefon stoğa döner, Kasa’daki satış geliri silinir.", { ask = null; st.undoSale(old); onClose() }, { ask = null })
                     }) { Text("Satışı geri al") }
                     val callTo = sellerPhone.text.ifBlank { null }
                     if (old != null && callTo != null) OutlinedButton(onClick = {
                         runCatching { ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + callTo.filter { it.isDigit() || it == '+' }))) }
                     }) { Text("Satanı ara") }
-                    if (old != null) OutlinedButton(onClick = {
+                    if (old != null && vm.can(com.cepatolyesi.app.Perm.PHONE_DELETE)) OutlinedButton(onClick = {
                         ask = Triple("Bu telefon kaydı silinsin mi? Kasa kayıtları silinmez.", { ask = null; st.deletePhone(old.id); onClose() }, { ask = null })
                     }) { Text("Sil", color = c.out) }
                 }
