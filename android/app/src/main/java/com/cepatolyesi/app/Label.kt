@@ -34,6 +34,7 @@ object LabelPrinter {
     /** Etiketi şablona göre resim olarak çizer (Türkçe karakterler yazıcının yazı tipinden bağımsız çıkar). */
     fun render(r: Repair, cfg: PrinterCfg, tpl: LabelTemplate? = null, shop: String = DEFAULT_SHOP): Bitmap =
         LabelTemplate.render(tpl ?: LabelTemplate.default(cfg.widthMm, cfg.heightMm), r, cfg, shop)
+    fun render(d: LabelData, cfg: PrinterCfg, tpl: LabelTemplate): Bitmap = LabelTemplate.render(tpl, d, cfg)
 
     /** TSPL komutu: etiket boyu, boşluk, yön ve 1 bitlik resim (BITMAP), ardından PRINT. */
     /** Resmi 1 bitlik satırlara çevirir; black1=true ise 1 = siyah nokta (ZPL), değilse 0 = siyah (TSPL, EPL) */
@@ -132,4 +133,5 @@ object LabelPrinter {
 
     suspend fun print(r: Repair, cfg: PrinterCfg, tpl: LabelTemplate? = null, shop: String = DEFAULT_SHOP, copies: Int = 1): String? =
         send(cfg, encode(render(r, cfg, tpl, shop), cfg, copies))
+    suspend fun print(d: LabelData, cfg: PrinterCfg, tpl: LabelTemplate, copies: Int = 1): String? = send(cfg, encode(render(d, cfg, tpl), cfg, copies))
 }

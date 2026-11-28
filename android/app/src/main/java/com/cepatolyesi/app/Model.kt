@@ -62,6 +62,8 @@ data class Phone(
     val note: String, val edv: Edv?,
     val sold: Boolean = false, val saleDate: String = "", val salePrice: Double = 0.0,
     val buyer: String = "", val buyerPhone: String = "", val warranty: Int = 0,
+    /** Stoktayken istenen satış fiyatı (etikete basılır, satışta öneri olur) */
+    val askPrice: Double = 0.0,
 ) {
     val profit: Double get() = salePrice - buyPrice
 }
@@ -218,6 +220,7 @@ class Store(private val file: File?) {
             put("buyDate", buyDate); put("buyPrice", buyPrice); put("seller", seller); put("sellerPhone", sellerPhone); put("sellerId", sellerId)
             put("note", note); edv?.let { put("edv", it.toJson()) }
             put("sold", sold); put("saleDate", saleDate); put("salePrice", salePrice); put("buyer", buyer); put("buyerPhone", buyerPhone); put("warranty", warranty)
+            put("askPrice", askPrice)
         }
         private fun num(o: JSONObject, k: String) = o.optDouble(k, 0.0).let { if (it.isNaN()) 0.0 else it }
         fun phoneOf(o: JSONObject) = Phone(
@@ -227,6 +230,7 @@ class Store(private val file: File?) {
             edv = o.optJSONObject("edv")?.let { edvOf(it) },
             sold = o.optBoolean("sold"), saleDate = o.optString("saleDate"), salePrice = num(o, "salePrice"),
             buyer = o.optString("buyer"), buyerPhone = o.optString("buyerPhone"), warranty = o.optInt("warranty"),
+            askPrice = num(o, "askPrice"),
         )
         fun StockItem.toJson() = JSONObject().apply {
             put("id", id); put("kind", kind); put("name", name); put("qty", qty); put("cost", cost); put("price", price); put("min", min); put("note", note)

@@ -3,6 +3,7 @@ package com.cepatolyesi.app.ui
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -509,13 +510,13 @@ private fun PrinterSection(vm: AppViewModel, say: (String) -> Unit) {
     val cfg = vm.printer
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf(false) }
     var scanning by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf(0f) }
     var found by remember { mutableStateOf(emptyList<PrinterScan.Found>()) }
     var scanMsg by remember { mutableStateOf("") }
     val ctx = LocalContext.current
-    if (editing) LabelEditor(vm) { editing = false }
+    var editKind by remember { mutableStateOf<com.cepatolyesi.app.LabelKind?>(null) }
+    editKind?.let { k -> LabelEditor(vm, k) { editKind = null } }
     var ip by remember { mutableStateOf(cfg.ip) }
     var port by remember { mutableStateOf(cfg.port.toString()) }
     var wmm by remember { mutableStateOf(cfg.widthMm.toString()) }
@@ -592,12 +593,26 @@ private fun PrinterSection(vm: AppViewModel, say: (String) -> Unit) {
         SwitchRow("Yeni kayıtta otomatik yazdır", "Kaydet’e basınca etiket kendiliğinden basılır.", cfg.autoPrint) { save(vm.printer.copy(autoPrint = it)) }
         SwitchRow("Etiketi 180° çevir", "Etiket ters çıkıyorsa açın.", cfg.rotate) { save(vm.printer.copy(rotate = it)) }
         SwitchRow("Siyah ve beyazı ters çevir", "Zemin siyah, yazılar beyaz çıkıyorsa açın.", cfg.invert) { save(vm.printer.copy(invert = it)) }
-        Button(onClick = { editing = true }, modifier = Modifier.padding(top = 10.dp)) { Text("Etiket tasarımını düzenle") }
-        Text(if (vm.labelTemplate == null) "Şu an hazır tasarım kullanılıyor." else "Şu an sizin tasarımınız kullanılıyor.", style = mutStyle)
+        // Tamir ve satış etiketlerinin ayrı tasarımları (kapalı bölümünki gösterilmez)
+        Text("Etiket tasarımları", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
+        for (k in listOfNotNull(com.cepatolyesi.app.LabelKind.REPAIR.takeIf { vm.showTech }, com.cepatolyesi.app.LabelKind.SALE.takeIf { vm.showSales })) {
+            val sale = k == com.cepatolyesi.app.LabelKind.SALE
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(if (sale) "Satış etiketi" else "Tamir etiketi")
+                    Text((if (sale) "Satılık telefonun fiyat etiketi. " else "Tamire alınan cihaz. ") +
+                        (if (vm.customTemplate(k) == null) "Hazır tasarım." else "Sizin tasarımınız."), style = mutStyle)
+                }
+                OutlinedButton(onClick = { editKind = k }) { Text("Düzenle") }
+            }
+            if (sale) SwitchRow("Satış etiketinde IMEI'yi sansürle", "İlk 3 ve son 3 hane görünür, aradakiler * olur (356*********519). Barkoda da sansürlü hali basılır.",
+                vm.maskSaleImei) { vm.updateMaskSaleImei(it) }
+        }
         OutlinedButton(enabled = !busy, modifier = Modifier.padding(top = 8.dp), onClick = {
             busy = true
             scope.launch {
-                val err = LabelPrinter.print(SAMPLE_REPAIR, vm.printer, vm.currentTemplate(), vm.shopTitle)
+                val k = if (vm.showTech) com.cepatolyesi.app.LabelKind.REPAIR else com.cepatolyesi.app.LabelKind.SALE
+                val err = LabelPrinter.print(sampleData(k, vm.shopTitle, vm.maskSaleImei), vm.printer, vm.templateFor(k))
                 busy = false
                 say(err ?: "Deneme etiketi yazıcıya gönderildi.")
             }
@@ -608,9 +623,11 @@ private fun PrinterSection(vm: AppViewModel, say: (String) -> Unit) {
 
 @Composable
 private fun SwitchRow(title: String, desc: String, on: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    // Satırın tamamına dokunmak da anahtarı değiştirir
+    Row(Modifier.fillMaxWidth().padding(top = 10.dp).toggleable(on, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) { Text(title); Text(desc, style = mutStyle) }
-        Switch(on, onChange)
+        Switch(on, null)
     }
 }
 

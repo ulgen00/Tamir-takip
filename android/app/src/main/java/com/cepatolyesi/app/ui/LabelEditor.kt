@@ -60,12 +60,20 @@ import androidx.compose.ui.window.DialogProperties
 import com.cepatolyesi.app.AppViewModel
 import com.cepatolyesi.app.ItemKind
 import com.cepatolyesi.app.LabelItem
+import com.cepatolyesi.app.LabelKind
+import com.cepatolyesi.app.LabelData
 import com.cepatolyesi.app.LabelPrinter
 import com.cepatolyesi.app.LabelTemplate
 import com.cepatolyesi.app.Repair
 import com.cepatolyesi.app.today
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+
+/** Satış etiketi önizlemesindeki örnek telefon */
+val SAMPLE_PHONE = com.cepatolyesi.app.Phone("S4P9X2", "iPhone 13", "356015060194519", "128 GB, gece yarısı", "Çok iyi", today(), 18000.0, "", "", "", "",
+    com.cepatolyesi.app.Edv("356015060194519", "Kayıtlı", "kayitli", "", "", ""), askPrice = 24500.0)
+fun sampleData(k: LabelKind, shop: String, maskImei: Boolean = false): LabelData =
+    if (k == LabelKind.SALE) LabelTemplate.phoneData(SAMPLE_PHONE, shop, maskImei) else LabelTemplate.repairData(SAMPLE_REPAIR, shop)
 
 /** Önizlemede kullanılan örnek kayıt */
 val SAMPLE_REPAIR = Repair("K7M2Q9", today(), "Ayşe Yılmaz", "05321234567", "Samsung Galaxy A54", "Ekran değişimi", "356015060194519", "Ahmet Telekom", 1500.0, 400.0, 1, null, lockType = "desen", lock = "14789")
@@ -76,29 +84,30 @@ val SAMPLE_REPAIR = Repair("K7M2Q9", today(), "Ayşe Yılmaz", "05321234567", "S
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun LabelEditor(vm: AppViewModel, onClose: () -> Unit) {
+fun LabelEditor(vm: AppViewModel, kind: LabelKind = LabelKind.REPAIR, onClose: () -> Unit) {
     val c = LocalColors.current
     val cfg = vm.printer
-    var tpl by remember { mutableStateOf(vm.currentTemplate()) }
+    var tpl by remember { mutableStateOf(vm.templateFor(kind)) }
+    val sale = kind == LabelKind.SALE
     var selId by remember { mutableStateOf<String?>(null) }
     var ask by remember { mutableStateOf<Triple<String, () -> Unit, (() -> Unit)?>?>(null) }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val sel = tpl.items.firstOrNull { it.id == selId }
-    fun commit(t: LabelTemplate) { tpl = t; vm.updateTemplate(t) }
+    fun commit(t: LabelTemplate) { tpl = t; vm.updateTemplate(kind, t) }
     fun update(i: LabelItem) = commit(tpl.copy(items = tpl.items.map { if (it.id == i.id) i else it }))
     fun add(i: LabelItem) { commit(tpl.copy(items = tpl.items + i)); selId = i.id }
 
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Column(Modifier.fillMaxSize().background(c.bg).safeDrawingPadding()) {
             Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Etiket tasarımı", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                Text(if (sale) "Satış etiketi tasarımı" else "Tamir etiketi tasarımı", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                 IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Kapat") }
             }
             Text("${cfg.widthMm} x ${cfg.heightMm} mm · Öğeyi seçmek için dokunun, taşımak için sürükleyin. Değişiklikler kendiliğinden kaydedilir.",
                 style = mutStyle, modifier = Modifier.padding(horizontal = 14.dp))
 
-            Preview(tpl, cfg.widthMm, cfg.heightMm, vm, sel, onSelect = { selId = it }, onMove = { id, dx, dy ->
+            Preview(tpl, kind, cfg.widthMm, cfg.heightMm, vm, sel, onSelect = { selId = it }, onMove = { id, dx, dy ->
                 tpl.items.firstOrNull { it.id == id }?.let { i ->
                     update(i.copy(x = (i.x + dx).coerceIn(-i.boxW() + 1f, cfg.widthMm - 1f), y = (i.y + dy).coerceIn(-i.boxH() + 0.5f, cfg.heightMm - 0.5f)))
                 }
@@ -109,27 +118,34 @@ fun LabelEditor(vm: AppViewModel, onClose: () -> Unit) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     val cx = cfg.widthMm / 2f
                     AssistChip(onClick = { add(LabelItem(kind = ItemKind.TEXT, text = "Yeni yazı", x = 2f, y = cfg.heightMm / 2f - 2f, w = cfg.widthMm - 4f, size = 3f)) }, label = { Text("+ Yazı") })
-                    AssistChip(onClick = { add(LabelItem(kind = ItemKind.BARCODE, text = "{kayitno}", x = 2f, y = cfg.heightMm / 2f - 4f, w = cx, h = 8f)) }, label = { Text("+ Barkod") })
-                    AssistChip(onClick = { add(LabelItem(kind = ItemKind.QR, text = "{telefon}", x = cfg.widthMm - 14f, y = cfg.heightMm / 2f - 6f, w = 12f, h = 12f)) }, label = { Text("+ QR kod") })
+                    AssistChip(onClick = { add(LabelItem(kind = ItemKind.BARCODE, text = if (sale) "{imei}" else "{kayitno}", x = 2f, y = cfg.heightMm / 2f - 4f, w = cx, h = 8f)) }, label = { Text("+ Barkod") })
+                    AssistChip(onClick = { add(LabelItem(kind = ItemKind.QR, text = if (sale) "{imei}" else "{telefon}", x = cfg.widthMm - 14f, y = cfg.heightMm / 2f - 6f, w = 12f, h = 12f)) }, label = { Text("+ QR kod") })
                     AssistChip(onClick = { add(LabelItem(kind = ItemKind.LINE, x = 2f, y = cfg.heightMm / 2f, w = cfg.widthMm - 4f, h = 0.3f)) }, label = { Text("+ Çizgi") })
-                    AssistChip(onClick = { add(LabelItem(kind = ItemKind.LOCK, x = cfg.widthMm - 13f, y = 2f, w = 11f, h = 11f)) }, label = { Text("+ Kilit") })
+                    if (!sale) AssistChip(onClick = { add(LabelItem(kind = ItemKind.LOCK, x = cfg.widthMm - 13f, y = 2f, w = 11f, h = 11f)) }, label = { Text("+ Kilit") })
                     AssistChip(onClick = { add(LabelItem(kind = ItemKind.BOX, x = 1f, y = 1f, w = cfg.widthMm - 2f, h = cfg.heightMm - 2f)) }, label = { Text("+ Kutu") })
                 }
 
+                if (sale) Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("IMEI'yi sansürle")
+                        Text("İlk 3 ve son 3 hane görünür, aradakiler * olur (356*********519). Barkoda da sansürlü hali basılır.", style = mutStyle)
+                    }
+                    androidx.compose.material3.Switch(vm.maskSaleImei, { vm.updateMaskSaleImei(it) })
+                }
                 if (sel == null) {
                     Text("Düzenlemek için önizlemedeki bir öğeye dokunun.", style = mutStyle, modifier = Modifier.padding(vertical = 12.dp))
-                } else Props(sel, cfg.widthMm, cfg.heightMm, ::update,
+                } else Props(sel, LabelTemplate.fields(kind), cfg.widthMm, cfg.heightMm, ::update,
                     onDelete = { commit(tpl.copy(items = tpl.items.filterNot { it.id == sel.id })); selId = null },
                     onCopy = { add(sel.copy(id = com.cepatolyesi.app.uid(), x = sel.x + 2f, y = sel.y + 2f)) })
 
                 Row(Modifier.padding(vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(enabled = !busy, onClick = {
                         busy = true
-                        scope.launch { val e = LabelPrinter.print(SAMPLE_REPAIR, vm.printer, tpl, vm.shopTitle); busy = false; ask = Triple(e ?: "Deneme etiketi yazıcıya gönderildi.", { ask = null }, null) }
+                        scope.launch { val e = LabelPrinter.print(sampleData(kind, vm.shopTitle, vm.maskSaleImei), vm.printer, tpl); busy = false; ask = Triple(e ?: "Deneme etiketi yazıcıya gönderildi.", { ask = null }, null) }
                     }) { Text(if (busy) "Gönderiliyor…" else "Deneme yazdır") }
                     OutlinedButton(onClick = {
                         ask = Triple("Etiket hazır tasarıma dönsün mü? Yaptığınız değişiklikler silinir.", {
-                            ask = null; vm.updateTemplate(null); tpl = vm.currentTemplate(); selId = null
+                            ask = null; vm.updateTemplate(kind, null); tpl = vm.templateFor(kind); selId = null
                         }, { ask = null })
                     }) { Text("Varsayılana dön") }
                 }
@@ -142,11 +158,11 @@ fun LabelEditor(vm: AppViewModel, onClose: () -> Unit) {
 /** Etiketin yazıcıdaki haliyle önizlemesi; seçili öğe çerçeveli */
 @Composable
 private fun Preview(
-    tpl: LabelTemplate, wMm: Int, hMm: Int, vm: AppViewModel, sel: LabelItem?,
+    tpl: LabelTemplate, kind: LabelKind, wMm: Int, hMm: Int, vm: AppViewModel, sel: LabelItem?,
     onSelect: (String?) -> Unit, onMove: (String, Float, Float) -> Unit,
 ) {
     val c = LocalColors.current
-    val bmp = remember(tpl, vm.printer, vm.shopTitle) { LabelPrinter.render(SAMPLE_REPAIR, vm.printer, tpl, vm.shopTitle).asImageBitmap() }
+    val bmp = remember(tpl, vm.printer, vm.shopTitle, vm.maskSaleImei) { LabelPrinter.render(sampleData(kind, vm.shopTitle, vm.maskSaleImei), vm.printer, tpl).asImageBitmap() }
     val items by rememberUpdatedState(tpl.items)
     val selected by rememberUpdatedState(sel)
     Box(Modifier.fillMaxWidth().background(c.surf).padding(14.dp), contentAlignment = Alignment.Center) {
@@ -182,14 +198,14 @@ private fun Preview(
 /** Seçili öğenin ayarları */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Props(i: LabelItem, wMm: Int, hMm: Int, onChange: (LabelItem) -> Unit, onDelete: () -> Unit, onCopy: () -> Unit) {
+private fun Props(i: LabelItem, fields: List<Pair<String, String>>, wMm: Int, hMm: Int, onChange: (LabelItem) -> Unit, onDelete: () -> Unit, onCopy: () -> Unit) {
     Text("Seçili: ${i.kind.title}", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
     if (i.kind == ItemKind.TEXT || i.kind == ItemKind.BARCODE || i.kind == ItemKind.QR) {
         Label(if (i.kind == ItemKind.TEXT) "Yazı" else "İçerik")
         OutlinedTextField(i.text, { onChange(i.copy(text = it)) }, Modifier.fillMaxWidth(), colors = fieldColors(), singleLine = i.kind != ItemKind.QR)
         Text("Kayıttan bilgi eklemek için dokunun:", style = mutStyle, modifier = Modifier.padding(top = 6.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            LabelTemplate.FIELDS.forEach { (name, ph) ->
+            fields.forEach { (name, ph) ->
                 AssistChip(onClick = { onChange(i.copy(text = if (i.kind == ItemKind.TEXT) (i.text + " " + ph).trim() else ph)) }, label = { Text(name) })
             }
         }
@@ -205,7 +221,7 @@ private fun Props(i: LabelItem, wMm: Int, hMm: Int, onChange: (LabelItem) -> Uni
         }
     }
     if (i.kind == ItemKind.LOCK) Text("Cihazın ekran kilidi: desen küçük çizim olarak, PIN ve şifre yazı olarak basılır. Kilit yoksa boş kalır.", style = mutStyle)
-    SliderRow(if (i.kind == ItemKind.TEXT) "Genişlik (sığmayan yazı … ile kısalır)" else "Genişlik", i.w, 2f, wMm.toFloat(), "mm") { onChange(i.copy(w = it)) }
+    SliderRow(if (i.kind == ItemKind.TEXT) "Genişlik (sığmayan yazı küçülür, yine sığmazsa … ile kısalır)" else "Genişlik", i.w, 2f, wMm.toFloat(), "mm") { onChange(i.copy(w = it)) }
     when (i.kind) {
         ItemKind.LINE -> SliderRow("Kalınlık", i.h, 0.15f, 2f, "mm") { onChange(i.copy(h = it)) }
         ItemKind.BARCODE, ItemKind.QR, ItemKind.BOX, ItemKind.LOCK -> SliderRow("Yükseklik", i.h, 2f, hMm.toFloat(), "mm") { onChange(i.copy(h = it)) }
