@@ -3,6 +3,7 @@ package com.cepatolyesi.app.ui
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -604,12 +605,14 @@ private fun PrinterSection(vm: AppViewModel, say: (String) -> Unit) {
                 }
                 OutlinedButton(onClick = { editKind = k }) { Text("Düzenle") }
             }
+            if (sale) SwitchRow("Satış etiketinde IMEI'yi sansürle", "İlk 3 ve son 3 hane görünür, aradakiler * olur (356*********519). Barkoda da sansürlü hali basılır.",
+                vm.maskSaleImei) { vm.updateMaskSaleImei(it) }
         }
         OutlinedButton(enabled = !busy, modifier = Modifier.padding(top = 8.dp), onClick = {
             busy = true
             scope.launch {
                 val k = if (vm.showTech) com.cepatolyesi.app.LabelKind.REPAIR else com.cepatolyesi.app.LabelKind.SALE
-                val err = LabelPrinter.print(sampleData(k, vm.shopTitle), vm.printer, vm.templateFor(k))
+                val err = LabelPrinter.print(sampleData(k, vm.shopTitle, vm.maskSaleImei), vm.printer, vm.templateFor(k))
                 busy = false
                 say(err ?: "Deneme etiketi yazıcıya gönderildi.")
             }
@@ -620,9 +623,11 @@ private fun PrinterSection(vm: AppViewModel, say: (String) -> Unit) {
 
 @Composable
 private fun SwitchRow(title: String, desc: String, on: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    // Satırın tamamına dokunmak da anahtarı değiştirir
+    Row(Modifier.fillMaxWidth().padding(top = 10.dp).toggleable(on, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) { Text(title); Text(desc, style = mutStyle) }
-        Switch(on, onChange)
+        Switch(on, null)
     }
 }
 

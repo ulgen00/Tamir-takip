@@ -53,7 +53,7 @@ kesin kayıt değildir.
 
 ## Android uygulaması (APK)
 
-`android/` klasöründe Kotlin + Jetpack Compose ile yazılmış **yerel** Android uygulaması var (sürüm 3.5).
+`android/` klasöründe Kotlin + Jetpack Compose ile yazılmış **yerel** Android uygulaması var (sürüm 3.6).
 Siteye bağlı değildir; internetsiz çalışır (internet yalnızca e-Devlet IMEI sorgusu için gerekir).
 Geliştirmeye bu uygulama üzerinden devam ediliyor; iPhone için web sürümü (`index.html`) kullanılmaya devam ediyor.
 
@@ -71,7 +71,8 @@ Geliştirmeye bu uygulama üzerinden devam ediliyor; iPhone için web sürümü 
 - Satış etiketi: tamir etiketinden ayrı, ayrı özelleştirilen şablon (Ayarlar > Etiket yazıcısı > Etiket tasarımları).
   Hazır tasarımda model, özellikler, kondisyon, IMEI ve IMEI barkodu, fiyat; alanlar {model} {ozellik} {kondisyon}
   {imei} {fiyat} {garanti} {edevlet} {tarih} {kayitno} {alan}. Stoktaki telefonda "Satış fiyatı (etiket)" basılır,
-  satılanda satış fiyatı ve garanti. Telefon formunda "Etiket yazdır".
+  satılanda satış fiyatı ve garanti. Telefon formunda "Etiket yazdır". "Satış etiketinde IMEI'yi sansürle" açıksa
+  IMEI'nin ilk 3 ve son 3 hanesi kalır (356*********519); yazıda da barkodda da. Kayıttaki IMEI değişmez.
 - Stok: tamir parçaları ve satış ürünleri (aksesuar vb.); adet −/+, uyarı adedine inince "Az kaldı", arama ve
   Azalanlar süzgeci. Yeni kalemin alışı Kasa'ya "Parça"/"Aksesuar alışı" gideri, satış ürünü satışı "Aksesuar satışı"
   geliri olarak yazılır. Alım-Satım'daki stoktaki telefonlar da satış ürünlerinde görünür. İki bölüm açıksa ikisi

@@ -123,9 +123,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         saleTemplate = t
         prefs.edit().apply { if (t == null) remove("etiket_sablon_satis") else putString("etiket_sablon_satis", t.toJson()) }.apply()
     }
+    /** Satış etiketinde IMEI'nin orta haneleri sansürlensin mi */
+    var maskSaleImei by mutableStateOf(prefs.getBoolean("satis_imei_sansur", false))
+        private set
+    fun updateMaskSaleImei(v: Boolean) { maskSaleImei = v; prefs.edit().putBoolean("satis_imei_sansur", v).apply() }
     /** Satış etiketini yazıcıya gönderir */
     fun printSaleLabel(p: Phone, onDone: (String) -> Unit) {
-        val cfg = printer; val tpl = templateFor(LabelKind.SALE); val d = LabelTemplate.phoneData(p, shopTitle)
+        val cfg = printer; val tpl = templateFor(LabelKind.SALE); val d = LabelTemplate.phoneData(p, shopTitle, maskSaleImei)
         viewModelScope.launch { onDone(LabelPrinter.print(d, cfg, tpl) ?: "Etiket yazıcıya gönderildi.") }
     }
 

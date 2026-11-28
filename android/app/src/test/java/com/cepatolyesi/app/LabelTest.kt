@@ -319,4 +319,38 @@ class LabelTest {
         rule.onNodeWithText("Kâr: 6.500 ₺").performScrollTo().assertExists()
         rule.runOnUiThread { vm.store.fromJson("{}"); vm.store.save() }
     }
+
+    /** Satış etiketinde IMEI sansürü: ilk 3 ve son 3 hane kalır; ayar açıkken formdan basılan etikette de sansürlü */
+    @Test fun maskedImei() {
+        assertEquals("356*********519", LabelTemplate.maskImei("356015060194519"))
+        assertEquals("", LabelTemplate.maskImei(""))
+        val p = com.cepatolyesi.app.ui.SAMPLE_PHONE
+        val cfg = PrinterCfg(ip = "127.0.0.1", widthMm = 60, heightMm = 30)
+        val d = LabelTemplate.phoneData(p, maskImei = true)
+        assertEquals("IMEI 356*********519", LabelTemplate.fill("IMEI {imei}", d))
+        val img = decodeTspl(LabelPrinter.tspl(LabelPrinter.render(d, cfg, LabelTemplate.defaultSale()), cfg))
+        savePng(img, "98-satis-etiketi-sansurlu")
+        assertEquals("356*********519", readBarcode(img))
+        // Tamir etiketi etkilenmez
+        assertEquals("356015060194519", LabelTemplate.fill("{imei}", sample))
+
+        val (port, result) = fakePrinter()
+        val vm = androidx.lifecycle.ViewModelProvider(rule.activity)[AppViewModel::class.java]
+        rule.runOnUiThread {
+            vm.updateNav(NavMode.DRAWER); vm.updateMode(ShopMode.BOTH); vm.updateTemplate(LabelKind.SALE, null); vm.updateMaskSaleImei(false)
+            vm.updatePrinter(PrinterCfg(ip = "127.0.0.1", port = port)); vm.store.fromJson("{}"); vm.store.upsertPhone(p)
+        }
+        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Ayarlar").performClick()
+        rule.onNodeWithText("Etiket yazıcısı").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Satış etiketinde IMEI'yi sansürle").performScrollTo().performClick(); rule.waitForIdle()
+        assertTrue(vm.maskSaleImei)
+        captureScreenRoboImage("build/ekranlar/99-ayar-imei-sansur.png")
+        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Alım-Satım").performClick()
+        rule.onNodeWithText("iPhone 13").performClick()
+        rule.onNodeWithText("Etiket yazdır").performScrollTo().performClick()
+        rule.waitUntil(10_000) { rule.onAllNodes(hasText("Etiket yazıcıya gönderildi.")).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals("356*********519", readBarcode(decodeTspl(result())))
+        assertEquals("356015060194519", vm.store.phones.single().imei)   // kayıttaki IMEI değişmez
+        rule.runOnUiThread { vm.updateMaskSaleImei(false); vm.store.fromJson("{}"); vm.store.save() }
+    }
 }

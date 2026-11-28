@@ -74,10 +74,14 @@ data class LabelTemplate(val items: List<LabelItem>) {
         ), r.lockType, r.lock)
 
         /** Satış etiketi: satıldıysa satış fiyatı/tarihi, stoktaysa etiket fiyatı/alış tarihi */
-        fun phoneData(p: Phone, shop: String = DEFAULT_SHOP): LabelData {
+        /** IMEI'nin ilk 3 ve son 3 hanesi kalır, aradakiler * olur: 356*********519 */
+        fun maskImei(v: String): String = if (v.length <= 6) v else v.take(3) + "*".repeat(v.length - 6) + v.takeLast(3)
+
+        /** maskImei: Ayarlar'daki "IMEI'yi sansürle" (yazıda da barkodda da sansürlü değer kullanılır) */
+        fun phoneData(p: Phone, shop: String = DEFAULT_SHOP, maskImei: Boolean = false): LabelData {
             val price = if (p.sold) p.salePrice else p.askPrice
             return LabelData(mapOf(
-                "{dukkan}" to shop, "{model}" to p.model, "{ozellik}" to p.specs, "{kondisyon}" to p.condition, "{imei}" to p.imei,
+                "{dukkan}" to shop, "{model}" to p.model, "{ozellik}" to p.specs, "{kondisyon}" to p.condition, "{imei}" to if (maskImei) maskImei(p.imei) else p.imei,
                 "{fiyat}" to if (price > 0) money(price) else "", "{garanti}" to if (p.sold && p.warranty > 0) "${p.warranty} ay garanti" else "",
                 "{edevlet}" to (p.edv?.durum ?: ""), "{tarih}" to dfmt(if (p.sold) p.saleDate else p.buyDate),
                 "{kayitno}" to LabelPrinter.jobNo(p.id), "{alan}" to if (p.sold) p.buyer else "",

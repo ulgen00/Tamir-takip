@@ -72,8 +72,8 @@ import kotlin.math.roundToInt
 /** Satış etiketi önizlemesindeki örnek telefon */
 val SAMPLE_PHONE = com.cepatolyesi.app.Phone("S4P9X2", "iPhone 13", "356015060194519", "128 GB, gece yarısı", "Çok iyi", today(), 18000.0, "", "", "", "",
     com.cepatolyesi.app.Edv("356015060194519", "Kayıtlı", "kayitli", "", "", ""), askPrice = 24500.0)
-fun sampleData(k: LabelKind, shop: String): LabelData =
-    if (k == LabelKind.SALE) LabelTemplate.phoneData(SAMPLE_PHONE, shop) else LabelTemplate.repairData(SAMPLE_REPAIR, shop)
+fun sampleData(k: LabelKind, shop: String, maskImei: Boolean = false): LabelData =
+    if (k == LabelKind.SALE) LabelTemplate.phoneData(SAMPLE_PHONE, shop, maskImei) else LabelTemplate.repairData(SAMPLE_REPAIR, shop)
 
 /** Önizlemede kullanılan örnek kayıt */
 val SAMPLE_REPAIR = Repair("K7M2Q9", today(), "Ayşe Yılmaz", "05321234567", "Samsung Galaxy A54", "Ekran değişimi", "356015060194519", "Ahmet Telekom", 1500.0, 400.0, 1, null, lockType = "desen", lock = "14789")
@@ -125,6 +125,13 @@ fun LabelEditor(vm: AppViewModel, kind: LabelKind = LabelKind.REPAIR, onClose: (
                     AssistChip(onClick = { add(LabelItem(kind = ItemKind.BOX, x = 1f, y = 1f, w = cfg.widthMm - 2f, h = cfg.heightMm - 2f)) }, label = { Text("+ Kutu") })
                 }
 
+                if (sale) Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("IMEI'yi sansürle")
+                        Text("İlk 3 ve son 3 hane görünür, aradakiler * olur (356*********519). Barkoda da sansürlü hali basılır.", style = mutStyle)
+                    }
+                    androidx.compose.material3.Switch(vm.maskSaleImei, { vm.updateMaskSaleImei(it) })
+                }
                 if (sel == null) {
                     Text("Düzenlemek için önizlemedeki bir öğeye dokunun.", style = mutStyle, modifier = Modifier.padding(vertical = 12.dp))
                 } else Props(sel, LabelTemplate.fields(kind), cfg.widthMm, cfg.heightMm, ::update,
@@ -134,7 +141,7 @@ fun LabelEditor(vm: AppViewModel, kind: LabelKind = LabelKind.REPAIR, onClose: (
                 Row(Modifier.padding(vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(enabled = !busy, onClick = {
                         busy = true
-                        scope.launch { val e = LabelPrinter.print(sampleData(kind, vm.shopTitle), vm.printer, tpl); busy = false; ask = Triple(e ?: "Deneme etiketi yazıcıya gönderildi.", { ask = null }, null) }
+                        scope.launch { val e = LabelPrinter.print(sampleData(kind, vm.shopTitle, vm.maskSaleImei), vm.printer, tpl); busy = false; ask = Triple(e ?: "Deneme etiketi yazıcıya gönderildi.", { ask = null }, null) }
                     }) { Text(if (busy) "Gönderiliyor…" else "Deneme yazdır") }
                     OutlinedButton(onClick = {
                         ask = Triple("Etiket hazır tasarıma dönsün mü? Yaptığınız değişiklikler silinir.", {
@@ -155,7 +162,7 @@ private fun Preview(
     onSelect: (String?) -> Unit, onMove: (String, Float, Float) -> Unit,
 ) {
     val c = LocalColors.current
-    val bmp = remember(tpl, vm.printer, vm.shopTitle) { LabelPrinter.render(sampleData(kind, vm.shopTitle), vm.printer, tpl).asImageBitmap() }
+    val bmp = remember(tpl, vm.printer, vm.shopTitle, vm.maskSaleImei) { LabelPrinter.render(sampleData(kind, vm.shopTitle, vm.maskSaleImei), vm.printer, tpl).asImageBitmap() }
     val items by rememberUpdatedState(tpl.items)
     val selected by rememberUpdatedState(sel)
     Box(Modifier.fillMaxWidth().background(c.surf).padding(14.dp), contentAlignment = Alignment.Center) {
