@@ -19,6 +19,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -98,8 +101,21 @@ fun LabelEditor(vm: AppViewModel, kind: LabelKind = LabelKind.REPAIR, onClose: (
     fun update(i: LabelItem) = commit(tpl.copy(items = tpl.items.map { if (it.id == i.id) i else it }))
     fun add(i: LabelItem) { commit(tpl.copy(items = tpl.items + i)); selId = i.id }
 
+    // Bazı telefonlarda tam ekran pencere sistem çubuklarının boyunu almıyor; boşluklar ana ekrandan ölçülüp verilir
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val bars = WindowInsets.safeDrawing
+    val dir = androidx.compose.ui.platform.LocalLayoutDirection.current
+    val outer = with(density) {
+        androidx.compose.foundation.layout.PaddingValues(
+            start = bars.getLeft(this, dir).toDp(), top = bars.getTop(this).toDp(),
+            end = bars.getRight(this, dir).toDp(), bottom = bars.getBottom(this).toDp(),
+        )
+    }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        Column(Modifier.fillMaxSize().background(c.bg).safeDrawingPadding()) {
+        // Pencere boşlukları kendisi alırsa onlar, almazsa ana ekrandan ölçülenler kullanılır (ikisi birden değil)
+        val inner = WindowInsets.safeDrawing
+        val got = with(density) { inner.getBottom(this) > 0 || inner.getTop(this) > 0 }
+        Column(Modifier.fillMaxSize().background(c.bg).then(if (got) Modifier.safeDrawingPadding() else Modifier.padding(outer))) {
             Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(if (sale) "Satış etiketi tasarımı" else "Tamir etiketi tasarımı", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                 IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Kapat") }
@@ -149,6 +165,8 @@ fun LabelEditor(vm: AppViewModel, kind: LabelKind = LabelKind.REPAIR, onClose: (
                         }, { ask = null })
                     }) { Text("Varsayılana dön") }
                 }
+                // Alttaki düğmeler gezinme çubuğuna değmesin
+                androidx.compose.foundation.layout.Spacer(Modifier.height(48.dp))
             }
         }
         ask?.let { (t, yes, no) -> AskDialog(t, yes, no) }
