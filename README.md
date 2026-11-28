@@ -51,9 +51,51 @@ Tarayıcı e-Devlet'e doğrudan bağlanamadığı için sorgu küçük bir Cloud
 `EDV_API` boşken bu özellik görünmez. Sonuç bilgilendirme amaçlıdır; e-Devlet'in kendi notuna göre
 kesin kayıt değildir.
 
+## Online sistem (e-posta ve şifreyle giriş)
+
+Android uygulaması 4.0'dan itibaren online çalışır: dükkanın kayıtları (tamir, alım-satım, stok, stok geçmişi, kasa)
+sunucuda tutulur, dükkan sahibi ve çalışanları kendi e-posta adresi ve şifresiyle girer, hepsi aynı kayıtları görür.
+
+- **Hesap oluşturma:** ilk ekranda "Hesap oluştur" ile dükkan adı, e-posta ve şifre yazılır; e-postaya gelen 6 haneli
+  kod girilince hesap açılır (doğrulanmadan giriş yapılamaz; girişte kod ekranı yeniden gelir). Telefonda daha önce
+  girilmiş kayıtlar yeni dükkan hesabına yüklenir.
+- **Çalışanlar:** dükkan sahibi Ayarlar > Hesap > "Çalışan davet et" ile e-posta yazar; çalışana davet kodu gider
+  (7 gün geçerli). Çalışan giriş ekranında "Şifremi unuttum / Davet kodum var" ile kodu girip kendi şifresini belirler.
+  Sahip daveti tekrar gönderebilir ya da çalışanı silebilir.
+- **Şifremi unuttum:** aynı ekrandan e-postaya kod istenir, kodla yeni şifre belirlenir (diğer oturumlar kapanır).
+- **Çevrimdışı:** kayıtlar telefonda da durur; internet yokken eklenen/değiştirilen kayıtlar birikir, bağlantı gelince
+  gönderilir. Uygulama öndeyken dakikada bir, ayrıca her değişiklikten kısa süre sonra eşitlenir. Sağ üstteki bulut
+  simgesi durumu gösterir (dokununca hemen eşitler).
+- **Aynı kayıt iki telefonda aynı anda değişirse** sunucuya son ulaşan geçerli olur.
+- Var olan bir dükkana, telefonda başka kayıtlar varken girilirse "Dükkana ekle / Telefondan sil" diye sorulur.
+- Çıkışta telefondaki kayıtlar silinir (tekrar girince sunucudan iner); gönderilemeyen değişiklik varsa uyarır.
+
+Sunucu: `worker/api/` (Cloudflare Worker + D1 veritabanı), adres `https://cep-atolyesi-api.hvt8b9y5zt.workers.dev`.
+Şifreler PBKDF2-SHA256 (100.000 tur) ile saklanır; oturum anahtarının ve e-posta kodlarının yalnızca özeti tutulur;
+kod 30 dakika (davet 7 gün) geçerli, en fazla 5 deneme, iki kod arasında en az 60 sn; 10 hatalı girişte hesap
+15 dakika kilitlenir; şifre değişince diğer telefonlardaki oturumlar kapanır. "Şifremi unuttum" kayıtlı olmayan
+adreslere de aynı yanıtı verir.
+
+- `schema.sql` tablolar, `api-worker.js` sunucu, `test.mjs` testler (`node --no-warnings worker/api/test.mjs`),
+  `dev-server.mjs` sunucuyu bilgisayarda bellekteki veritabanıyla çalıştırır (mail göndermez; Android testleri bunu kullanır).
+- Yükleme: D1 veritabanı `cep-atolyesi` (şema `schema.sql`), Worker `cep-atolyesi-api`, D1 bağlantı adı `DB`.
+
+### Mail gönderimi (Brevo) kurulumu
+
+Kodlar Brevo ile gönderilir. Worker'da iki ayar gerekir (Cloudflare > Workers & Pages > `cep-atolyesi-api` >
+Settings > Variables and Secrets):
+
+| Ad | Tür | Değer |
+|---|---|---|
+| `BREVO_KEY` | Secret | Brevo > SMTP & API > API Keys'te oluşturulan anahtar |
+| `MAIL_FROM` | Text | Brevo > Senders'ta doğrulanmış gönderici adresi |
+
+İsteğe bağlı `MAIL_NAME` (Text): mailde görünen gönderici adı (varsayılan "Cep Atölyesi"). Bu ayarlar yokken kayıt
+"E-posta gönderilemedi" hatası verir.
+
 ## Android uygulaması (APK)
 
-`android/` klasöründe Kotlin + Jetpack Compose ile yazılmış **yerel** Android uygulaması var (sürüm 3.7).
+`android/` klasöründe Kotlin + Jetpack Compose ile yazılmış **yerel** Android uygulaması var (sürüm 4.1).
 Siteye bağlı değildir; internetsiz çalışır (internet yalnızca e-Devlet IMEI sorgusu için gerekir).
 Geliştirmeye bu uygulama üzerinden devam ediliyor; iPhone için web sürümü (`index.html`) kullanılmaya devam ediyor.
 
@@ -66,6 +108,10 @@ Geliştirmeye bu uygulama üzerinden devam ediliyor; iPhone için web sürümü 
 - Ekran kilidi (cihaz formu): Yok / PIN / Şifre / Desen. Desen 3×3 alanda parmakla çizilir ya da noktalara sırayla
   dokunularak girilir (1-9 olarak saklanır). Kartta görünür; hazır etikette sağda basılır: desen küçük 3×3 çizim
   (başlangıç noktası halkalı), PIN/şifre yazı olarak. Tasarımda "+ Kilit" öğesi ve `{sifre}` alanı var (`ui/LockInput.kt`).
+- Stoktan parça (cihaz formu): "Parça toptancıdan alındı" anahtarı açıkken toptancı kutusu, kapalıyken stoktaki
+  tamir parçalarından seçim (adet −/+). Parça maliyeti seçilenlerden hesaplanır; kaydedince stoktan düşer, cihazdan
+  çıkarılınca ya da kayıt silinince stoğa döner. Stoktan takılan parçanın gideri teslimde tekrar yazılmaz (alışta
+  yazılır). Stok kaleminde "Stok geçmişi": eklendi, düzeltildi, satıldı, hangi cihaza takıldı (kayıt no ile).
 - Rehberden seç: müşteri, satan ve alan kişi adının yanındaki rehber düğmesiyle kişi seçilir; ad ve numara
   (+90/0090 temizlenip 0532 123 45 67 biçiminde) forma yazılır. Rehber izni istenmez (`ui/Contacts.kt`).
 - Satış etiketi: tamir etiketinden ayrı, ayrı özelleştirilen şablon (Ayarlar > Etiket yazıcısı > Etiket tasarımları).

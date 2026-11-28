@@ -10,6 +10,8 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.time.YearMonth
 
@@ -20,6 +22,7 @@ enum class ShopMode { BOTH, TECH, SALES }
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     val store = Store(File(app.filesDir, "tamir-defteri.json")).also { it.load() }
+    init { store.onChange = { scheduleSync() } }
     val tacDb = TacDb(app)
     private val prefs = app.getSharedPreferences("ayarlar", Context.MODE_PRIVATE)
 
@@ -30,6 +33,149 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var mode by mutableStateOf(runCatching { ShopMode.valueOf(prefs.getString("bolumler", "BOTH")!!) }.getOrDefault(ShopMode.BOTH))
         private set
     fun updateMode(m: ShopMode) { mode = m; prefs.edit().putString("bolumler", m.name).apply() }
+    // ---- Online hesap ve eşitleme ----
+    /** Testlerde giriş ekranını atlamak için (build.gradle: cep.girisSiz=1) */
+    var loginRequired by mutableStateOf(System.getProperty("cep.girisSiz") != "1")
+    /** Sunucu adresi (testlerde sahte sunucu) */
+    var apiBase = prefs.getString("api_url", null) ?: API_BASE
+    val api get() = Api(apiBase)
+    var account by mutableStateOf(loadAccount()); private set
+    val sync = SyncEngine(store, File(app.filesDir, "esitleme.json"))
+    /** Eşitleme durumu: çalışıyor mu, son başarılı zaman, hata, bekleyen değişiklik */
+    var syncBusy by mutableStateOf(false); private set
+    var syncLast by mutableStateOf(prefs.getLong("esitleme_son", 0L)); private set
+    var syncError by mutableStateOf(""); private set
+    var syncPending by mutableStateOf(0); private set
+    /** Oturum sunucuda kapandıysa giriş ekranında gösterilir */
+    var loginNotice by mutableStateOf(""); private set
+    private val syncLock = kotlinx.coroutines.sync.Mutex()
+    private var syncJob: Job? = null
+    private var loopJob: Job? = null
+
+    private fun loadAccount(): Account? = runCatching {
+        val o = org.json.JSONObject(prefs.getString("hesap", null) ?: return null)
+        Account(o.getString("token"), o.getString("userId"), o.optString("email", o.optString("username")), o.optString("name"), o.getString("role"), o.getString("shopId"), o.getString("shopName"))
+    }.getOrNull()
+    private fun saveAccount(a: Account?) {
+        account = a
+        prefs.edit().apply {
+            if (a == null) remove("hesap") else putString("hesap", org.json.JSONObject().put("token", a.token).put("userId", a.userId).put("email", a.email)
+                .put("name", a.name).put("role", a.role).put("shopId", a.shopId).put("shopName", a.shopName).toString())
+        }.apply()
+    }
+
+    /** Değişiklikten kısa süre sonra eşitle (art arda kayıtlar tek seferde gider) */
+    fun scheduleSync(delayMs: Long = 1500) {
+        if (account == null) return
+        syncPending = runCatching { sync.pending().size }.getOrDefault(syncPending)
+        syncJob?.cancel()
+        syncJob = viewModelScope.launch { kotlinx.coroutines.delay(delayMs); syncNow() }
+    }
+    /** Hemen eşitler; hata mesajını döner (yoksa null) */
+    suspend fun syncNow(): String? {
+        val a = account ?: return null
+        return syncLock.withLock {
+            syncBusy = true
+            try {
+                sync.bind(a.shopId)
+                sync.run(api, a.token)
+                syncLast = System.currentTimeMillis(); prefs.edit().putLong("esitleme_son", syncLast).apply()
+                syncError = ""; null
+            } catch (e: ApiError) {
+                if (e.code == 401) sessionExpired()
+                syncError = e.message ?: "Eşitlenemedi."; syncError
+            } finally {
+                syncBusy = false
+                syncPending = runCatching { sync.pending().size }.getOrDefault(0)
+            }
+        }
+    }
+    /** Uygulama öndeyken dakikada bir eşitler (başka telefonlardaki değişiklikler gelsin) */
+    fun foreground(on: Boolean) {
+        loopJob?.cancel(); loopJob = null
+        // Testlerde saat yapay ilerlediği için döngü durmadan döner; orada kapalı
+        if (on && System.getProperty("cep.girisSiz") != "1") loopJob = viewModelScope.launch { while (true) { syncNow(); kotlinx.coroutines.delay(60_000) } }
+    }
+    private fun sessionExpired() {
+        saveAccount(null)
+        loginNotice = "Oturumunuz kapandı. Lütfen tekrar giriş yapın. Telefondaki kayıtlar silinmedi."
+    }
+
+    private val device get() = android.os.Build.MODEL ?: "Android"
+    /** Doğrulama kodu beklenen e-posta (giriş ekranında kod alanı açılır) */
+    var pendingVerify by mutableStateOf<String?>(null)
+
+    /** Kayıt ol: hesap açılır, e-postaya kod gider; kod girilince giriş yapılır */
+    suspend fun register(shopName: String, email: String, password: String, name: String): String? = try {
+        pendingVerify = withContext(kotlinx.coroutines.Dispatchers.IO) { api.register(shopName, email, password, name) }
+        null
+    } catch (e: ApiError) { e.message }
+
+    /** Doğrulama kodu: yeni dükkan açılmış olur; telefondaki kayıtlar dükkana yüklenir */
+    suspend fun verify(code: String): String? = try {
+        val email = pendingVerify ?: return "Önce kayıt olun."
+        val a = withContext(kotlinx.coroutines.Dispatchers.IO) { api.verify(email, code, device) }
+        pendingVerify = null
+        sync.reset(); sync.bind(a.shopId)
+        updateShopName(a.shopName)
+        // Giriş ekranı kapanınca onun işleri iptal olur; eşitleme ViewModel'de sürer
+        loginNotice = ""; saveAccount(a); scheduleSync(0); null
+    } catch (e: ApiError) { e.message }
+    suspend fun resendVerify(): String = try {
+        withContext(kotlinx.coroutines.Dispatchers.IO) { api.sendCode(pendingVerify ?: "", "verify") }
+        "Yeni kod gönderildi."
+    } catch (e: ApiError) { e.message ?: "Gönderilemedi." }
+
+    /** Şifremi unuttum: e-postaya kod */
+    suspend fun requestReset(email: String): String = try {
+        withContext(kotlinx.coroutines.Dispatchers.IO) { api.sendCode(email, "reset") }
+        "Bu e-postayla bir hesap varsa kod gönderildi. Gelmediyse gereksiz (spam) klasörüne bakın."
+    } catch (e: ApiError) { e.message ?: "Gönderilemedi." }
+    /** Kodla (şifremi unuttum ya da çalışan daveti) yeni şifre belirleyip giriş */
+    suspend fun resetPassword(email: String, code: String, password: String): String? = try {
+        val a = withContext(kotlinx.coroutines.Dispatchers.IO) { api.reset(email, code, password, device) }
+        enter(a); null
+    } catch (e: ApiError) { e.message }
+
+    /** Giriş: telefonda başka bir dükkana ait olmayan kayıt varsa ne yapılacağı sorulur (needsChoice) */
+    var needsChoice by mutableStateOf<Account?>(null); private set
+    suspend fun login(email: String, password: String): String? = try {
+        val a = withContext(kotlinx.coroutines.Dispatchers.IO) { api.login(email, password, device) }
+        enter(a); null
+    } catch (e: ApiError) {
+        // Doğrulanmamış hesap: kod ekranı açılır (sunucu yeni kod gönderir)
+        if (e.needVerify) { pendingVerify = email.trim().lowercase(); null } else e.message
+    }
+    private suspend fun enter(a: Account) {
+        if (sync.boundShop() == a.shopId || store.isEmptyData()) finishLogin(a, keepLocal = true) else needsChoice = a
+    }
+    /** keepLocal: telefondaki kayıtlar dükkana eklenir; değilse silinir ve dükkanınkiler indirilir */
+    suspend fun finishLogin(a: Account, keepLocal: Boolean) {
+        needsChoice = null
+        if (sync.boundShop() != a.shopId) {
+            sync.reset()
+            if (!keepLocal) store.fromJson("{}")
+            sync.bind(a.shopId)
+        }
+        if (shopName == DEFAULT_SHOP) updateShopName(a.shopName)
+        loginNotice = ""; saveAccount(a); scheduleSync(0)
+    }
+    fun cancelChoice() { needsChoice = null }
+
+    /** Çıkış: önce eşitler; gönderilemeyen değişiklik varsa ve force değilse uyarı metni döner */
+    suspend fun logout(force: Boolean = false): String? {
+        val a = account ?: return null
+        syncNow()
+        val left = runCatching { sync.pending().size }.getOrDefault(0)
+        if (left > 0 && !force) return "$left değişiklik henüz sunucuya gönderilemedi. Çıkarsanız bu değişiklikler kaybolur. Yine de çıkılsın mı?"
+        runCatching { withContext(kotlinx.coroutines.Dispatchers.IO) { api.logout(a.token) } }
+        foreground(false)
+        saveAccount(null); sync.reset()
+        store.fromJson("{}"); store.save()
+        syncPending = 0; syncError = ""
+        return null
+    }
+
     val showTech get() = mode != ShopMode.SALES
     val showSales get() = mode != ShopMode.TECH
     // ---- Google Drive yedek durumu (günlük görev de aynı ayarları yazar; değişince ekran güncellenir) ----

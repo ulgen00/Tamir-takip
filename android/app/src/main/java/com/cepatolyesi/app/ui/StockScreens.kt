@@ -295,9 +295,35 @@ fun StockSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                         ask = Triple("${old.name} stoktan silinsin mi? Kasa kayıtları silinmez.", { ask = null; st.deleteStock(old.id); onClose() }, { ask = null })
                     }) { Text("Sil", color = c.out) }
                 }
+                // Stok geçmişi: ne zaman eklendi, satıldı, hangi cihaza takıldı
+                if (old != null) StockHistory(vm, old.id)
                 Spacer(Modifier.height(8.dp))
             }
         }
     }
     ask?.let { (t, yes, no) -> AskDialog(t, yes, no) }
+}
+
+/** Kalemin stok hareketleri (yeniden eskiye). Takılan parçada cihaz ve kayıt no görünür. */
+@Composable
+private fun StockHistory(vm: AppViewModel, id: String) {
+    val c = LocalColors.current
+    val moves = vm.store.stockLog.filter { it.stockId == id }.asReversed()
+    Text("Stok geçmişi", fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.padding(top = 4.dp, bottom = 4.dp))
+    if (moves.isEmpty()) { Text("Henüz hareket yok.", style = mutStyle); return }
+    moves.forEach { m ->
+        val r = if (m.rid.isNotEmpty()) vm.store.repairs.firstOrNull { it.id == m.rid } else null
+        val title = when (m.kind) {
+            "tak" -> "Takıldı: " + (r?.let { listOf(it.model, it.name).filter(String::isNotBlank).joinToString(" · ") } ?: m.note)
+            else -> m.note.ifEmpty { "Değişiklik" }
+        }
+        Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(title, fontWeight = if (m.kind == "tak") FontWeight.Bold else null)
+                Text(listOfNotNull(com.cepatolyesi.app.dfmt(m.date), if (m.rid.isNotEmpty()) "Kayıt no " + com.cepatolyesi.app.LabelPrinter.jobNo(m.rid) else null,
+                    if (m.kind == "tak" && r == null) "kayıt silinmiş" else null).joinToString(" · "), style = mutStyle)
+            }
+            Text((if (m.delta > 0) "+" else "") + m.delta, fontWeight = FontWeight.Bold, color = if (m.delta > 0) c.inc else c.out)
+        }
+    }
 }

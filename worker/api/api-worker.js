@@ -1,0 +1,390 @@
+// Cep Atölyesi online sistem sunucusu (Cloudflare Worker + D1)
+//
+// Dükkan sahibi uygulamadan e-postayla kaydolur, e-postasına gelen kodla doğrular. Çalışanları e-postayla davet eder;
+// çalışan e-postasına gelen davet koduyla kendi şifresini belirler. Herkes e-posta ve şifreyle girer.
+// Şifre unutulursa e-postaya gelen kodla yenilenir. Mailler Brevo ile gönderilir (BREVO_KEY gizli anahtar, MAIL_FROM gönderici).
+// Kayıtlar (tamir, kasa, alım-satım, stok...) kayıt kayıt eşitlenir: istemci değişenleri gönderir, sunucu her
+// değişikliğe dükkan içinde artan bir numara (seq) verir, istemci "şu numaradan sonrasını ver" diye çeker.
+// Aynı kayıt iki yerden değişirse sunucuya son ulaşan geçerli olur.
+
+const ITER = 100000;                       // PBKDF2 tur sayısı (Workers'ın izin verdiği en yüksek değer)
+const SESSION_DAYS = 90;
+const COLLS = new Set(["repairs", "tx", "phones", "stock", "stockLog", "tac"]);
+const MAX_CHANGES = 500;                   // tek istekte gönderilebilecek değişiklik
+const MAX_DATA = 64 * 1024;                // tek kaydın en büyük boyu (bayt)
+const PULL_LIMIT = 2000;                   // tek yanıtta dönen kayıt
+const CODE_MIN = { verify: 30, reset: 30, invite: 7 * 24 * 60 };   // kodların geçerlilik süresi (dakika)
+const CODE_TRIES = 5;                      // bir kod için en fazla deneme
+const RESEND_SEC = 60;                     // aynı adrese iki kod arasında en az bekleme
+
+const enc = new TextEncoder();
+const now = () => Date.now();
+const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+const rand = (n) => { const a = new Uint8Array(n); crypto.getRandomValues(a); return a; };
+const newId = () => hex(rand(12));
+
+async function sha256(s) { return hex(await crypto.subtle.digest("SHA-256", enc.encode(s))); }
+async function pbkdf2(password, saltHex, iter) {
+  const key = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
+  const salt = new Uint8Array(saltHex.match(/../g).map((h) => parseInt(h, 16)));
+  return hex(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: iter }, key, 256));
+}
+function sameStr(a, b) {                   // sabit sürede karşılaştırma
+  if (a.length !== b.length) return false;
+  let r = 0; for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return r === 0;
+}
+
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization",
+};
+const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...CORS } });
+const fail = (msg, status = 400) => json({ error: msg }, status);
+
+const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/;
+function cleanEmail(e) { return String(e ?? "").trim().toLowerCase(); }
+function checkPassword(p) {
+  if (typeof p !== "string" || p.length < 6) return "Şifre en az 6 karakter olmalı.";
+  if (p.length > 128) return "Şifre çok uzun.";
+  return null;
+}
+
+async function body(req) { try { return await req.json(); } catch { return null; } }
+
+// ---- E-posta ----
+function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+function mailText(purpose, code, shopName) {
+  const shop = shopName || "Cep Atölyesi";
+  if (purpose === "invite") return {
+    subject: `${shop} sizi Cep Atölyesi'ne davet etti`,
+    lines: [`${shop} dükkanı sizi Cep Atölyesi uygulamasına çalışan olarak ekledi.`,
+      `Uygulamada giriş ekranındaki "Şifremi unuttum / Davet kodum var" bağlantısına dokunun, bu e-posta adresini ve aşağıdaki kodu yazıp kendi şifrenizi belirleyin.`,
+      `Kod 7 gün geçerlidir.`],
+  };
+  if (purpose === "reset") return {
+    subject: "Cep Atölyesi şifre yenileme kodu",
+    lines: ["Şifrenizi yenilemek için uygulamaya aşağıdaki kodu yazın.", "Kod 30 dakika geçerlidir. Bu isteği siz yapmadıysanız bu e-postayı dikkate almayın."],
+  };
+  return {
+    subject: "Cep Atölyesi e-posta doğrulama kodu",
+    lines: [`${shop} hesabınızı doğrulamak için uygulamaya aşağıdaki kodu yazın.`, "Kod 30 dakika geçerlidir. Bu kaydı siz yapmadıysanız bu e-postayı dikkate almayın."],
+  };
+}
+/** Maili gönderir. Testte env.sendMail kullanılır; gerçekte Brevo. */
+async function sendMail(env, to, purpose, code, shopName) {
+  const m = mailText(purpose, code, shopName);
+  if (env.sendMail) return env.sendMail({ to, purpose, code, subject: m.subject });
+  if (!env.BREVO_KEY || !env.MAIL_FROM) throw new Error("mail-ayarsiz");
+  const html = `<div style="font-family:Arial,sans-serif;font-size:15px;color:#2b211b">${m.lines.slice(0, 1).map((l) => `<p>${esc(l)}</p>`).join("")}
+    <p style="font-size:30px;font-weight:bold;letter-spacing:6px;margin:18px 0">${code}</p>${m.lines.slice(1).map((l) => `<p style="color:#6b5b50">${esc(l)}</p>`).join("")}</div>`;
+  const r = await fetch("https://api.brevo.com/v3/smtp/email", {
+    method: "POST",
+    headers: { "api-key": env.BREVO_KEY, "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({
+      sender: { name: env.MAIL_NAME || "Cep Atölyesi", email: env.MAIL_FROM }, to: [{ email: to }], subject: m.subject,
+      htmlContent: html, textContent: m.lines[0] + "\n\nKod: " + code + "\n\n" + m.lines.slice(1).join("\n"),
+    }),
+  });
+  if (!r.ok) throw new Error("brevo " + r.status + " " + (await r.text()).slice(0, 200));
+}
+const codeHash = (email, purpose, code) => sha256(`${purpose}:${email}:${code}`);
+
+/** Yeni kod üretip mailler. Çok sık istenirse hata metni döner. */
+async function issueCode(env, email, purpose, shopName) {
+  const old = await env.DB.prepare("SELECT sent_at FROM codes WHERE email = ? AND purpose = ?").bind(email, purpose).first();
+  if (old && now() - old.sent_at < RESEND_SEC * 1000) return `Yeni kod için ${Math.ceil((RESEND_SEC * 1000 - (now() - old.sent_at)) / 1000)} saniye bekleyin.`;
+  const code = String(100000 + (new Uint32Array(rand(4).buffer)[0] % 900000));
+  await env.DB.prepare("INSERT INTO codes (email, purpose, code_hash, expires, tries, sent_at) VALUES (?, ?, ?, ?, 0, ?) ON CONFLICT (email, purpose) DO UPDATE SET code_hash = excluded.code_hash, expires = excluded.expires, tries = 0, sent_at = excluded.sent_at")
+    .bind(email, purpose, await codeHash(email, purpose, code), now() + CODE_MIN[purpose] * 60000, now()).run();
+  try { await sendMail(env, email, purpose, code, shopName); } catch (e) {
+    console.error(e);
+    await env.DB.prepare("DELETE FROM codes WHERE email = ? AND purpose = ?").bind(email, purpose).run();
+    return "E-posta gönderilemedi. Adresi kontrol edip biraz sonra tekrar deneyin.";
+  }
+  return null;
+}
+/** Kodu kontrol eder; doğruysa siler. Hata metni ya da null döner. */
+async function useCode(env, email, purposes, code) {
+  for (const purpose of purposes) {
+    const c = await env.DB.prepare("SELECT * FROM codes WHERE email = ? AND purpose = ?").bind(email, purpose).first();
+    if (!c) continue;
+    if (c.expires < now() || c.tries >= CODE_TRIES) continue;
+    if (sameStr(await codeHash(email, purpose, String(code ?? "").trim()), c.code_hash)) {
+      await env.DB.prepare("DELETE FROM codes WHERE email = ? AND purpose = ?").bind(email, purpose).run();
+      return null;
+    }
+    await env.DB.prepare("UPDATE codes SET tries = tries + 1 WHERE email = ? AND purpose = ?").bind(email, purpose).run();
+    return c.tries + 1 >= CODE_TRIES ? "Çok fazla hatalı kod girildi. Yeni kod isteyin." : "Kod hatalı.";
+  }
+  return "Kodun süresi dolmuş ya da kod yok. Yeni kod isteyin.";
+}
+async function shopNameOf(env, shopId) { return (await env.DB.prepare("SELECT name FROM shops WHERE id = ?").bind(shopId).first())?.name ?? ""; }
+
+/** Oturum açar: rastgele anahtar istemciye, özeti veritabanına */
+async function startSession(env, user, device) {
+  const token = hex(rand(32));
+  const t = now();
+  await env.DB.prepare("INSERT INTO sessions (token_hash, user_id, shop_id, created, last_used, expires, device) VALUES (?, ?, ?, ?, ?, ?, ?)")
+    .bind(await sha256(token), user.id, user.shop_id, t, t, t + SESSION_DAYS * 86400000, String(device ?? "").slice(0, 80)).run();
+  return token;
+}
+
+async function whoami(env, shopId, userId) {
+  const u = await env.DB.prepare("SELECT u.id, u.email, u.name, u.role, s.id AS shop_id, s.name AS shop_name FROM users u JOIN shops s ON s.id = u.shop_id WHERE u.id = ?").bind(userId).first();
+  return { user: { id: u.id, email: u.email, name: u.name, role: u.role }, shop: { id: u.shop_id, name: u.shop_name } };
+}
+async function signedIn(env, u, device) { return json({ token: await startSession(env, u, device), ...(await whoami(env, u.shop_id, u.id)) }); }
+
+/** Authorization: Bearer <anahtar> → oturum; süresi dolmamışsa kullanıcı bilgisi */
+async function auth(req, env) {
+  const h = req.headers.get("Authorization") || "";
+  const m = h.match(/^Bearer ([0-9a-f]{64})$/);
+  if (!m) return null;
+  const th = await sha256(m[1]);
+  const s = await env.DB.prepare("SELECT s.token_hash, s.user_id, s.shop_id, s.last_used, s.expires, u.role, u.email FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?").bind(th).first();
+  if (!s || s.expires < now()) return null;
+  // Kullanıldıkça süre uzar (günde en fazla bir yazma)
+  if (now() - s.last_used > 86400000) {
+    await env.DB.prepare("UPDATE sessions SET last_used = ?, expires = ? WHERE token_hash = ?").bind(now(), now() + SESSION_DAYS * 86400000, th).run();
+  }
+  return s;
+}
+
+/** Kayıt: dükkan ve doğrulanmamış sahip hesabı açılır, e-postaya kod gider. Giriş kod doğrulanınca olur. */
+async function register(req, env) {
+  const b = await body(req); if (!b) return fail("Geçersiz istek.");
+  const shopName = String(b.shopName ?? "").trim().slice(0, 60);
+  const email = cleanEmail(b.email);
+  if (!shopName) return fail("Dükkan adını yazın.");
+  if (!EMAIL_RE.test(email) || email.length > 120) return fail("Geçerli bir e-posta adresi yazın.");
+  const pe = checkPassword(b.password); if (pe) return fail(pe);
+  const old = await env.DB.prepare("SELECT id, shop_id, role, verified FROM users WHERE email = ?").bind(email).first();
+  if (old && old.verified) return fail("Bu e-postayla zaten bir hesap var. Giriş yapın ya da şifrenizi yenileyin.", 409);
+  if (old && old.role !== "owner") return fail("Bu e-posta bir dükkana çalışan olarak davet edilmiş. Giriş ekranında “Davet kodum var” ile şifrenizi belirleyin.", 409);
+  if (old) {
+    // Doğrulanmamış eski kayıt (ör. yanlış yazılmış ya da yarım kalmış): yerine yenisi açılır
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM sessions WHERE shop_id = ?").bind(old.shop_id),
+      env.DB.prepare("DELETE FROM users WHERE shop_id = ?").bind(old.shop_id),
+      env.DB.prepare("DELETE FROM records WHERE shop_id = ?").bind(old.shop_id),
+      env.DB.prepare("DELETE FROM meta WHERE shop_id = ?").bind(old.shop_id),
+      env.DB.prepare("DELETE FROM shops WHERE id = ?").bind(old.shop_id),
+      env.DB.prepare("DELETE FROM codes WHERE email = ?").bind(email),
+    ]);
+  }
+  const shopId = newId(), userId = newId(), salt = hex(rand(16)), t = now();
+  const hash = await pbkdf2(b.password, salt, ITER);
+  try {
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO shops (id, name, created) VALUES (?, ?, ?)").bind(shopId, shopName, t),
+      env.DB.prepare("INSERT INTO meta (shop_id, seq) VALUES (?, 0)").bind(shopId),
+      env.DB.prepare("INSERT INTO users (id, shop_id, email, name, role, hash, salt, iter, verified, created) VALUES (?, ?, ?, ?, 'owner', ?, ?, ?, 0, ?)")
+        .bind(userId, shopId, email, String(b.name ?? "").trim().slice(0, 60), hash, salt, ITER, t),
+    ]);
+  } catch (e) {
+    if (String(e).includes("UNIQUE")) return fail("Bu e-postayla zaten bir hesap var.", 409);
+    throw e;
+  }
+  const err = await issueCode(env, email, "verify", shopName);
+  if (err) return fail(err, 502);
+  return json({ needVerify: true, email });
+}
+
+/** E-posta doğrulama: kod doğruysa hesap açılır ve giriş yapılır */
+async function verify(req, env) {
+  const b = await body(req); if (!b) return fail("Geçersiz istek.");
+  const email = cleanEmail(b.email);
+  const u = await env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(email).first();
+  if (!u) return fail("Hesap bulunamadı.", 404);
+  if (u.verified) return fail("Bu hesap zaten doğrulanmış. Giriş yapın.", 409);
+  const ce = await useCode(env, email, ["verify"], b.code); if (ce) return fail(ce, 400);
+  await env.DB.prepare("UPDATE users SET verified = 1 WHERE id = ?").bind(u.id).run();
+  return signedIn(env, u, b.device);
+}
+
+/** Kodu tekrar gönder: purpose verify (doğrulanmamış hesap) ya da reset (şifremi unuttum / davet) */
+async function sendCode(req, env) {
+  const b = await body(req); if (!b) return fail("Geçersiz istek.");
+  const email = cleanEmail(b.email);
+  if (!EMAIL_RE.test(email)) return fail("Geçerli bir e-posta adresi yazın.");
+  const u = await env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(email).first();
+  if (b.purpose === "verify") {
+    if (!u || u.verified || !u.hash) return json({ ok: true });
+    const err = await issueCode(env, email, "verify", await shopNameOf(env, u.shop_id));
+    return err ? fail(err, 429) : json({ ok: true });
+  }
+  // Şifremi unuttum: hesap yoksa da aynı yanıt (kayıtlı e-postalar tahmin edilemesin)
+  if (!u) return json({ ok: true });
+  const err = await issueCode(env, email, "reset", await shopNameOf(env, u.shop_id));
+  return err ? fail(err, 429) : json({ ok: true });
+}
+
+/** Kodla yeni şifre (şifremi unuttum ve çalışan daveti); e-posta da doğrulanmış olur, diğer oturumlar kapanır */
+async function resetWithCode(req, env) {
+  const b = await body(req); if (!b) return fail("Geçersiz istek.");
+  const email = cleanEmail(b.email);
+  const pe = checkPassword(b.password); if (pe) return fail(pe);
+  const u = await env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(email).first();
+  if (!u) return fail("Kodun süresi dolmuş ya da kod yok. Yeni kod isteyin.", 400);
+  const ce = await useCode(env, email, ["reset", "invite"], b.code); if (ce) return fail(ce, 400);
+  const salt = hex(rand(16));
+  await env.DB.batch([
+    env.DB.prepare("UPDATE users SET hash = ?, salt = ?, iter = ?, verified = 1, fails = 0, locked_until = 0 WHERE id = ?").bind(await pbkdf2(b.password, salt, ITER), salt, ITER, u.id),
+    env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(u.id),
+  ]);
+  return signedIn(env, u, b.device);
+}
+
+async function login(req, env) {
+  const b = await body(req); if (!b) return fail("Geçersiz istek.");
+  const email = cleanEmail(b.email);
+  const u = await env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(email).first();
+  if (u && u.locked_until > now()) return fail("Çok fazla hatalı deneme. Birkaç dakika sonra tekrar deneyin.", 429);
+  // Hesap yoksa (ya da davet edilip şifre belirlenmemişse) da aynı sürede yanıt ver
+  const has = u && u.hash;
+  const hash = await pbkdf2(String(b.password ?? ""), has ? u.salt : "00".repeat(16), has ? u.iter : ITER);
+  if (!has || !sameStr(hash, u.hash)) {
+    if (has) {
+      const fails = u.fails + 1;
+      await env.DB.prepare("UPDATE users SET fails = ?, locked_until = ? WHERE id = ?").bind(fails >= 10 ? 0 : fails, fails >= 10 ? now() + 15 * 60000 : 0, u.id).run();
+    }
+    return fail("E-posta ya da şifre hatalı.", 401);
+  }
+  if (u.fails) await env.DB.prepare("UPDATE users SET fails = 0 WHERE id = ?").bind(u.id).run();
+  if (!u.verified) {
+    // Doğrulanmamış hesap: yeni kod gönderilir (çok sıksa eski kod geçerli kalır)
+    await issueCode(env, email, "verify", await shopNameOf(env, u.shop_id));
+    return json({ error: "E-posta adresiniz henüz doğrulanmadı. E-postanıza gelen kodu yazın.", needVerify: true, email }, 403);
+  }
+  return signedIn(env, u, b.device);
+}
+
+async function changePassword(req, env, s) {
+  const b = await body(req); if (!b) return fail("Geçersiz istek.");
+  const u = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(s.user_id).first();
+  if (!sameStr(await pbkdf2(String(b.old ?? ""), u.salt, u.iter), u.hash)) return fail("Şu anki şifre hatalı.", 401);
+  const pe = checkPassword(b.new); if (pe) return fail(pe);
+  const salt = hex(rand(16));
+  await env.DB.batch([
+    env.DB.prepare("UPDATE users SET hash = ?, salt = ?, iter = ? WHERE id = ?").bind(await pbkdf2(b.new, salt, ITER), salt, ITER, u.id),
+    // Diğer cihazlardaki oturumlar kapanır, bu cihazınki kalır
+    env.DB.prepare("DELETE FROM sessions WHERE user_id = ? AND token_hash != ?").bind(u.id, s.token_hash),
+  ]);
+  return json({ ok: true });
+}
+
+async function listUsers(env, s) {
+  const r = await env.DB.prepare("SELECT id, email, name, role, verified, created FROM users WHERE shop_id = ? ORDER BY (role = 'owner') DESC, created").bind(s.shop_id).all();
+  return json({ users: r.results.map((u) => ({ ...u, verified: !!u.verified })) });
+}
+
+/** Çalışan daveti: hesap şifresiz açılır, e-postasına davet kodu gider */
+async function addUser(req, env, s) {
+  if (s.role !== "owner") return fail("Bu işlemi yalnızca dükkan sahibi yapabilir.", 403);
+  const b = await body(req); if (!b) return fail("Geçersiz istek.");
+  const email = cleanEmail(b.email);
+  if (!EMAIL_RE.test(email) || email.length > 120) return fail("Geçerli bir e-posta adresi yazın.");
+  if (await env.DB.prepare("SELECT 1 FROM users WHERE email = ?").bind(email).first()) return fail("Bu e-postayla zaten bir hesap var.", 409);
+  const id = newId(), name = String(b.name ?? "").trim().slice(0, 60);
+  await env.DB.prepare("INSERT INTO users (id, shop_id, email, name, role, verified, created) VALUES (?, ?, ?, ?, 'staff', 0, ?)").bind(id, s.shop_id, email, name, now()).run();
+  const err = await issueCode(env, email, "invite", await shopNameOf(env, s.shop_id));
+  if (err) { await env.DB.prepare("DELETE FROM users WHERE id = ?").bind(id).run(); return fail(err, 502); }
+  return json({ user: { id, email, name, role: "staff", verified: false } });
+}
+
+/** Daveti tekrar gönder (şifresini henüz belirlememiş çalışan) */
+async function reinvite(env, s, id) {
+  if (s.role !== "owner") return fail("Bu işlemi yalnızca dükkan sahibi yapabilir.", 403);
+  const u = await env.DB.prepare("SELECT * FROM users WHERE id = ? AND shop_id = ?").bind(id, s.shop_id).first();
+  if (!u) return fail("Kullanıcı bulunamadı.", 404);
+  if (u.hash) return fail("Bu kişi şifresini belirlemiş; şifresini unuttuysa giriş ekranından yenileyebilir.");
+  const err = await issueCode(env, u.email, "invite", await shopNameOf(env, s.shop_id));
+  return err ? fail(err, 429) : json({ ok: true });
+}
+
+async function deleteUser(env, s, id) {
+  if (s.role !== "owner") return fail("Bu işlemi yalnızca dükkan sahibi yapabilir.", 403);
+  if (id === s.user_id) return fail("Kendi hesabınızı silemezsiniz.");
+  const u = await env.DB.prepare("SELECT id, email FROM users WHERE id = ? AND shop_id = ?").bind(id, s.shop_id).first();
+  if (!u) return fail("Kullanıcı bulunamadı.", 404);
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM codes WHERE email = ?").bind(u.email),
+    env.DB.prepare("DELETE FROM users WHERE id = ?").bind(id),
+  ]);
+  return json({ ok: true });
+}
+
+/**
+ * Eşitleme. İstek: { since: <son alınan numara>, changes: [{ c: koleksiyon, i: kimlik, d: JSON metni ya da null (silindi) }] }
+ * Yanıt: { seq: <yeni son numara>, changes: [{ c, i, d, s }], more: true ise aynı istek tekrar gönderilmeli (kalanlar) }
+ */
+async function sync(req, env, s) {
+  const b = await body(req); if (!b) return fail("Geçersiz istek.");
+  const since = Number.isInteger(b.since) && b.since >= 0 ? b.since : 0;
+  const changes = Array.isArray(b.changes) ? b.changes : [];
+  if (changes.length > MAX_CHANGES) return fail(`Tek seferde en fazla ${MAX_CHANGES} değişiklik gönderilebilir.`, 413);
+  const rows = [];
+  for (const ch of changes) {
+    if (!ch || !COLLS.has(ch.c) || typeof ch.i !== "string" || !ch.i || ch.i.length > 80) return fail("Geçersiz kayıt.");
+    if (ch.d !== null && (typeof ch.d !== "string" || ch.d.length > MAX_DATA)) return fail("Geçersiz ya da çok büyük kayıt.");
+    rows.push({ c: ch.c, i: ch.i, d: ch.d });
+  }
+  if (rows.length) {
+    const n = rows.length, t = now();
+    // Sayaç artırımı ve kayıtlar tek işlemde: başka bir istek bu numaraları yarım göremez
+    await env.DB.batch([
+      env.DB.prepare("UPDATE meta SET seq = seq + ? WHERE shop_id = ?").bind(n, s.shop_id),
+      env.DB.prepare(
+        `INSERT INTO records (shop_id, coll, id, data, deleted, seq, updated_by, updated_at)
+         SELECT ?1, j.value ->> 'c', j.value ->> 'i', j.value ->> 'd', (j.value ->> 'd') IS NULL,
+                (SELECT seq FROM meta WHERE shop_id = ?1) - ?2 + j.key + 1, ?3, ?4
+         FROM json_each(?5) AS j WHERE true
+         ON CONFLICT (shop_id, coll, id) DO UPDATE SET data = excluded.data, deleted = excluded.deleted, seq = excluded.seq,
+           updated_by = excluded.updated_by, updated_at = excluded.updated_at`
+      ).bind(s.shop_id, n, s.email, t, JSON.stringify(rows)),
+    ]);
+  }
+  const r = await env.DB.prepare("SELECT coll AS c, id AS i, data AS d, deleted, seq AS s FROM records WHERE shop_id = ? AND seq > ? ORDER BY seq LIMIT ?")
+    .bind(s.shop_id, since, PULL_LIMIT + 1).all();
+  const list = r.results.slice(0, PULL_LIMIT).map((x) => ({ c: x.c, i: x.i, d: x.deleted ? null : x.d, s: x.s }));
+  const more = r.results.length > PULL_LIMIT;
+  const seq = list.length ? list[list.length - 1].s : since;
+  return json({ seq, changes: list, more });
+}
+
+export default {
+  async fetch(req, env) {
+    if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
+    const url = new URL(req.url);
+    const p = url.pathname.replace(/\/+$/, "");
+    try {
+      if (p === "/api/health") return json({ ok: true });
+      if (p === "/api/register" && req.method === "POST") return await register(req, env);
+      if (p === "/api/login" && req.method === "POST") return await login(req, env);
+      if (p === "/api/verify" && req.method === "POST") return await verify(req, env);
+      if (p === "/api/code" && req.method === "POST") return await sendCode(req, env);
+      if (p === "/api/reset" && req.method === "POST") return await resetWithCode(req, env);
+      const s = await auth(req, env);
+      if (!s) return fail("Oturum kapanmış. Lütfen tekrar giriş yapın.", 401);
+      if (p === "/api/me" && req.method === "GET") return json(await whoami(env, s.shop_id, s.user_id));
+      if (p === "/api/logout" && req.method === "POST") {
+        await env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(s.token_hash).run();
+        return json({ ok: true });
+      }
+      if (p === "/api/password" && req.method === "POST") return await changePassword(req, env, s);
+      if (p === "/api/users" && req.method === "GET") return await listUsers(env, s);
+      if (p === "/api/users" && req.method === "POST") return await addUser(req, env, s);
+      let m;
+      if ((m = p.match(/^\/api\/users\/([0-9a-f]{24})$/)) && req.method === "DELETE") return await deleteUser(env, s, m[1]);
+      if ((m = p.match(/^\/api\/users\/([0-9a-f]{24})\/invite$/)) && req.method === "POST") return await reinvite(env, s, m[1]);
+      if (p === "/api/sync" && req.method === "POST") return await sync(req, env, s);
+      return fail("Bulunamadı.", 404);
+    } catch (e) {
+      console.error(e);
+      return fail("Sunucu hatası. Biraz sonra tekrar deneyin.", 500);
+    }
+  },
+};

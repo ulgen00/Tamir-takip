@@ -41,7 +41,18 @@ data class Repair(
     val st: Int, val edv: Edv?,
     /** Ekran kilidi: "" yok, "pin", "sifre", "desen"; lock: PIN/şifre metni ya da desen noktaları (1-9 sırasıyla, ör. "12369") */
     val lockType: String = "", val lock: String = "",
+    /** Stoktan takılan parçalar (boşsa parça toptancıdan alınmıştır) */
+    val parts: List<UsedPart> = emptyList(),
 )
+
+/** Tamirde stoktan kullanılan parça: hangi stok kalemi, kaç adet, birim alış fiyatı */
+data class UsedPart(val stockId: String, val name: String, val qty: Int, val cost: Double)
+
+/**
+ * Stok hareketi (stok geçmişi). kind: ekle, duzelt, elle, sat, tak (cihaza takıldı), iade (cihazdan stoğa döndü).
+ * rid: tamir kaydı (takılan/iade edilen parçada); note: o anki cihaz bilgisi.
+ */
+data class StockMove(val id: String, val stockId: String, val date: String, val delta: Int, val kind: String, val note: String = "", val rid: String = "")
 
 val LOCK_TYPES = listOf("" to "Yok", "pin" to "PIN", "sifre" to "Şifre", "desen" to "Desen")
 /** Etikette/özette okunur kilit bilgisi: "PIN 1234", "Desen 1-2-3-6-9" */
@@ -90,6 +101,8 @@ class Store(private val file: File?) {
     val phones = mutableStateListOf<Phone>()
     /** Stok: parçalar ve satılık ürünler (telefonlar phones'ta) */
     val stock = mutableStateListOf<StockItem>()
+    /** Stok geçmişi */
+    val stockLog = mutableStateListOf<StockMove>()
     /** IMEI'nin ilk 8 hanesi -> bu dükkanda kaydedilen model adı */
     val tac = mutableStateMapOf<String, String>()
 
@@ -98,11 +111,51 @@ class Store(private val file: File?) {
         if (f.exists()) runCatching { fromJson(f.readText()) }
     }
 
+    /** Her kayıttan sonra çağrılır (online eşitlemeyi tetikler) */
+    var onChange: (() -> Unit)? = null
+    private var muted = false
+
     fun save() {
-        val f = file ?: return
-        val tmp = File(f.parentFile, f.name + ".tmp")
-        tmp.writeText(toJson())
-        tmp.renameTo(f)
+        val f = file
+        if (f != null) {
+            val tmp = File(f.parentFile, f.name + ".tmp")
+            tmp.writeText(toJson())
+            tmp.renameTo(f)
+        }
+        if (!muted) onChange?.invoke()
+    }
+
+    // ---- Online eşitleme ----
+    /** Koleksiyon -> kayıt kimliği -> JSON metni (sunucuya gönderilen biçim) */
+    fun snapshot(): Map<String, Map<String, String>> = linkedMapOf(
+        "repairs" to repairs.associate { it.id to it.toJson().toString() },
+        "tx" to tx.associate { it.id to it.toJson().toString() },
+        "phones" to phones.associate { it.id to it.toJson().toString() },
+        "stock" to stock.associate { it.id to it.toJson().toString() },
+        "stockLog" to stockLog.associate { it.id to it.toJson().toString() },
+        "tac" to tac.entries.associate { it.key to JSONObject.quote(it.value) },
+    )
+    fun isEmptyData() = repairs.isEmpty() && tx.isEmpty() && phones.isEmpty() && stock.isEmpty() && stockLog.isEmpty()
+
+    /** Sunucudan gelen kayıtları yazar (d == null: silindi). Yan etkisi yoktur (stok düşme vb. yapılmaz), eşitlemeyi tetiklemez. */
+    fun applyRemote(changes: List<Triple<String, String, String?>>) {
+        fun <T> put(list: MutableList<T>, id: String, idOf: (T) -> String, v: T?) {
+            val i = list.indexOfFirst { idOf(it) == id }
+            if (v == null) { if (i >= 0) list.removeAt(i) } else if (i >= 0) list[i] = v else list.add(v)
+        }
+        for ((c, id, d) in changes) runCatching {
+            val o = if (d == null || c == "tac") null else JSONObject(d)
+            when (c) {
+                "repairs" -> put(repairs, id, { it.id }, o?.let { repairOf(it) })
+                "tx" -> put(tx, id, { it.id }, o?.let { txOf(it) })
+                "phones" -> put(phones, id, { it.id }, o?.let { phoneOf(it) })
+                "stock" -> put(stock, id, { it.id }, o?.let { stockOf(it) })
+                "stockLog" -> put(stockLog, id, { it.id }, o?.let { moveOf(it) })
+                "tac" -> if (d == null) tac.remove(id) else tac[id] = org.json.JSONTokener(d).nextValue().toString()
+            }
+        }
+        muted = true
+        try { save() } finally { muted = false }
     }
 
     fun toJson(): String = JSONObject().apply {
@@ -110,6 +163,7 @@ class Store(private val file: File?) {
         put("tx", JSONArray().apply { tx.forEach { put(it.toJson()) } })
         put("phones", JSONArray().apply { phones.forEach { put(it.toJson()) } })
         put("stock", JSONArray().apply { stock.forEach { put(it.toJson()) } })
+        put("stockLog", JSONArray().apply { stockLog.forEach { put(it.toJson()) } })
         put("tac", JSONObject().apply { tac.forEach { (k, v) -> put(k, v) } })
     }.toString()
 
@@ -123,22 +177,44 @@ class Store(private val file: File?) {
         val ph = o.optJSONArray("phones") ?: JSONArray()
         val newP = (0 until ph.length()).map { phoneOf(ph.getJSONObject(it)) }
         val sk = o.optJSONArray("stock") ?: JSONArray()
+        val sl = o.optJSONArray("stockLog") ?: JSONArray()
+        val newL = (0 until sl.length()).map { moveOf(sl.getJSONObject(it)) }
         val newS = (0 until sk.length()).map { stockOf(sk.getJSONObject(it)) }
         val tc = o.optJSONObject("tac")
         repairs.clear(); repairs.addAll(newR)
         tx.clear(); tx.addAll(newT)
         phones.clear(); phones.addAll(newP)
         stock.clear(); stock.addAll(newS)
+        stockLog.clear(); stockLog.addAll(newL)
         tac.clear(); tc?.keys()?.forEach { k -> tac[k] = tc.optString(k) }
     }
 
     fun upsertRepair(r: Repair) {
         val i = repairs.indexOfFirst { it.id == r.id }
+        applyParts(if (i >= 0) repairs[i].parts else emptyList(), r)
         if (i >= 0) repairs[i] = r else repairs.add(r)
         if (r.imei.length >= 8 && r.model.isNotBlank()) tac[r.imei.take(8)] = r.model
         save()
     }
-    fun deleteRepair(id: String) { repairs.removeAll { it.id == id }; save() }
+    /** Silinen cihaza takılı parçalar stoğa döner */
+    fun deleteRepair(id: String) {
+        repairs.firstOrNull { it.id == id }?.let { applyParts(it.parts, it.copy(parts = emptyList()), "Cihaz kaydı silindi, stoğa döndü") }
+        repairs.removeAll { it.id == id }; save()
+    }
+
+    /** Cihazdaki parça listesi değişince farkı stoktan düşer / stoğa geri koyar ve geçmişe yazar */
+    private fun applyParts(old: List<UsedPart>, r: Repair, returnNote: String = "Cihazdan çıkarıldı, stoğa döndü") {
+        val before = old.groupBy { it.stockId }.mapValues { e -> e.value.sumOf { it.qty } }
+        val after = r.parts.groupBy { it.stockId }.mapValues { e -> e.value.sumOf { it.qty } }
+        val dev = listOf(r.model, r.name).filter { it.isNotBlank() }.joinToString(" · ")
+        for (sid in before.keys + after.keys) {
+            val used = (after[sid] ?: 0) - (before[sid] ?: 0)
+            if (used == 0) continue
+            val k = stock.indexOfFirst { it.id == sid }
+            if (k >= 0) stock[k] = stock[k].copy(qty = (stock[k].qty - used).coerceAtLeast(0))
+            stockLog.add(StockMove(uid(), sid, today(), -used, if (used > 0) "tak" else "iade", if (used > 0) dev else returnNote + if (dev.isNotEmpty()) " ($dev)" else "", r.id))
+        }
+    }
     fun upsertTx(t: Tx) { val i = tx.indexOfFirst { it.id == t.id }; if (i >= 0) tx[i] = t else tx.add(t); save() }
     fun deleteTx(id: String) { tx.removeAll { it.id == id }; save() }
 
@@ -170,35 +246,57 @@ class Store(private val file: File?) {
     fun deletePhone(id: String) { phones.removeAll { it.id == id }; save() }
 
     // ---- Stok ----
-    fun upsertStock(s: StockItem) { val i = stock.indexOfFirst { it.id == s.id }; if (i >= 0) stock[i] = s else stock.add(s); save() }
+    fun upsertStock(s: StockItem) {
+        val i = stock.indexOfFirst { it.id == s.id }
+        if (i >= 0) {
+            val d = s.qty - stock[i].qty
+            if (d != 0) stockLog.add(StockMove(uid(), s.id, today(), d, "duzelt", "Adet düzeltildi"))
+            stock[i] = s
+        } else stock.add(s)
+        save()
+    }
     /** Yeni kalem; toCash ise adet × alış fiyatı kasaya gider yazılır */
     fun addStock(s: StockItem, toCash: Boolean, date: String = today()) {
         upsertStock(s)
+        if (s.qty > 0) stockLog.add(StockMove(uid(), s.id, date, s.qty, "ekle", "Stoğa eklendi"))
         val total = s.qty * s.cost
         if (toCash && total > 0) { tx.add(Tx(uid(), "out", total, if (s.kind == STOCK_PART) CAT_PART else CAT_ACC_BUY, date, "${s.qty} × ${s.name}", s.id)); save() }
     }
     /** Adedi artırır/azaltır (0'ın altına inmez) */
     fun adjustStock(id: String, delta: Int) {
         val i = stock.indexOfFirst { it.id == id }; if (i < 0) return
-        stock[i] = stock[i].copy(qty = (stock[i].qty + delta).coerceAtLeast(0)); save()
+        val q = (stock[i].qty + delta).coerceAtLeast(0); val d = q - stock[i].qty
+        stock[i] = stock[i].copy(qty = q)
+        if (d != 0) {
+            // Aynı gün art arda −/+ tek satırda toplanır
+            val last = stockLog.indexOfLast { it.stockId == id }
+            if (last >= 0 && stockLog[last].kind == "elle" && stockLog[last].date == today()) {
+                val t = stockLog[last].delta + d
+                if (t == 0) stockLog.removeAt(last) else stockLog[last] = stockLog[last].copy(delta = t)
+            } else stockLog.add(StockMove(uid(), id, today(), d, "elle", "Elle değiştirildi"))
+        }
+        save()
     }
     /** Satış: adetten düşer, tutarı kasaya "Aksesuar satışı" geliri yazar */
     fun sellStock(id: String, n: Int, unitPrice: Double, date: String = today()) {
         val i = stock.indexOfFirst { it.id == id }; if (i < 0 || n <= 0) return
         val s = stock[i]
         stock[i] = s.copy(qty = (s.qty - n).coerceAtLeast(0))
+        stockLog.add(StockMove(uid(), id, date, -n, "sat", "Satıldı"))
         if (unitPrice > 0) tx.add(Tx(uid(), "in", n * unitPrice, CAT_ACC_SALE, date, "$n × ${s.name}", s.id))
         save()
     }
-    fun deleteStock(id: String) { stock.removeAll { it.id == id }; save() }
+    fun deleteStock(id: String) { stock.removeAll { it.id == id }; stockLog.removeAll { it.stockId == id }; save() }
 
     /** Teslim: durumu "Teslim edildi" yapar; ücreti gelir, parça maliyetini gider olarak kasaya yazar. */
     fun deliver(r: Repair) {
         val d = r.copy(st = ST_DELIVERED)
         val i = repairs.indexOfFirst { it.id == r.id }
+        applyParts(if (i >= 0) repairs[i].parts else emptyList(), d)
         if (i >= 0) repairs[i] = d else repairs.add(d)
         if (r.price > 0) tx.add(Tx(uid(), "in", r.price, "Tamir", today(), r.model + " - " + r.name, r.id))
-        if (r.cost > 0) tx.add(Tx(uid(), "out", r.cost, "Parça", today(), r.model + if (r.sup.isNotBlank()) " - " + r.sup else "", r.id))
+        // Stoktan takılan parçanın gideri stoğa eklenirken yazılır; burada yalnızca toptancıdan alınan parça gider olur
+        if (r.cost > 0 && r.parts.isEmpty()) tx.add(Tx(uid(), "out", r.cost, "Parça", today(), r.model + if (r.sup.isNotBlank()) " - " + r.sup else "", r.id))
         save()
     }
 
@@ -207,6 +305,7 @@ class Store(private val file: File?) {
             put("id", id); put("date", date); put("name", name); put("phone", phone); put("model", model)
             put("issue", issue); put("imei", imei); put("sup", sup); put("price", price); put("cost", cost); put("st", st)
             if (lockType.isNotEmpty()) { put("lockType", lockType); put("lock", lock) }
+            if (parts.isNotEmpty()) put("parts", JSONArray().apply { parts.forEach { u -> put(JSONObject().put("id", u.stockId).put("name", u.name).put("qty", u.qty).put("cost", u.cost)) } })
             edv?.let { e -> put("edv", JSONObject().apply {
                 put("imei", e.imei); put("durum", e.durum); put("sinif", e.sinif); put("kaynak", e.kaynak); put("tarih", e.tarih); put("model", e.model)
             }) }
@@ -237,6 +336,9 @@ class Store(private val file: File?) {
         }
         fun stockOf(o: JSONObject) = StockItem(o.optString("id").ifEmpty { uid() }, if (o.optString("kind") == STOCK_SALE) STOCK_SALE else STOCK_PART,
             o.optString("name"), o.optInt("qty"), num(o, "cost"), num(o, "price"), o.optInt("min"), o.optString("note"))
+        fun StockMove.toJson() = JSONObject().put("id", id).put("sid", stockId).put("date", date).put("delta", delta).put("kind", kind).put("note", note).put("rid", rid)
+        fun moveOf(o: JSONObject) = StockMove(o.optString("id").ifEmpty { uid() }, o.optString("sid"), o.optString("date").ifEmpty { today() },
+            o.optInt("delta"), o.optString("kind"), o.optString("note"), o.optString("rid"))
         fun Tx.toJson() = JSONObject().apply {
             put("id", id); put("type", type); put("amt", amt); put("cat", cat); put("date", date); put("note", note); rid?.let { put("rid", it) }
         }
@@ -248,6 +350,9 @@ class Store(private val file: File?) {
             cost = o.optDouble("cost", 0.0).let { if (it.isNaN()) 0.0 else it },
             st = o.optInt("st", 0).coerceIn(0, STATUSES.lastIndex),
             lockType = o.optString("lockType").takeIf { t -> LOCK_TYPES.any { it.first == t } } ?: "", lock = o.optString("lock"),
+            parts = o.optJSONArray("parts")?.let { a -> (0 until a.length()).map { k -> a.getJSONObject(k).let { u ->
+                UsedPart(u.optString("id"), u.optString("name"), u.optInt("qty", 1), u.optDouble("cost", 0.0).let { c -> if (c.isNaN()) 0.0 else c })
+            } }.filter { it.stockId.isNotEmpty() && it.qty > 0 } } ?: emptyList(),
             edv = o.optJSONObject("edv")?.let { e ->
                 Edv(e.optString("imei"), e.optString("durum"), e.optString("sinif", "bilinmiyor"), e.optString("kaynak"), e.optString("tarih"), e.optString("model"))
             },

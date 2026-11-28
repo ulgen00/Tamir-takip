@@ -111,6 +111,7 @@ private fun RepairCard(r: Repair, onClick: () -> Unit) {
         Text(r.name + if (r.phone.isNotBlank()) " · " + fmtPhone(r.phone) else "", style = mutStyle)
         if (r.issue.isNotBlank()) Text(r.issue, style = mutStyle)
         if (r.lock.isNotEmpty()) Text(lockText(r.lockType, r.lock), style = mutStyle)
+        if (r.parts.isNotEmpty()) Text("Parça: " + r.parts.joinToString(", ") { if (it.qty > 1) "${it.name} ×${it.qty}" else it.name }, style = mutStyle)
         if (r.imei.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
             Text("IMEI ${r.imei}", style = mutStyle); r.edv?.let { Spacer(Modifier.padding(start = 6.dp)); EdvPill(it) }
         }
@@ -135,6 +136,8 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
     var price by remember { mutableStateOf(amountText(old?.price ?: 0.0)) }
     var cost by remember { mutableStateOf(amountText(old?.cost ?: 0.0)) }
     var sup by remember { mutableStateOf(old?.sup ?: "") }
+    var fromSup by remember { mutableStateOf(old?.parts.isNullOrEmpty()) }
+    var parts by remember { mutableStateOf(old?.parts ?: emptyList()) }
     var status by remember { mutableStateOf(old?.st ?: 0) }
     var lockType by remember { mutableStateOf(old?.lockType ?: "") }
     var lockPin by remember { mutableStateOf(if (old?.lockType == "pin") old.lock else "") }
@@ -154,8 +157,9 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
 
     fun build(): Repair = Repair(
         id = recId, date = old?.date ?: today(), name = name.trim(), phone = phone.text.trim(), model = model.trim(),
-        issue = issue.trim(), imei = imei.imei, sup = sup.trim(), price = parseAmount(price), cost = parseAmount(cost),
+        issue = issue.trim(), imei = imei.imei, sup = if (fromSup) sup.trim() else "", price = parseAmount(price), cost = parseAmount(cost),
         st = status, edv = imei.edvFor(imei.imei) ?: old?.edv?.takeIf { it.imei == imei.imei },
+        parts = if (fromSup) emptyList() else parts,
         lockType = lockType, lock = when (lockType) { "pin" -> lockPin.trim(); "sifre" -> lockPass; "desen" -> lockPat; else -> "" },
     ).let { if (it.lock.isEmpty()) it.copy(lockType = "") else it }
     fun validate(): Boolean {
@@ -211,8 +215,13 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                     OutlinedTextField(cost, { cost = it }, singleLine = true, colors = fieldColors(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                 }
             }
-            Label("Parçanın alındığı toptancı")
-            SupplierField(sup, st.repairs.map { it.sup }.filter { it.isNotBlank() }.distinct()) { sup = it }
+            SupplierToggle(fromSup) { fromSup = it; if (!it && parts.isNotEmpty()) cost = amountText(parts.sumOf { p -> p.qty * p.cost }) }
+            if (fromSup) {
+                Label("Parçanın alındığı toptancı")
+                SupplierField(sup, st.repairs.map { it.sup }.filter { it.isNotBlank() }.distinct()) { sup = it }
+            } else PartsPicker(st.stock, old?.parts ?: emptyList(), parts) { l ->
+                parts = l; cost = amountText(l.sumOf { it.qty * it.cost })   // parça maliyeti seçilen parçalardan
+            }
             Label("Durum")
             StatusField(status) { status = it }
 
