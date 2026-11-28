@@ -22,6 +22,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Print
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -131,6 +132,7 @@ private fun PhoneCard(p: Phone, onClick: () -> Unit) {
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Alış ${money(p.buyPrice)} · ${dfmt(p.buyDate)}", style = mutStyle)
             if (p.sold) Text("Satış ${money(p.salePrice)}", fontWeight = FontWeight.Bold)
+            else if (p.askPrice > 0) Text("Fiyat ${money(p.askPrice)}", fontWeight = FontWeight.Bold)
         }
         if (p.sold) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("${dfmt(p.saleDate)}${if (p.buyer.isNotBlank()) " · " + p.buyer else ""}", style = mutStyle)
@@ -158,6 +160,8 @@ fun PhoneSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
     var sellerPhone by remember { mutableStateOf(TextFieldValue(old?.sellerPhone?.let { fmtPhone(it) } ?: "")) }
     var sellerId by remember { mutableStateOf(old?.sellerId ?: "") }
     var note by remember { mutableStateOf(old?.note ?: "") }
+    var askPrice by remember { mutableStateOf(amountText(old?.askPrice ?: 0.0)) }
+    var printing by remember { mutableStateOf(false) }
     var toCash by remember { mutableStateOf(true) }
     var selling by remember { mutableStateOf(false) }
     var salePrice by remember { mutableStateOf("") }
@@ -177,7 +181,7 @@ fun PhoneSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
 
     fun build(): Phone = (old ?: Phone(recId, "", "", "", "", today(), 0.0, "", "", "", "", null)).copy(
         model = model.trim(), imei = imei.imei, specs = specs.trim(), condition = cond, buyDate = buyDate, buyPrice = parseAmount(buyPrice),
-        seller = seller.trim(), sellerPhone = sellerPhone.text.trim(), sellerId = sellerId.trim(), note = note.trim(),
+        seller = seller.trim(), sellerPhone = sellerPhone.text.trim(), sellerId = sellerId.trim(), note = note.trim(), askPrice = parseAmount(askPrice),
         edv = imei.edvFor(imei.imei) ?: old?.edv?.takeIf { it.imei == imei.imei },
     )
     fun warn(text: String, f: FocusRequester) { ask = Triple(text, { ask = null; runCatching { f.requestFocus() } }, null) }
@@ -226,9 +230,15 @@ fun PhoneSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                         OutlinedButton(onClick = { pickDate = true }, Modifier.fillMaxWidth().height(56.dp)) { Text(dfmt(buyDate)) }
                     }
                 }
+                if (old?.sold != true) {
+                    Label("Satış fiyatı (etiket)")
+                    OutlinedTextField(askPrice, { askPrice = it }, Modifier.fillMaxWidth(), singleLine = true, colors = fieldColors(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), placeholder = { Text("Satış etiketine basılır") })
+                }
                 Label("Satan kişi", true)
                 OutlinedTextField(seller, { seller = it }, Modifier.fillMaxWidth().focusRequester(fSeller), singleLine = true, colors = fieldColors(),
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                    trailingIcon = { ContactPickButton { n, p -> if (n.isNotBlank()) seller = n; if (p.isNotBlank()) sellerPhone = TextFieldValue(p, TextRange(p.length)) } })
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(Modifier.weight(1f)) {
                         Label("Satanın telefonu")
@@ -257,7 +267,8 @@ fun PhoneSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                         Text("Kâr: ${money(k)}", color = if (k >= 0) c.inc else c.out, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
                     }
                     Label("Alan kişi")
-                    OutlinedTextField(buyer, { buyer = it }, Modifier.fillMaxWidth(), singleLine = true, colors = fieldColors(), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
+                    OutlinedTextField(buyer, { buyer = it }, Modifier.fillMaxWidth(), singleLine = true, colors = fieldColors(), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                        trailingIcon = { ContactPickButton { n, p -> if (n.isNotBlank()) buyer = n; if (p.isNotBlank()) buyerPhone = TextFieldValue(p, TextRange(p.length)) } })
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Column(Modifier.weight(1f)) { Label("Alanın telefonu"); PhoneField(buyerPhone) { buyerPhone = it } }
                         Column(Modifier.weight(1f)) {
@@ -287,7 +298,14 @@ fun PhoneSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                             else save()
                         } else { st.upsertPhone(p); onClose() }
                     }) { Text(if (old == null) "Alışı kaydet" else "Kaydet", fontWeight = FontWeight.Bold) }
-                    if (old != null && !old.sold && !selling) OutlinedButton(onClick = { selling = true }) { Text("Sat") }
+                    if (old != null && !old.sold && !selling) OutlinedButton(onClick = {
+                        selling = true; if (parseAmount(salePrice) <= 0 && parseAmount(askPrice) > 0) salePrice = askPrice
+                    }) { Text("Sat") }
+                    OutlinedButton(enabled = !printing, onClick = {
+                        if (model.isBlank()) { warn("Etiket için telefonun modelini yazın.", fModel); return@OutlinedButton }
+                        printing = true
+                        vm.printSaleLabel(build()) { msg -> printing = false; ask = Triple(msg, { ask = null }, null) }
+                    }) { Icon(Icons.Filled.Print, null, Modifier.padding(end = 6.dp)); Text(if (printing) "Gönderiliyor…" else "Etiket yazdır") }
                     if (old?.sold == true) OutlinedButton(onClick = {
                         ask = Triple("Satış geri alınsın mı? Telefon stoğa döner, Kasa’daki satış geliri silinir.", { ask = null; st.undoSale(old); onClose() }, { ask = null })
                     }) { Text("Satışı geri al") }

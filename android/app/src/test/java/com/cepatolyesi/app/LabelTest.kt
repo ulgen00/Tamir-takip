@@ -23,6 +23,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import com.cepatolyesi.app.LabelKind
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -214,7 +215,7 @@ class LabelTest {
         rule.runOnUiThread { vm.updateNav(NavMode.DRAWER); vm.updateTemplate(null) }
         rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Ayarlar").performClick()
         rule.onNodeWithText("Etiket yazıcısı").performScrollTo().performClick(); rule.waitForIdle()
-        rule.onNodeWithText("Etiket tasarımını düzenle").performScrollTo().performClick()
+        rule.onAllNodes(hasText("Düzenle"))[0].performScrollTo().performClick()   // Tamir etiketi
         rule.waitForIdle(); captureScreenRoboImage("build/ekranlar/36-tasarim-ekrani.png")
 
         // Yeni yazı ekle ve içeriğini değiştir
@@ -267,5 +268,55 @@ class LabelTest {
         rule.waitForIdle(); captureScreenRoboImage("build/ekranlar/33-ayarlar-yazici.png")
         rule.onNodeWithText("Deneme etiketi yazdır").performScrollTo(); rule.waitForIdle()
         captureScreenRoboImage("build/ekranlar/34-ayarlar-yazici-alt.png")
+    }
+
+    /** Satış etiketi: hazır tasarım (model, özellik, IMEI barkodu, fiyat), ayrı özelleştirme, formdan yazdırma */
+    @Test fun saleLabel() {
+        val cfg = PrinterCfg(ip = "127.0.0.1", widthMm = 60, heightMm = 30)
+        val p = com.cepatolyesi.app.ui.SAMPLE_PHONE
+        val img = decodeTspl(LabelPrinter.tspl(LabelPrinter.render(LabelTemplate.phoneData(p), cfg, LabelTemplate.defaultSale()), cfg))
+        savePng(img, "95-satis-etiketi")
+        assertEquals("356015060194519", readBarcode(img))
+        val d = LabelTemplate.phoneData(p)
+        assertEquals("24.500 ₺", d.values["{fiyat}"]); assertEquals("", LabelTemplate.fill("{garanti}", d))
+        assertEquals("", LabelTemplate.fill("IMEI {imei}", LabelTemplate.phoneData(p.copy(imei = ""))))   // boş alanlı yazı basılmaz
+        val sold = LabelTemplate.phoneData(p.copy(sold = true, salePrice = 23000.0, warranty = 3, buyer = "Ayşe"))
+        assertEquals("23.000 ₺", sold.values["{fiyat}"]); assertEquals("3 ay garanti", sold.values["{garanti}"])
+
+        // Ayarlar: iki ayrı tasarım; satış tasarımı tamirinkini değiştirmez
+        val (port, result) = fakePrinter()
+        val vm = androidx.lifecycle.ViewModelProvider(rule.activity)[AppViewModel::class.java]
+        rule.runOnUiThread {
+            vm.updateNav(NavMode.DRAWER); vm.updateMode(ShopMode.BOTH); vm.updateTemplate(null); vm.updateTemplate(LabelKind.SALE, null)
+            vm.updatePrinter(PrinterCfg(ip = "127.0.0.1", port = port)); vm.store.fromJson("{}")
+        }
+        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Ayarlar").performClick()
+        rule.onNodeWithText("Etiket yazıcısı").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Satış etiketi").performScrollTo()
+        captureScreenRoboImage("build/ekranlar/96-ayarlar-iki-etiket.png")
+        rule.onAllNodes(hasText("Düzenle"))[1].performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Satış etiketi tasarımı").assertExists()
+        rule.onNodeWithText("+ Kilit").assertDoesNotExist()
+        rule.onNodeWithText("+ Yazı").performClick()
+        rule.onNodeWithText("Fiyat").performScrollTo().performClick(); rule.waitForIdle()   // alan düğmesi
+        assertEquals("Yeni yazı {fiyat}", vm.saleTemplate!!.items.last().text)
+        assertNull(vm.labelTemplate)
+        captureScreenRoboImage("build/ekranlar/97-satis-tasarim.png")
+        rule.onNodeWithContentDescription("Kapat").performClick(); rule.waitForIdle()
+
+        // Alım-Satım formundan yazdır
+        rule.runOnUiThread { vm.updateTemplate(LabelKind.SALE, null); vm.store.upsertPhone(p.copy(id = "Q1W2E3")) }
+        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Alım-Satım").performClick()
+        rule.onNodeWithText("Fiyat 24.500 ₺").assertExists()
+        rule.onNodeWithText("iPhone 13").performClick()
+        rule.onNodeWithText("Etiket yazdır").performScrollTo().performClick()
+        rule.waitUntil(10_000) { rule.onAllNodes(hasText("Etiket yazıcıya gönderildi.")).fetchSemanticsNodes().isNotEmpty() }
+        val printed = decodeTspl(result())
+        assertEquals("356015060194519", readBarcode(printed))
+        rule.onNodeWithText("Tamam").performClick()
+        // Sat'a basınca etiket fiyatı satış fiyatına gelir
+        rule.onNodeWithText("Sat").performScrollTo().performClick()
+        rule.onNodeWithText("Kâr: 6.500 ₺").performScrollTo().assertExists()
+        rule.runOnUiThread { vm.store.fromJson("{}"); vm.store.save() }
     }
 }

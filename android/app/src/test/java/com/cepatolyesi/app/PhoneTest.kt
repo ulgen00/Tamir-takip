@@ -42,7 +42,7 @@ class PhoneTest {
         rule.onNodeWithContentDescription("Telefon al").performClick()
         rule.onNodeWithText("Alışı kaydet").performScrollTo().performClick()
         rule.onNodeWithText("Telefonun marka/modelini yazın.").assertExists(); ok()
-        // Alanlar: 0 model, 1 IMEI, 2 özellikler, 3 alış fiyatı, 4 satan, 5 satanın telefonu, 6 TC, 7 not
+        // Alanlar: 0 model, 1 IMEI, 2 özellikler, 3 alış fiyatı, 4 etiket fiyatı, 5 satan, 6 satanın telefonu, 7 TC, 8 not
         field(1).performTextInput("35601506")
         rule.waitUntil(10_000) { rule.onAllNodes(hasText("Samsung Galaxy Alpha")).fetchSemanticsNodes().isNotEmpty() }
         field(2).performTextInput("32 GB, beyaz")
@@ -52,13 +52,13 @@ class PhoneTest {
         field(3).performTextInput("2000")
         rule.onNodeWithText("Alışı kaydet").performScrollTo().performClick()
         rule.onNodeWithText("Telefonu satan kişinin adını yazın.").assertExists(); ok()
-        field(4).performTextInput("Mehmet Kaya")
-        field(5).performTextInput("5551112233")
+        field(5).performTextInput("Mehmet Kaya")
+        field(6).performTextInput("5551112233")
         rule.onNode(hasText("0555 111 22 33")).assertExists()
-        field(6).performTextInput("123")
+        field(7).performTextInput("123")
         rule.onNodeWithText("Alışı kaydet").performScrollTo().performClick()
         rule.onNodeWithText("TC kimlik numarası 11 haneli olmalı.").assertExists(); ok()
-        field(6).performTextReplacement("12345678901")
+        field(7).performTextReplacement("12345678901")
         shot("71-telefon-al-formu")
         rule.onNodeWithText("Alışı kaydet").performScrollTo().performClick(); rule.waitForIdle()
 

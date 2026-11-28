@@ -175,7 +175,7 @@ private fun StockPhoneCard(p: Phone, onClick: () -> Unit) {
                 Text(p.model, fontWeight = FontWeight.Bold)
                 listOf(p.specs, p.condition).filter { it.isNotBlank() }.joinToString(" · ").takeIf { it.isNotEmpty() }?.let { Text(it, style = mutStyle) }
             }
-            Text(money(p.buyPrice), style = mutStyle)
+            if (p.askPrice > 0) Text(money(p.askPrice), fontWeight = FontWeight.Bold) else Text("Alış " + money(p.buyPrice), style = mutStyle)
         }
     }
 }

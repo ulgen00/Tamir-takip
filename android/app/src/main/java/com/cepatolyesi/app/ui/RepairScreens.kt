@@ -179,7 +179,8 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
             Label("Müşteri adı", true)
             OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().focusRequester(fName), singleLine = true, colors = fieldColors(),
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                trailingIcon = { ContactPickButton { n, p -> if (n.isNotBlank()) name = n; if (p.isNotBlank()) phone = TextFieldValue(p, TextRange(p.length)) } })
             Label("Telefon numarası", true)
             OutlinedTextField(
                 value = phone,

@@ -113,6 +113,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
     /** Düzenlenecek/basılacak şablon */
     fun currentTemplate(): LabelTemplate = labelTemplate ?: LabelTemplate.default(printer.widthMm, printer.heightMm)
+    /** Satış etiketi şablonu (null = hazır tasarım) */
+    var saleTemplate by mutableStateOf(prefs.getString("etiket_sablon_satis", null)?.let { runCatching { LabelTemplate.fromJson(it) }.getOrNull() })
+        private set
+    fun customTemplate(k: LabelKind) = if (k == LabelKind.SALE) saleTemplate else labelTemplate
+    fun templateFor(k: LabelKind): LabelTemplate = customTemplate(k) ?: LabelTemplate.defaultFor(k, printer.widthMm, printer.heightMm)
+    fun updateTemplate(k: LabelKind, t: LabelTemplate?) {
+        if (k == LabelKind.REPAIR) return updateTemplate(t)
+        saleTemplate = t
+        prefs.edit().apply { if (t == null) remove("etiket_sablon_satis") else putString("etiket_sablon_satis", t.toJson()) }.apply()
+    }
+    /** Satış etiketini yazıcıya gönderir */
+    fun printSaleLabel(p: Phone, onDone: (String) -> Unit) {
+        val cfg = printer; val tpl = templateFor(LabelKind.SALE); val d = LabelTemplate.phoneData(p, shopTitle)
+        viewModelScope.launch { onDone(LabelPrinter.print(d, cfg, tpl) ?: "Etiket yazıcıya gönderildi.") }
+    }
 
     /** Etiketi yazıcıya gönderir; sonuç mesajı ana iş parçacığında döner. Form kapansa da devam eder. */
     fun printLabel(r: Repair, onDone: (String) -> Unit) {

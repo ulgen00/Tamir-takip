@@ -53,7 +53,7 @@ kesin kayıt değildir.
 
 ## Android uygulaması (APK)
 
-`android/` klasöründe Kotlin + Jetpack Compose ile yazılmış **yerel** Android uygulaması var (sürüm 3.4).
+`android/` klasöründe Kotlin + Jetpack Compose ile yazılmış **yerel** Android uygulaması var (sürüm 3.5).
 Siteye bağlı değildir; internetsiz çalışır (internet yalnızca e-Devlet IMEI sorgusu için gerekir).
 Geliştirmeye bu uygulama üzerinden devam ediliyor; iPhone için web sürümü (`index.html`) kullanılmaya devam ediyor.
 
@@ -66,6 +66,12 @@ Geliştirmeye bu uygulama üzerinden devam ediliyor; iPhone için web sürümü 
 - Ekran kilidi (cihaz formu): Yok / PIN / Şifre / Desen. Desen 3×3 alanda parmakla çizilir ya da noktalara sırayla
   dokunularak girilir (1-9 olarak saklanır). Kartta görünür; hazır etikette sağda basılır: desen küçük 3×3 çizim
   (başlangıç noktası halkalı), PIN/şifre yazı olarak. Tasarımda "+ Kilit" öğesi ve `{sifre}` alanı var (`ui/LockInput.kt`).
+- Rehberden seç: müşteri, satan ve alan kişi adının yanındaki rehber düğmesiyle kişi seçilir; ad ve numara
+  (+90/0090 temizlenip 0532 123 45 67 biçiminde) forma yazılır. Rehber izni istenmez (`ui/Contacts.kt`).
+- Satış etiketi: tamir etiketinden ayrı, ayrı özelleştirilen şablon (Ayarlar > Etiket yazıcısı > Etiket tasarımları).
+  Hazır tasarımda model, özellikler, kondisyon, IMEI ve IMEI barkodu, fiyat; alanlar {model} {ozellik} {kondisyon}
+  {imei} {fiyat} {garanti} {edevlet} {tarih} {kayitno} {alan}. Stoktaki telefonda "Satış fiyatı (etiket)" basılır,
+  satılanda satış fiyatı ve garanti. Telefon formunda "Etiket yazdır".
 - Stok: tamir parçaları ve satış ürünleri (aksesuar vb.); adet −/+, uyarı adedine inince "Az kaldı", arama ve
   Azalanlar süzgeci. Yeni kalemin alışı Kasa'ya "Parça"/"Aksesuar alışı" gideri, satış ürünü satışı "Aksesuar satışı"
   geliri olarak yazılır. Alım-Satım'daki stoktaki telefonlar da satış ürünlerinde görünür. İki bölüm açıksa ikisi
