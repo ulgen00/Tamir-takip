@@ -91,7 +91,7 @@ data class LabelTemplate(val items: List<LabelItem>) {
                 "{dukkan}" to shop,
                 "{ad}" to r.name, "{telefon}" to fmtPhone(r.phone), "{model}" to r.model, "{ariza}" to r.issue.replace('\n', ' '),
                 "{imei}" to r.imei, "{tarih}" to dfmt(r.date), "{kayitno}" to LabelPrinter.jobNo(r.id),
-                "{ucret}" to if (r.price > 0) money(r.price) else "", "{durum}" to STATUSES[r.st.coerceIn(0, 3)], "{toptanci}" to r.sup,
+                "{ucret}" to if (r.price > 0) money(r.price) else "", "{durum}" to statusName(r.st), "{toptanci}" to r.sup,
             )
             var s = text
             v.forEach { (k, x) -> s = s.replace(k, x) }

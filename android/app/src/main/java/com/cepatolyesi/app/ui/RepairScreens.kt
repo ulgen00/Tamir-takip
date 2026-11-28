@@ -83,7 +83,7 @@ fun RepairsScreen(vm: AppViewModel, padding: PaddingValues, onOpen: (String?) ->
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 item { FChip("Hepsi ${st.repairs.size}", flt == -1) { flt = -1 } }
-                items(STATUSES.size) { i -> FChip("${STATUSES[i]} ${st.repairs.count { it.st == i }}", flt == i) { flt = i } }
+                items(com.cepatolyesi.app.STATUS_ORDER) { i -> FChip("${STATUSES[i]} ${st.repairs.count { it.st == i }}", flt == i) { flt = i } }
             }
         }
         if (list.isEmpty()) item {
@@ -222,7 +222,7 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                 }) {
                     Icon(Icons.Filled.Print, null, Modifier.padding(end = 6.dp)); Text(if (printing) "Gönderiliyor…" else "Etiket yazdır")
                 }
-                if (old != null && old.st < 3) OutlinedButton(onClick = {
+                if (old != null && com.cepatolyesi.app.isOpen(old.st)) OutlinedButton(onClick = {
                     val r = build()
                     ask = Triple("${money(r.price)} tahsil edilip kasaya gelir olarak eklensin mi?", {
                         ask = null; st.deliver(r); onClose()
@@ -264,7 +264,7 @@ private fun StatusField(value: Int, onChange: (Int) -> Unit) {
         OutlinedTextField(STATUSES[value], {}, Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable), readOnly = true, colors = fieldColors(),
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(open) })
         ExposedDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            STATUSES.forEachIndexed { i, s -> DropdownMenuItem(text = { Text(s) }, onClick = { onChange(i); open = false }) }
+            com.cepatolyesi.app.STATUS_ORDER.forEach { i -> DropdownMenuItem(text = { Text(STATUSES[i]) }, onClick = { onChange(i); open = false }) }
         }
     }
 }

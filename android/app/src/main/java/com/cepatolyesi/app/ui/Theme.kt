@@ -23,12 +23,15 @@ data class AppColors(
 val LightColors = AppColors(
     bg = Color(0xFFF3EBDD), surf = Color(0xFFFBF6EC), ink = Color(0xFF3B2A1E), mut = Color(0xFF7A6555), line = Color(0xFFE0D3BF),
     acc = Color(0xFF7A4A2A), onAcc = Color(0xFFFFF8EE), inc = Color(0xFF3F7A3A), out = Color(0xFFA8392B), badBg = Color(0xFFF6DCD7),
-    st = listOf(Color(0xFF8A5A00) to Color(0xFFF4E2C0), Color(0xFF7A4A2A) to Color(0xFFEBDCC8), Color(0xFF3F7A3A) to Color(0xFFDDEBD3), Color(0xFF7A6555) to Color(0xFFE8DFD2)),
+    // durum etiketleri: Bekliyor, Tamirde, Hazır, Teslim edildi, Parça bekliyor (turuncu), İade (kırmızı)
+    st = listOf(Color(0xFF8A5A00) to Color(0xFFF4E2C0), Color(0xFF7A4A2A) to Color(0xFFEBDCC8), Color(0xFF356F31) to Color(0xFFDDEBD3), Color(0xFF66523F) to Color(0xFFE8DFD2),
+        Color(0xFF9A4100) to Color(0xFFFCE1CC), Color(0xFFA8392B) to Color(0xFFF6DCD7)),
 )
 val DarkColors = AppColors(
     bg = Color(0xFF1E1712), surf = Color(0xFF2A211A), ink = Color(0xFFF1E6D6), mut = Color(0xFFB5A28E), line = Color(0xFF3D3127),
     acc = Color(0xFFD9A877), onAcc = Color(0xFF24180E), inc = Color(0xFF8FCB86), out = Color(0xFFF09080), badBg = Color(0xFF3D1F1B),
-    st = listOf(Color(0xFFF0C36B) to Color(0xFF3A2C12), Color(0xFFD9A877) to Color(0xFF3D2C1C), Color(0xFF8FCB86) to Color(0xFF22351F), Color(0xFFB5A28E) to Color(0xFF332A22)),
+    st = listOf(Color(0xFFF0C36B) to Color(0xFF3A2C12), Color(0xFFD9A877) to Color(0xFF3D2C1C), Color(0xFF8FCB86) to Color(0xFF22351F), Color(0xFFB5A28E) to Color(0xFF332A22),
+        Color(0xFFF4A261) to Color(0xFF3D2614), Color(0xFFF09080) to Color(0xFF3D1F1B)),
 )
 
 /**
@@ -74,7 +77,7 @@ fun paletteColors(hue: Float, sat: Float, dark: Boolean): AppColors {
         val acc = tuned(hue, 0.50f * f, 0.32f, -0.01f) { on(it, listOf(bg, surf, stBg, onAcc), 4.8f) }
         base.copy(
             bg = bg, surf = surf, ink = ink, mut = mut, line = hsl(hue, 0.24f * f, 0.84f), acc = acc, onAcc = onAcc,
-            st = listOf(base.st[0], acc to stBg, base.st[2], mut to hsl(hue, 0.18f * f, 0.88f)),
+            st = listOf(base.st[0], acc to stBg, base.st[2], mut to hsl(hue, 0.18f * f, 0.88f), base.st[4], base.st[5]),
         )
     } else {
         val bg = hsl(hue, 0.24f * f, 0.085f); val surf = hsl(hue, 0.20f * f, 0.13f); val stBg = hsl(hue, 0.30f * f, 0.20f)
@@ -84,7 +87,7 @@ fun paletteColors(hue: Float, sat: Float, dark: Boolean): AppColors {
         val acc = tuned(hue, 0.55f * f, 0.68f, 0.01f) { on(it, listOf(bg, surf, stBg, onAcc), 4.8f) }
         base.copy(
             bg = bg, surf = surf, ink = ink, mut = mut, line = hsl(hue, 0.18f * f, 0.21f), acc = acc, onAcc = onAcc,
-            st = listOf(base.st[0], acc to stBg, base.st[2], mut to hsl(hue, 0.16f * f, 0.18f)),
+            st = listOf(base.st[0], acc to stBg, base.st[2], mut to hsl(hue, 0.16f * f, 0.18f), base.st[4], base.st[5]),
         )
     }
 }

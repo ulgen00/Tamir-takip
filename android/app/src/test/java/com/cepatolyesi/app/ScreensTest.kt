@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performTextReplacement
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -77,6 +78,70 @@ class ScreensTest {
         rule.onNodeWithText("Yeni cihaz").assertExists()
         rule.onNodeWithContentDescription("Kapat").performClick()
         rule.waitUntil(5_000) { rule.onAllNodes(hasText("Yeni cihaz")).fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test fun newStatuses() {
+        val vm = androidx.lifecycle.ViewModelProvider(rule.activity)[AppViewModel::class.java]
+        rule.runOnUiThread {
+            vm.updateNav(NavMode.DRAWER); vm.store.fromJson("{}")
+            vm.store.upsertRepair(Repair("p1", "2026-11-28", "Ali", "05321234567", "iPhone 13", "Ekran", "", "", 1500.0, 0.0, 0, null))
+        }
+        // Sıra: Hepsi, Bekliyor, Tamirde, Parça bekliyor, Hazır, Teslim edildi, İade
+        rule.onNodeWithText("Parça bekliyor 0").assertExists()
+        rule.onNodeWithText("iPhone 13").performClick()
+        // Formdaki Durum kutusu (listedeki kartta da "Bekliyor" yazıyor)
+        val statusBox = androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.EditableText)
+        rule.onNode(hasText("Bekliyor") and statusBox).performScrollTo().performClick()
+        shot("21-durum-listesi")
+        rule.onNodeWithText("Parça bekliyor").performClick()
+        rule.onNodeWithText("Kaydet").performScrollTo().performClick(); rule.waitForIdle()
+        assertEquals(4, vm.store.repairs[0].st)
+        rule.onNodeWithText("Parça bekliyor 1").assertExists()
+        shot("22-parca-bekliyor")
+        assertTrue(isOpen(4)); assertEquals("Parça bekliyor", LabelTemplate.fill("{durum}", vm.store.repairs[0]))
+
+        // İade: kapanmış iş, teslim düğmesi yok
+        rule.onNodeWithText("iPhone 13").performClick()
+        rule.onNodeWithText("Teslim et ve tahsil et").assertExists()
+        rule.onNode(hasText("Parça bekliyor") and statusBox).performScrollTo().performClick()
+        rule.onNodeWithText("İade").performClick()
+        rule.onNodeWithText("Kaydet").performScrollTo().performClick(); rule.waitForIdle()
+        assertEquals(5, vm.store.repairs[0].st); assertTrue(!isOpen(5))
+        rule.onNodeWithText("iPhone 13").performClick()
+        rule.onNodeWithText("Teslim et ve tahsil et").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Kapat").performClick(); rule.waitForIdle()
+        // Özet: iade açık işlere sayılmaz
+        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Özet").performClick()
+        rule.onNodeWithText("0 cihaz").assertExists()
+        shot("23-ozet-durumlar")
+        // Kayıt dosyasında sayı olarak saklanır, geri okunur
+        val s2 = Store(null); s2.fromJson(vm.store.toJson()); assertEquals(5, s2.repairs[0].st)
+        rule.runOnUiThread { vm.store.fromJson("{}"); vm.store.save() }
+    }
+
+    @Test fun backButton() {
+        val vm = androidx.lifecycle.ViewModelProvider(rule.activity)[AppViewModel::class.java]
+        rule.runOnUiThread { vm.updateNav(NavMode.DRAWER) }
+        fun back() { rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }; rule.waitForIdle() }
+        for (t in listOf("Kasa", "Özet", "IMEI Sorgula", "Ayarlar")) {
+            rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText(t).performClick(); rule.waitForIdle()
+            back()
+            rule.onNodeWithText("Tamire gelen cihazlar").assertExists()   // Tamir'e döndü
+            assertTrue("$t: uygulama kapanmamalı", !rule.activity.isFinishing)
+        }
+        // Menü açıkken geri: önce menü kapanır
+        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.waitForIdle()
+        back(); assertTrue(!rule.activity.isFinishing)
+        // Alt çubukta da aynı
+        rule.runOnUiThread { vm.updateNav(NavMode.BOTTOM) }
+        // Alt çubuktaki Kasa (kapalı menüde de bir Kasa var): ekranın altındaki
+        val kasa = rule.onAllNodes(hasText("Kasa")).fetchSemanticsNodes().indexOfFirst { it.boundsInRoot.top > 1500f }
+        rule.onAllNodes(hasText("Kasa"))[kasa].performClick(); rule.waitForIdle(); back()
+        rule.onNodeWithText("Tamire gelen cihazlar").assertExists()
+        rule.runOnUiThread { vm.updateNav(NavMode.DRAWER) }
+        // Tamir'deyken geri: uygulamadan çıkar (ana ekran)
+        back()
+        assertTrue("Tamir'de geri uygulamayı kapatmalı", rule.activity.isFinishing)
     }
 
     @Test fun shopName() {

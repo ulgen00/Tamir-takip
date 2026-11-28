@@ -89,6 +89,8 @@ fun AppRoot(vm: AppViewModel, dark: Boolean) {
     val drawerMode = vm.nav == NavMode.DRAWER
 
     BackHandler(enabled = drawer.isOpen) { scope.launch { drawer.close() } }
+    // Tamir dışındaki sekmelerde geri tuşu Tamir'e döner; Tamir'deyken uygulamadan çıkılır (Android varsayılanı)
+    BackHandler(enabled = tab != Tab.REPAIRS && !drawer.isOpen) { tab = Tab.REPAIRS }
 
     val content: @Composable () -> Unit = {
         Scaffold(

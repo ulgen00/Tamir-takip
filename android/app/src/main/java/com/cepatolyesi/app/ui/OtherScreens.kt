@@ -209,7 +209,7 @@ fun SummaryScreen(vm: AppViewModel, padding: PaddingValues) {
     val tx = vm.store.tx.filter { inMonth(it.date, vm.month) }
     val inc = tx.filter { it.type == "in" }.sumOf { it.amt }
     val exp = tx.filter { it.type == "out" }.sumOf { it.amt }
-    val open = vm.store.repairs.filter { it.st < 3 }
+    val open = vm.store.repairs.filter { com.cepatolyesi.app.isOpen(it.st) }
     val cats = tx.filter { it.type == "out" }.groupBy { it.cat }.mapValues { e -> e.value.sumOf { it.amt } }.toList().sortedByDescending { it.second }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = pad(padding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item { Text("Özet", style = MaterialTheme.typography.titleLarge) }
@@ -227,7 +227,7 @@ fun SummaryScreen(vm: AppViewModel, padding: PaddingValues) {
                 Text("${open.size} cihaz", fontSize = 26.sp, fontWeight = FontWeight.Bold)
                 Text("Teslimde beklenen tahsilat: ${money(open.sumOf { it.price })}", style = mutStyle)
                 FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (i in 0..2) { val (fg, bg) = c.st[i]; Pill("${STATUSES[i]}: ${vm.store.repairs.count { it.st == i }}", fg, bg) }
+                    for (i in com.cepatolyesi.app.STATUS_ORDER.filter { com.cepatolyesi.app.isOpen(it) }) { val (fg, bg) = c.st[i]; Pill("${STATUSES[i]}: ${vm.store.repairs.count { it.st == i }}", fg, bg) }
                 }
             }
         }
