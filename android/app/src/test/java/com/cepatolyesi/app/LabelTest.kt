@@ -266,8 +266,32 @@ class LabelTest {
         rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Ayarlar").performClick()
         rule.onNodeWithText("Etiket yazıcısı").performScrollTo().performClick()
         rule.waitForIdle(); captureScreenRoboImage("build/ekranlar/33-ayarlar-yazici.png")
-        rule.onNodeWithText("Deneme etiketi yazdır").performScrollTo(); rule.waitForIdle()
+        rule.onNodeWithText("Deneme etiketi").performScrollTo(); rule.waitForIdle()
         captureScreenRoboImage("build/ekranlar/34-ayarlar-yazici-alt.png")
+    }
+
+    /** Ayarlar'daki deneme etiketi: Tamir ve Satış ayrı düğmeler; kapalı bölümünki görünmez */
+    @Test fun testLabelKinds() {
+        val vm = androidx.lifecycle.ViewModelProvider(rule.activity)[AppViewModel::class.java]
+        fun printVia(button: String): Bitmap {
+            val (port, result) = fakePrinter()
+            rule.runOnUiThread { vm.updatePrinter(PrinterCfg(ip = "127.0.0.1", port = port)) }
+            rule.onNode(hasText(button) and androidx.compose.ui.test.hasClickAction()).performScrollTo().performClick()
+            rule.waitUntil(10_000) { rule.onAllNodes(hasText("deneme etiketi yazıcıya gönderildi.", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+            rule.onNodeWithText("Tamam").performClick(); rule.waitForIdle()
+            return decodeTspl(result())
+        }
+        rule.runOnUiThread { vm.updateNav(NavMode.DRAWER); vm.updateMode(ShopMode.BOTH); vm.updateMaskSaleImei(false) }
+        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Ayarlar").performClick()
+        rule.onNodeWithText("Etiket yazıcısı").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Deneme etiketi").performScrollTo(); rule.waitForIdle()
+        captureScreenRoboImage("build/ekranlar/100-deneme-etiketi.png")
+        assertEquals(LabelPrinter.jobNo(com.cepatolyesi.app.ui.SAMPLE_REPAIR.id), readBarcode(printVia("Tamir etiketi")))
+        assertEquals("356015060194519", readBarcode(printVia("Satış etiketi")))
+        // Yalnızca teknik servis: satış deneme düğmesi yok
+        rule.runOnUiThread { vm.updateMode(ShopMode.TECH) }; rule.waitForIdle()
+        assertEquals(0, rule.onAllNodes(hasText("Satış etiketi") and androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes().size)
+        rule.runOnUiThread { vm.updateMode(ShopMode.BOTH) }
     }
 
     /** Satış etiketi: hazır tasarım (model, özellik, IMEI barkodu, fiyat), ayrı özelleştirme, formdan yazdırma */
@@ -292,7 +316,7 @@ class LabelTest {
         }
         rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Ayarlar").performClick()
         rule.onNodeWithText("Etiket yazıcısı").performScrollTo().performClick(); rule.waitForIdle()
-        rule.onNodeWithText("Satış etiketi").performScrollTo()
+        rule.onAllNodes(hasText("Satış etiketi"))[0].performScrollTo()
         captureScreenRoboImage("build/ekranlar/96-ayarlar-iki-etiket.png")
         rule.onAllNodes(hasText("Düzenle"))[1].performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithText("Satış etiketi tasarımı").assertExists()
