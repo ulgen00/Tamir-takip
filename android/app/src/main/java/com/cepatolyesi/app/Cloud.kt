@@ -88,7 +88,12 @@ class Api(private val base: String) {
             u.optJSONArray("branches")?.let { b -> (0 until b.length()).map { b.getString(it) } } ?: emptyList()) } }
     }
     /** Çalışan daveti: e-postasına davet kodu gider */
-    fun addUser(token: String, email: String, name: String) { call("POST", "/api/users", JSONObject().put("email", email).put("name", name), token) }
+    /** perms/branches verilirse çalışan katıldığı anda bunlarla başlar (yoksa varsayılan yetkiler ve Merkez) */
+    fun addUser(token: String, email: String, name: String, perms: Map<String, Boolean>? = null, branches: List<String>? = null) {
+        call("POST", "/api/users", JSONObject().put("email", email).put("name", name).apply {
+            perms?.let { put("perms", permsJson(it)) }; branches?.let { put("branches", JSONArray(it)) }
+        }, token)
+    }
     fun reinvite(token: String, id: String) { call("POST", "/api/users/$id/invite", null, token) }
     fun deleteUser(token: String, id: String) { call("DELETE", "/api/users/$id", null, token) }
     // ---- Şubeler ----

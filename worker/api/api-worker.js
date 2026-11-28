@@ -320,11 +320,27 @@ async function addUser(req, env, s) {
   const email = cleanEmail(b.email);
   if (!EMAIL_RE.test(email) || email.length > 120) return fail("Geçerli bir e-posta adresi yazın.");
   if (await env.DB.prepare("SELECT 1 FROM users WHERE email = ?").bind(email).first()) return fail("Bu e-postayla zaten bir hesap var.", 409);
+  // İsteğe bağlı: katıldığı andan geçerli yetkiler ve şubeler
+  let perms = {};
+  if (b.perms !== undefined) {
+    if (!b.perms || typeof b.perms !== "object" || Array.isArray(b.perms)) return fail("Geçersiz yetki.");
+    const keys = Object.keys(b.perms);
+    if (keys.length > 60 || keys.some((k) => !/^[a-z_]{2,30}$/.test(k) || typeof b.perms[k] !== "boolean")) return fail("Geçersiz yetki.");
+    perms = b.perms;
+  }
+  let branches = [];
+  if (b.branches !== undefined) {
+    if (!Array.isArray(b.branches) || b.branches.some((x) => typeof x !== "string" || !BRANCH_RE.test(x))) return fail("Geçersiz şube.");
+    const all = (await env.DB.prepare("SELECT id FROM branches WHERE shop_id = ?").bind(s.shop_id).all()).results.map((x) => x.id);
+    branches = [...new Set(b.branches)].filter((x) => all.includes(x));
+    if (!branches.length) return fail("En az bir şube seçin.");
+  }
   const id = newId(), name = String(b.name ?? "").trim().slice(0, 60);
-  await env.DB.prepare("INSERT INTO users (id, shop_id, email, name, role, verified, created) VALUES (?, ?, ?, ?, 'staff', 0, ?)").bind(id, s.shop_id, email, name, now()).run();
+  await env.DB.prepare("INSERT INTO users (id, shop_id, email, name, role, verified, perms, branches, created) VALUES (?, ?, ?, ?, 'staff', 0, ?, ?, ?)")
+    .bind(id, s.shop_id, email, name, Object.keys(perms).length ? JSON.stringify(perms) : "", branches.length ? JSON.stringify(branches) : "", now()).run();
   const err = await issueCode(env, email, "invite", await shopNameOf(env, s.shop_id));
   if (err) { await env.DB.prepare("DELETE FROM users WHERE id = ?").bind(id).run(); return fail(err, 502); }
-  return json({ user: { id, email, name, role: "staff", verified: false } });
+  return json({ user: { id, email, name, role: "staff", verified: false, perms, branches: branches.length ? branches : ["ana"] } });
 }
 
 /** Daveti tekrar gönder (şifresini henüz belirlememiş çalışan) */
