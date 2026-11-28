@@ -157,7 +157,7 @@ fun LabelEditor(vm: AppViewModel, kind: LabelKind = LabelKind.REPAIR, onClose: (
                 Row(Modifier.padding(vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(enabled = !busy, onClick = {
                         busy = true
-                        scope.launch { val e = LabelPrinter.print(sampleData(kind, vm.shopTitle, vm.maskSaleImei), vm.printer, tpl); busy = false; ask = Triple(e ?: "Deneme etiketi yazıcıya gönderildi.", { ask = null }, null) }
+                        scope.launch { val e = LabelPrinter.print(sampleData(kind, vm.labelShop, vm.maskSaleImei), vm.printer, tpl); busy = false; ask = Triple(e ?: "Deneme etiketi yazıcıya gönderildi.", { ask = null }, null) }
                     }) { Text(if (busy) "Gönderiliyor…" else "Deneme yazdır") }
                     OutlinedButton(onClick = {
                         ask = Triple("Etiket hazır tasarıma dönsün mü? Yaptığınız değişiklikler silinir.", {
@@ -180,7 +180,7 @@ private fun Preview(
     onSelect: (String?) -> Unit, onMove: (String, Float, Float) -> Unit,
 ) {
     val c = LocalColors.current
-    val bmp = remember(tpl, vm.printer, vm.shopTitle, vm.maskSaleImei) { LabelPrinter.render(sampleData(kind, vm.shopTitle, vm.maskSaleImei), vm.printer, tpl).asImageBitmap() }
+    val bmp = remember(tpl, vm.printer, vm.labelShop, vm.maskSaleImei) { LabelPrinter.render(sampleData(kind, vm.labelShop, vm.maskSaleImei), vm.printer, tpl).asImageBitmap() }
     val items by rememberUpdatedState(tpl.items)
     val selected by rememberUpdatedState(sel)
     Box(Modifier.fillMaxWidth().background(c.surf).padding(14.dp), contentAlignment = Alignment.Center) {

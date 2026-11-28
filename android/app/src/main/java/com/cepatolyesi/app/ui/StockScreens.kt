@@ -1,6 +1,9 @@
 package com.cepatolyesi.app.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material3.TextButton
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -204,6 +207,7 @@ fun StockSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
     val canPrice = if (old == null) canAdd else vm.can(com.cepatolyesi.app.Perm.STOCK_PRICE)
     val canSave = if (old == null) canAdd else canAdd || canQty || canPrice
     var selling by remember { mutableStateOf(false) }
+    var sending by remember { mutableStateOf(false) }
     var sellN by remember { mutableStateOf("1") }
     var sellPrice by remember { mutableStateOf(amountText(old?.price ?: 0.0)) }
     var ask by remember { mutableStateOf<Triple<String, () -> Unit, (() -> Unit)?>?>(null) }
@@ -300,6 +304,7 @@ fun StockSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                         onClose()
                     }) { Text(if (old == null) "Stoğa ekle" else "Kaydet", fontWeight = FontWeight.Bold) }
                     if (old != null && old.kind == STOCK_SALE && kind == STOCK_SALE && !selling && old.qty > 0 && vm.can(com.cepatolyesi.app.Perm.STOCK_SELL)) OutlinedButton(onClick = { selling = true }) { Text("Sat") }
+                    if (old != null && vm.account?.isOwner == true && vm.multiBranch && old.qty > 0) OutlinedButton(onClick = { sending = true }) { Text("Şubeye gönder") }
                     if (old != null && vm.can(com.cepatolyesi.app.Perm.STOCK_DELETE)) OutlinedButton(onClick = {
                         ask = Triple("${old.name} stoktan silinsin mi? Kasa kayıtları silinmez.", { ask = null; st.deleteStock(old.id); onClose() }, { ask = null })
                     }) { Text("Sil", color = c.out) }
@@ -310,6 +315,7 @@ fun StockSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
             }
         }
     }
+    if (sending && old != null) TransferDialog(vm, old, { sending = false }) { msg -> sending = false; ask = Triple(msg, { ask = null; onClose() }, null) }
     ask?.let { (t, yes, no) -> AskDialog(t, yes, no) }
 }
 
@@ -333,6 +339,45 @@ private fun StockHistory(vm: AppViewModel, id: String) {
                     if (m.kind == "tak" && r == null) "kayıt silinmiş" else null).joinToString(" · "), style = mutStyle)
             }
             Text((if (m.delta > 0) "+" else "") + m.delta, fontWeight = FontWeight.Bold, color = if (m.delta > 0) c.inc else c.out)
+        }
+    }
+}
+
+/** Stoktaki ürünü başka şubeye gönderme (dükkan sahibi) */
+@Composable
+private fun TransferDialog(vm: AppViewModel, item: StockItem, onClose: () -> Unit, onDone: (String) -> Unit) {
+    val c = LocalColors.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val others = vm.account?.branches?.filter { it.id != vm.branch } ?: emptyList()
+    var to by remember { mutableStateOf(others.firstOrNull()?.id ?: "") }
+    var qty by remember { mutableStateOf("1") }
+    var error by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        Column(Modifier.padding(16.dp).widthIn(max = 460.dp).fillMaxWidth().background(c.surf, androidx.compose.foundation.shape.RoundedCornerShape(20.dp)).padding(18.dp)) {
+            Text("Şubeye gönder", style = MaterialTheme.typography.titleLarge)
+            Text("${item.name} · ${vm.branchName} şubesinde ${item.qty} adet", style = mutStyle)
+            Label("Gönderilecek şube")
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { others.forEach { b -> FChip(b.name, to == b.id) { to = b.id } } }
+            Label("Adet")
+            OutlinedTextField(qty, { qty = it.filter(Char::isDigit).take(4) }, singleLine = true, colors = fieldColors(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+            Text("Karşı şubede aynı adlı ürün varsa adedi artar, yoksa yeni ürün açılır. İki şubenin stok geçmişine yazılır.", style = mutStyle, modifier = Modifier.padding(top = 6.dp))
+            if (error.isNotEmpty()) Text(error, color = c.out, modifier = Modifier.padding(top = 8.dp))
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = onClose) { Text("Vazgeç") }
+                TextButton(enabled = !busy, onClick = {
+                    val n = qty.toIntOrNull() ?: 0
+                    error = when { to.isEmpty() -> "Şube seçin."; n <= 0 -> "Adedi yazın."; n > item.qty -> "Bu şubede ${item.qty} adet var."; else -> "" }
+                    if (error.isNotEmpty()) return@TextButton
+                    busy = true
+                    scope.launch {
+                        val e = vm.transferStock(item.id, to, n)
+                        busy = false
+                        if (e != null) error = e else onDone("$n adet ${item.name} “${others.first { it.id == to }.name}” şubesine gönderildi.")
+                    }
+                }) { Text(if (busy) "Gönderiliyor…" else "Gönder") }
+            }
         }
     }
 }

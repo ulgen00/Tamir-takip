@@ -69,6 +69,13 @@ sunucuda tutulur, dükkan sahibi ve çalışanları kendi e-posta adresi ve şif
   Varsayılan: günlük işler açık; fiyat düzeltme, silme, kasa ve yedek yükleme kapalı. Yetki değişikliği çalışanın
   telefonuna bir sonraki eşitlemede gelir; çalışan kendi yetkilerini Ayarlar > Hesap'ta görür. Yetkiler uygulamada
   uygulanır (düğme/alan gizlenir ya da kilitlenir); sunucu kayıtları alan bazında denetlemez.
+- **Şubeler:** her şubenin tamir, alım-satım, stok ve kasa kayıtları ayrıdır (her dükkanın "Merkez" şubesi vardır).
+  Sahip Ayarlar > Hesap > Şubeler'den şube ekler, adını değiştirir, kaydı olmayan şubeyi siler; çalışan satırındaki
+  "Şubeler" ile çalışanın hangi şubeleri göreceğini seçer (varsayılan Merkez). Birden çok şubesi olan kişi üst çubukta
+  dükkan adının altındaki şube adından şube değiştirir; her şubenin kayıtları telefonda ayrı dosyada tutulur.
+  Sahip için Özet'te "Tüm şubeler" (ay içindeki gelir, gider, net ve açık iş, şube şube ve toplam; sunucudan) ve
+  stok kaleminde "Şubeye gönder" (karşı şubede aynı adlı ürüne eklenir ya da yeni ürün açılır; iki şubenin stok
+  geçmişine yazılır). Birden çok şube varsa etiketlerde dükkan adı "Dükkan - Şube" olarak basılır.
 - **Şifremi unuttum:** aynı ekrandan e-postaya kod istenir, kodla yeni şifre belirlenir (diğer oturumlar kapanır).
 - **Çevrimdışı:** kayıtlar telefonda da durur; internet yokken eklenen/değiştirilen kayıtlar birikir, bağlantı gelince
   gönderilir. Uygulama öndeyken dakikada bir, ayrıca her değişiklikten kısa süre sonra eşitlenir. Sağ üstteki bulut
@@ -85,7 +92,7 @@ adreslere de aynı yanıtı verir.
 
 - `schema.sql` tablolar, `api-worker.js` sunucu, `test.mjs` testler (`node --no-warnings worker/api/test.mjs`),
   `dev-server.mjs` sunucuyu bilgisayarda bellekteki veritabanıyla çalıştırır (mail göndermez; Android testleri bunu kullanır).
-- Yükleme: D1 veritabanı `cep-atolyesi` (şema `schema.sql`; var olan veritabanında `migrate-0002-yetkiler.sql`), Worker `cep-atolyesi-api`, D1 bağlantı adı `DB`.
+- Yükleme: D1 veritabanı `cep-atolyesi` (şema `schema.sql`; var olan veritabanında sırayla `migrate-0002-yetkiler.sql`, `migrate-0003-subeler.sql`), Worker `cep-atolyesi-api`, D1 bağlantı adı `DB`.
 
 ### Mail gönderimi (Brevo) kurulumu
 
@@ -102,7 +109,7 @@ Settings > Variables and Secrets):
 
 ## Android uygulaması (APK)
 
-`android/` klasöründe Kotlin + Jetpack Compose ile yazılmış **yerel** Android uygulaması var (sürüm 4.5).
+`android/` klasöründe Kotlin + Jetpack Compose ile yazılmış **yerel** Android uygulaması var (sürüm 4.6).
 Siteye bağlı değildir; internetsiz çalışır (internet yalnızca e-Devlet IMEI sorgusu için gerekir).
 Geliştirmeye bu uygulama üzerinden devam ediliyor; iPhone için web sürümü (`index.html`) kullanılmaya devam ediyor.
 

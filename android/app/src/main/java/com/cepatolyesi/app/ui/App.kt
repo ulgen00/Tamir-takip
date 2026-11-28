@@ -11,6 +11,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -114,7 +118,12 @@ fun AppRoot(vm: AppViewModel, dark: Boolean) {
             containerColor = c.bg,
             topBar = {
                 TopAppBar(
-                    title = { Text(vm.shopTitle, color = c.acc, fontWeight = FontWeight.Bold, fontSize = 23.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+                    title = {
+                        Column {
+                            Text(vm.shopTitle, color = c.acc, fontWeight = FontWeight.Bold, fontSize = if (vm.multiBranch) 20.sp else 23.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            if (vm.multiBranch) BranchPicker(vm)
+                        }
+                    },
                     navigationIcon = {
                         if (drawerMode) OutlinedIconButton(onClick = { scope.launch { drawer.open() } }, Modifier.padding(start = 8.dp),
                             shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, c.line)) { Icon(Icons.Filled.Menu, "Seçenekler") }
@@ -210,4 +219,27 @@ private fun SyncButton(vm: AppViewModel) {
         else -> Triple(Icons.Filled.CloudDone, "Eşitlendi", c.inc)
     }
     IconButton(onClick = { scope.launch { vm.syncNow() } }) { Icon(icon, label, tint = tint) }
+}
+
+/** Birden çok şubesi olan kullanıcı için şube seçici (başlığın altında) */
+@Composable
+private fun BranchPicker(vm: AppViewModel) {
+    val c = LocalColors.current
+    val scope = rememberCoroutineScope()
+    var open by androidx.compose.runtime.remember { mutableStateOf(false) }
+    var busy by androidx.compose.runtime.remember { mutableStateOf(false) }
+    Box {
+        Row(Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = "Şube seç") { open = true }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (busy) "Şube açılıyor…" else vm.branchName, fontSize = 14.sp, color = c.mut, maxLines = 1)
+            Icon(Icons.Filled.ArrowDropDown, null, tint = c.mut)
+        }
+        androidx.compose.material3.DropdownMenu(open, { open = false }) {
+            vm.account?.branches?.forEach { b ->
+                androidx.compose.material3.DropdownMenuItem(text = { Text(b.name, fontWeight = if (b.id == vm.branch) FontWeight.Bold else null) }, onClick = {
+                    open = false
+                    if (b.id != vm.branch) { busy = true; scope.launch { vm.switchBranch(b.id); busy = false } }
+                })
+            }
+        }
+    }
 }

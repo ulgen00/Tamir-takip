@@ -220,6 +220,8 @@ fun SummaryScreen(vm: AppViewModel, padding: PaddingValues) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = pad(padding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item { Text("Özet", style = MaterialTheme.typography.titleLarge) }
         item { MonthBar(vm.month) { vm.month = it } }
+        // Dükkan sahibi: bütün şubelerin bu ayki toplamı (sunucudan)
+        if (vm.account?.isOwner == true && vm.multiBranch) item { AllBranchesCard(vm) }
         item {
             AppCard {
                 Text("Net kâr", style = mutStyle)
@@ -508,7 +510,7 @@ private fun PrinterSection(vm: AppViewModel, say: (String) -> Unit) {
                 OutlinedButton(enabled = busyKind == null, onClick = {
                     busyKind = k
                     scope.launch {
-                        val err = LabelPrinter.print(sampleData(k, vm.shopTitle, vm.maskSaleImei), vm.printer, vm.templateFor(k))
+                        val err = LabelPrinter.print(sampleData(k, vm.labelShop, vm.maskSaleImei), vm.printer, vm.templateFor(k))
                         busyKind = null
                         say(err ?: if (sale) "Satış deneme etiketi yazıcıya gönderildi." else "Tamir deneme etiketi yazıcıya gönderildi.")
                     }
@@ -588,4 +590,42 @@ private fun Section(title: String, summary: String, icon: androidx.compose.ui.gr
     if (!inline) return ExpandRow(title, summary, icon, key, content)
     Text(title, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
     content()
+}
+
+@Composable
+private fun AllBranchesCard(vm: AppViewModel) {
+    val c = LocalColors.current
+    val a = vm.account ?: return
+    var list by remember { mutableStateOf<List<com.cepatolyesi.app.BranchSummary>?>(null) }
+    var error by remember { mutableStateOf("") }
+    androidx.compose.runtime.LaunchedEffect(vm.month, a.branches) {
+        error = ""
+        try { list = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { vm.api.summary(a.token, vm.month.toString()) } }
+        catch (e: com.cepatolyesi.app.ApiError) { error = e.message ?: "" }
+    }
+    AppCard {
+        Text("Tüm şubeler", fontWeight = FontWeight.Bold)
+        if (error.isNotEmpty()) Text(error, color = c.out)
+        val l = list
+        if (l == null && error.isEmpty()) Text("Yükleniyor…", style = mutStyle)
+        if (l != null) {
+            l.forEach { b ->
+                val net = b.income - b.expense
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(b.name, fontWeight = if (b.id == vm.branch) FontWeight.Bold else null)
+                        Text("Gelir ${money(b.income)} · Gider ${money(b.expense)} · ${b.open} açık iş", style = mutStyle)
+                    }
+                    Text(money(net), fontWeight = FontWeight.Bold, color = if (net >= 0) c.inc else c.out)
+                }
+            }
+            val inc = l.sumOf { it.income }; val exp = l.sumOf { it.expense }
+            androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 8.dp), color = c.line)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) { Text("Toplam", fontWeight = FontWeight.Bold); Text("Gelir ${money(inc)} · Gider ${money(exp)}", style = mutStyle) }
+                Text(money(inc - exp), fontWeight = FontWeight.Bold, fontSize = 18.sp, color = if (inc - exp >= 0) c.inc else c.out)
+            }
+            Text("Telefondaki değişiklikler eşitlendikten sonra burada görünür.", style = mutStyle, modifier = Modifier.padding(top = 6.dp))
+        }
+    }
 }

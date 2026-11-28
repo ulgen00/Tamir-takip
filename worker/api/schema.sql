@@ -6,6 +6,15 @@ CREATE TABLE IF NOT EXISTS shops (
   created INTEGER NOT NULL
 );
 
+-- Şubeler: her dükkanın en az bir şubesi vardır ("ana", adı "Merkez"). Kayıtlar şubeye göre ayrıdır.
+CREATE TABLE IF NOT EXISTS branches (
+  shop_id TEXT NOT NULL,
+  id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  created INTEGER NOT NULL,
+  PRIMARY KEY (shop_id, id)
+);
+
 -- Kullanıcılar: dükkan sahibi (owner) ve çalışanlar (staff). E-postayla girilir; e-posta kodla doğrulanır.
 -- Şifre PBKDF2-SHA256 ile saklanır. Davet edilen çalışanın şifresi, davet kodunu girene kadar boştur.
 CREATE TABLE IF NOT EXISTS users (
@@ -20,6 +29,8 @@ CREATE TABLE IF NOT EXISTS users (
   verified INTEGER NOT NULL DEFAULT 0,
   -- Çalışan yetkileri: JSON {"stok_ekle": true, ...}; boş = uygulamanın varsayılanları. Sahip her şeyi yapabilir.
   perms TEXT NOT NULL DEFAULT '',
+  -- Çalışanın erişebildiği şubeler: JSON ["ana", ...]; boş = yalnızca "ana". Sahip hepsine erişir.
+  branches TEXT NOT NULL DEFAULT '',
   created INTEGER NOT NULL,
   fails INTEGER NOT NULL DEFAULT 0,
   locked_until INTEGER NOT NULL DEFAULT 0
@@ -47,6 +58,7 @@ CREATE TABLE IF NOT EXISTS meta (
 -- Kayıtlar: tamir, kasa, telefon, stok... her biri JSON metin; silinen kayıt deleted=1 olarak kalır
 CREATE TABLE IF NOT EXISTS records (
   shop_id TEXT NOT NULL,
+  branch TEXT NOT NULL DEFAULT 'ana',
   coll TEXT NOT NULL,
   id TEXT NOT NULL,
   data TEXT,
@@ -54,9 +66,9 @@ CREATE TABLE IF NOT EXISTS records (
   seq INTEGER NOT NULL,
   updated_by TEXT NOT NULL DEFAULT '',
   updated_at INTEGER NOT NULL,
-  PRIMARY KEY (shop_id, coll, id)
+  PRIMARY KEY (shop_id, branch, coll, id)
 );
-CREATE INDEX IF NOT EXISTS records_seq ON records(shop_id, seq);
+CREATE INDEX IF NOT EXISTS records_seq ON records(shop_id, branch, seq);
 
 -- E-postayla gönderilen kodlar: verify (kayıt doğrulama), reset (şifremi unuttum), invite (çalışan daveti)
 CREATE TABLE IF NOT EXISTS codes (

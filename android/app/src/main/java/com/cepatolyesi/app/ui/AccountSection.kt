@@ -54,6 +54,7 @@ fun AccountSection(vm: AppViewModel, say: (String) -> Unit) {
     var dialog by remember { mutableStateOf<String?>(null) }        // "sifre", "ekle"
     var team by remember { mutableStateOf<List<TeamUser>?>(null) }
     var permsFor by remember { mutableStateOf<TeamUser?>(null) }
+    var branchesFor by remember { mutableStateOf<TeamUser?>(null) }
     var teamError by remember { mutableStateOf("") }
     var ask by remember { mutableStateOf<Triple<String, () -> Unit, (() -> Unit)?>?>(null) }
     val tr = java.util.Locale("tr", "TR")
@@ -93,6 +94,26 @@ fun AccountSection(vm: AppViewModel, say: (String) -> Unit) {
             }
         }
         if (a.isOwner) {
+            Text("Şubeler", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp))
+            Text("Her şubenin tamir, alım-satım, stok ve kasa kayıtları ayrıdır. Şubeyi üst çubuktaki şube adından değiştirirsiniz; çalışanların hangi şubeleri göreceğini aşağıdan seçersiniz.", style = mutStyle)
+            a.branches.forEach { b ->
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(b.name + if (b.id == vm.branch) "  (açık)" else "", modifier = Modifier.weight(1f), fontWeight = if (b.id == vm.branch) FontWeight.Bold else null)
+                    TextButton(onClick = { dialog = "sube-ad:" + b.id }) { Text("Adı") }
+                    if (b.id != "ana") TextButton(onClick = {
+                        ask = Triple("“${b.name}” şubesi silinsin mi? Yalnızca kaydı olmayan şube silinebilir.", {
+                            ask = null
+                            act("“${b.name}” silindi.") {
+                                if (vm.branch == b.id) vm.switchBranch("ana")
+                                withContext(Dispatchers.IO) { vm.api.deleteBranch(a.token, b.id) }; vm.refreshBranches(); loadTeam()
+                            }
+                        }, { ask = null })
+                    }) { Text("Sil", color = c.out) }
+                }
+            }
+            OutlinedButton(onClick = { dialog = "sube-ekle" }, modifier = Modifier.padding(top = 4.dp)) { Text("Şube ekle") }
+        }
+        if (a.isOwner) {
             Text("Çalışanlar", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp))
             Text("Davet ettiğiniz kişinin e-postasına kod gider; uygulamada “Davet kodum var” ile kendi şifresini belirler, dükkanın kayıtlarını görür ve ekler.", style = mutStyle)
             if (teamError.isNotEmpty()) Text(teamError, color = c.out)
@@ -102,9 +123,10 @@ fun AccountSection(vm: AppViewModel, say: (String) -> Unit) {
                     Text(u.email + " · " + (if (u.role == "owner") "Dükkan sahibi" else if (u.verified) "Çalışan" else "Davet bekliyor") + if (u.id == a.userId) " (siz)" else "", style = mutStyle)
                     if (u.role != "owner") {
                         val n = com.cepatolyesi.app.Perm.resolve(u.perms).size
-                        Text("$n / ${com.cepatolyesi.app.Perm.entries.size} yetki açık", style = mutStyle)
+                        Text("$n / ${com.cepatolyesi.app.Perm.entries.size} yetki açık" + if (a.branches.size > 1) " · " + a.branches.filter { it.id in u.branches }.joinToString(", ") { it.name } else "", style = mutStyle)
                         Row {
                             TextButton(onClick = { permsFor = u }) { Text("Yetkiler") }
+                            if (a.branches.size > 1) TextButton(onClick = { branchesFor = u }) { Text("Şubeler") }
                             if (!u.verified) TextButton(onClick = {
                                 act("${u.email} adresine davet tekrar gönderildi.") { withContext(Dispatchers.IO) { vm.api.reinvite(a.token, u.id) } }
                             }) { Text("Daveti gönder") }
@@ -146,7 +168,28 @@ fun AccountSection(vm: AppViewModel, say: (String) -> Unit) {
                 dialog = null; loadTeam(); say("$email adresine davet gönderildi. Çalışan uygulamada “Şifremi unuttum / Davet kodum var” ile kodu girip şifresini belirler."); null
             } catch (e: ApiError) { e.message }
         }
-        else -> {}
+        "sube-ekle" -> FormDialog("Şube ekle", listOf("Şube adı" to false), "Ekle", { dialog = null }) { v ->
+            if (v[0].isBlank()) "Şube adını yazın."
+            else try {
+                withContext(Dispatchers.IO) { vm.api.addBranch(a.token, v[0].trim()) }
+                dialog = null; vm.refreshBranches(); say("“${v[0].trim()}” şubesi eklendi. Üst çubuktaki şube adından geçebilirsiniz; çalışanlara “Şubeler” ile açın."); null
+            } catch (e: ApiError) { e.message }
+        }
+        else -> if (dialog?.startsWith("sube-ad:") == true) {
+            val id = dialog!!.removePrefix("sube-ad:"); val old = a.branches.firstOrNull { it.id == id }?.name ?: ""
+            FormDialog("“$old” için yeni ad", listOf("Şube adı" to false), "Kaydet", { dialog = null }) { v ->
+                if (v[0].isBlank()) "Şube adını yazın."
+                else try { withContext(Dispatchers.IO) { vm.api.renameBranch(a.token, id, v[0].trim()) }; dialog = null; vm.refreshBranches(); null } catch (e: ApiError) { e.message }
+            }
+        }
+    }
+    branchesFor?.let { u ->
+        BranchDialog(u, a.branches, { branchesFor = null }) { ids ->
+            try {
+                withContext(Dispatchers.IO) { vm.api.setUserBranches(a.token, u.id, ids) }
+                branchesFor = null; loadTeam(); say("${u.name.ifBlank { u.email }} için şubeler kaydedildi."); null
+            } catch (e: ApiError) { e.message }
+        }
     }
     permsFor?.let { u ->
         PermDialog(u, { permsFor = null }) { set ->
@@ -224,6 +267,40 @@ private fun FormDialog(title: String, fields: List<Pair<String, Boolean>>, okTex
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onClose) { Text("Vazgeç") }
                 TextButton(enabled = !busy, onClick = { busy = true; scope.launch { error = onSubmit(values.toList()) ?: ""; busy = false } }) { Text(if (busy) "Bekleyin…" else okText) }
+            }
+        }
+    }
+}
+
+/** Çalışanın erişeceği şubeler (en az biri) */
+@Composable
+private fun BranchDialog(u: TeamUser, all: List<com.cepatolyesi.app.Branch>, onClose: () -> Unit, onSave: suspend (List<String>) -> String?) {
+    val c = LocalColors.current
+    val scope = rememberCoroutineScope()
+    val on = remember { androidx.compose.runtime.mutableStateListOf(*u.branches.ifEmpty { listOf("ana") }.toTypedArray()) }
+    var error by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        Column(Modifier.padding(16.dp).widthIn(max = 460.dp).fillMaxWidth().background(c.surf, RoundedCornerShape(20.dp)).padding(18.dp)) {
+            Text("Şubeler", style = androidx.compose.material3.MaterialTheme.typography.titleLarge)
+            Text(u.name.ifBlank { u.email } + " hangi şubelerin kayıtlarını görsün?", style = mutStyle)
+            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()).padding(top = 8.dp)) {
+                all.forEach { b ->
+                    val checked = b.id in on
+                    Row(Modifier.fillMaxWidth().toggleable(checked, role = Role.Checkbox) { if (it) on.add(b.id) else on.remove(b.id) }.padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.Checkbox(checked, null)
+                        Text(b.name, modifier = Modifier.padding(start = 8.dp))
+                    }
+                }
+            }
+            if (error.isNotEmpty()) Text(error, color = c.out, modifier = Modifier.padding(top = 8.dp))
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = onClose) { Text("Vazgeç") }
+                TextButton(enabled = !busy, onClick = {
+                    if (on.isEmpty()) { error = "En az bir şube seçin."; return@TextButton }
+                    busy = true; scope.launch { error = onSave(on.toList()) ?: ""; busy = false }
+                }) { Text(if (busy) "…" else "Kaydet") }
             }
         }
     }

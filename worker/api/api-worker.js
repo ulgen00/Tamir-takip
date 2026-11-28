@@ -134,9 +134,22 @@ async function startSession(env, user, device) {
 /** Saklanan yetki metni → nesne (boş/bozuksa {} = varsayılanlar) */
 function permsOf(t) { try { const o = JSON.parse(t || "{}"); return o && typeof o === "object" && !Array.isArray(o) ? o : {}; } catch { return {}; } }
 
+const BRANCH_RE = /^[a-z0-9]{3,24}$/;
+/** Kullanıcının erişebildiği şubeler [{id, name}]: sahip hepsi; çalışan kendi listesi (boşsa yalnızca "ana") */
+async function branchesFor(env, shopId, role, branchesText) {
+  const all = (await env.DB.prepare("SELECT id, name FROM branches WHERE shop_id = ? ORDER BY (id = 'ana') DESC, created").bind(shopId).all()).results;
+  if (role === "owner") return all;
+  let mine; try { mine = JSON.parse(branchesText || "[]"); } catch { mine = []; }
+  if (!Array.isArray(mine) || !mine.length) mine = ["ana"];
+  return all.filter((b) => mine.includes(b.id));
+}
+
 async function whoami(env, shopId, userId) {
-  const u = await env.DB.prepare("SELECT u.id, u.email, u.name, u.role, u.perms, s.id AS shop_id, s.name AS shop_name FROM users u JOIN shops s ON s.id = u.shop_id WHERE u.id = ?").bind(userId).first();
-  return { user: { id: u.id, email: u.email, name: u.name, role: u.role, perms: permsOf(u.perms) }, shop: { id: u.shop_id, name: u.shop_name } };
+  const u = await env.DB.prepare("SELECT u.id, u.email, u.name, u.role, u.perms, u.branches, s.id AS shop_id, s.name AS shop_name FROM users u JOIN shops s ON s.id = u.shop_id WHERE u.id = ?").bind(userId).first();
+  return {
+    user: { id: u.id, email: u.email, name: u.name, role: u.role, perms: permsOf(u.perms), branches: await branchesFor(env, u.shop_id, u.role, u.branches) },
+    shop: { id: u.shop_id, name: u.shop_name },
+  };
 }
 async function signedIn(env, u, device) { return json({ token: await startSession(env, u, device), ...(await whoami(env, u.shop_id, u.id)) }); }
 
@@ -146,7 +159,7 @@ async function auth(req, env) {
   const m = h.match(/^Bearer ([0-9a-f]{64})$/);
   if (!m) return null;
   const th = await sha256(m[1]);
-  const s = await env.DB.prepare("SELECT s.token_hash, s.user_id, s.shop_id, s.last_used, s.expires, u.role, u.email, u.perms FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?").bind(th).first();
+  const s = await env.DB.prepare("SELECT s.token_hash, s.user_id, s.shop_id, s.last_used, s.expires, u.role, u.email, u.perms, u.branches FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?").bind(th).first();
   if (!s || s.expires < now()) return null;
   // Kullanıldıkça süre uzar (günde en fazla bir yazma)
   if (now() - s.last_used > 86400000) {
@@ -173,6 +186,7 @@ async function register(req, env) {
       env.DB.prepare("DELETE FROM users WHERE shop_id = ?").bind(old.shop_id),
       env.DB.prepare("DELETE FROM records WHERE shop_id = ?").bind(old.shop_id),
       env.DB.prepare("DELETE FROM meta WHERE shop_id = ?").bind(old.shop_id),
+      env.DB.prepare("DELETE FROM branches WHERE shop_id = ?").bind(old.shop_id),
       env.DB.prepare("DELETE FROM shops WHERE id = ?").bind(old.shop_id),
       env.DB.prepare("DELETE FROM codes WHERE email = ?").bind(email),
     ]);
@@ -183,6 +197,7 @@ async function register(req, env) {
     await env.DB.batch([
       env.DB.prepare("INSERT INTO shops (id, name, created) VALUES (?, ?, ?)").bind(shopId, shopName, t),
       env.DB.prepare("INSERT INTO meta (shop_id, seq) VALUES (?, 0)").bind(shopId),
+      env.DB.prepare("INSERT INTO branches (shop_id, id, name, created) VALUES (?, 'ana', 'Merkez', ?)").bind(shopId, t),
       env.DB.prepare("INSERT INTO users (id, shop_id, email, name, role, hash, salt, iter, verified, created) VALUES (?, ?, ?, ?, 'owner', ?, ?, ?, 0, ?)")
         .bind(userId, shopId, email, String(b.name ?? "").trim().slice(0, 60), hash, salt, ITER, t),
     ]);
@@ -279,8 +294,10 @@ async function changePassword(req, env, s) {
 }
 
 async function listUsers(env, s) {
-  const r = await env.DB.prepare("SELECT id, email, name, role, verified, perms, created FROM users WHERE shop_id = ? ORDER BY (role = 'owner') DESC, created").bind(s.shop_id).all();
-  return json({ users: r.results.map((u) => ({ ...u, verified: !!u.verified, perms: permsOf(u.perms) })) });
+  const r = await env.DB.prepare("SELECT id, email, name, role, verified, perms, branches, created FROM users WHERE shop_id = ? ORDER BY (role = 'owner') DESC, created").bind(s.shop_id).all();
+  const users = [];
+  for (const u of r.results) users.push({ ...u, verified: !!u.verified, perms: permsOf(u.perms), branches: (await branchesFor(env, s.shop_id, u.role, u.branches)).map((b) => b.id) });
+  return json({ users });
 }
 
 /** Sahip, çalışanın yetkilerini değiştirir: { perms: { anahtar: true/false } } */
@@ -333,6 +350,120 @@ async function deleteUser(env, s, id) {
   return json({ ok: true });
 }
 
+/** Kayıtları yazar: rows [{b: şube, c: koleksiyon, i: kimlik, d: JSON metni ya da null}]. Sayaç ve kayıtlar tek işlemde. */
+async function writeRows(env, shopId, who, rows) {
+  if (!rows.length) return;
+  const n = rows.length;
+  await env.DB.batch([
+    env.DB.prepare("UPDATE meta SET seq = seq + ? WHERE shop_id = ?").bind(n, shopId),
+    env.DB.prepare(
+      `INSERT INTO records (shop_id, branch, coll, id, data, deleted, seq, updated_by, updated_at)
+       SELECT ?1, j.value ->> 'b', j.value ->> 'c', j.value ->> 'i', j.value ->> 'd', (j.value ->> 'd') IS NULL,
+              (SELECT seq FROM meta WHERE shop_id = ?1) - ?2 + j.key + 1, ?3, ?4
+       FROM json_each(?5) AS j WHERE true
+       ON CONFLICT (shop_id, branch, coll, id) DO UPDATE SET data = excluded.data, deleted = excluded.deleted, seq = excluded.seq,
+         updated_by = excluded.updated_by, updated_at = excluded.updated_at`
+    ).bind(shopId, n, who, now(), JSON.stringify(rows)),
+  ]);
+}
+
+// ---- Şubeler ----
+const ownerOnly = (s) => s.role !== "owner" ? fail("Bu işlemi yalnızca dükkan sahibi yapabilir.", 403) : null;
+async function listBranches(env, s) { return json({ branches: await branchesFor(env, s.shop_id, s.role, s.branches) }); }
+async function addBranch(req, env, s) {
+  const no = ownerOnly(s); if (no) return no;
+  const b = await body(req); const name = String(b?.name ?? "").trim().slice(0, 40);
+  if (!name) return fail("Şube adını yazın.");
+  const count = (await env.DB.prepare("SELECT count(*) n FROM branches WHERE shop_id = ?").bind(s.shop_id).first()).n;
+  if (count >= 50) return fail("En fazla 50 şube açılabilir.");
+  const id = newId();
+  await env.DB.prepare("INSERT INTO branches (shop_id, id, name, created) VALUES (?, ?, ?, ?)").bind(s.shop_id, id, name, now()).run();
+  return json({ branch: { id, name } });
+}
+async function renameBranch(req, env, s, id) {
+  const no = ownerOnly(s); if (no) return no;
+  const b = await body(req); const name = String(b?.name ?? "").trim().slice(0, 40);
+  if (!name) return fail("Şube adını yazın.");
+  const r = await env.DB.prepare("UPDATE branches SET name = ? WHERE shop_id = ? AND id = ?").bind(name, s.shop_id, id).run();
+  if (!r.meta?.changes && !r.changes) return fail("Şube bulunamadı.", 404);
+  return json({ ok: true });
+}
+async function deleteBranch(env, s, id) {
+  const no = ownerOnly(s); if (no) return no;
+  if (id === "ana") return fail("Merkez şube silinemez; adını değiştirebilirsiniz.");
+  if (!await env.DB.prepare("SELECT 1 FROM branches WHERE shop_id = ? AND id = ?").bind(s.shop_id, id).first()) return fail("Şube bulunamadı.", 404);
+  const left = (await env.DB.prepare("SELECT count(*) n FROM records WHERE shop_id = ? AND branch = ? AND deleted = 0").bind(s.shop_id, id).first()).n;
+  if (left > 0) return fail(`Bu şubede ${left} kayıt var. Şubeyi silmek için önce kayıtlarını silin.`);
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM records WHERE shop_id = ? AND branch = ?").bind(s.shop_id, id),
+    env.DB.prepare("DELETE FROM branches WHERE shop_id = ? AND id = ?").bind(s.shop_id, id),
+  ]);
+  return json({ ok: true });
+}
+async function setUserBranches(req, env, s, id) {
+  const no = ownerOnly(s); if (no) return no;
+  const b = await body(req);
+  if (!b || !Array.isArray(b.branches) || !b.branches.length || b.branches.some((x) => typeof x !== "string" || !BRANCH_RE.test(x))) return fail("En az bir şube seçin.");
+  const all = (await env.DB.prepare("SELECT id FROM branches WHERE shop_id = ?").bind(s.shop_id).all()).results.map((x) => x.id);
+  const list = [...new Set(b.branches)].filter((x) => all.includes(x));
+  if (!list.length) return fail("En az bir şube seçin.");
+  const u = await env.DB.prepare("SELECT id, role FROM users WHERE id = ? AND shop_id = ?").bind(id, s.shop_id).first();
+  if (!u) return fail("Kullanıcı bulunamadı.", 404);
+  if (u.role === "owner") return fail("Dükkan sahibi bütün şubelere erişir.");
+  await env.DB.prepare("UPDATE users SET branches = ? WHERE id = ?").bind(JSON.stringify(list), id).run();
+  return json({ ok: true, branches: list });
+}
+
+/** Tüm şubeler toplu özet (ay): gelir, gider, açık tamir sayısı */
+async function summary(url, env, s) {
+  const no = ownerOnly(s); if (no) return no;
+  const month = url.searchParams.get("month") || "";
+  if (!/^\d{4}-\d{2}$/.test(month)) return fail("Ay YYYY-AA biçiminde olmalı.");
+  const branches = await branchesFor(env, s.shop_id, s.role, "");
+  const money = (await env.DB.prepare(
+    `SELECT branch, json_extract(data, '$.type') AS type, sum(json_extract(data, '$.amt')) AS total FROM records
+     WHERE shop_id = ? AND coll = 'tx' AND deleted = 0 AND json_extract(data, '$.date') LIKE ? GROUP BY branch, type`).bind(s.shop_id, month + "%").all()).results;
+  const open = (await env.DB.prepare(
+    `SELECT branch, count(*) AS n FROM records WHERE shop_id = ? AND coll = 'repairs' AND deleted = 0
+     AND coalesce(json_extract(data, '$.st'), 0) NOT IN (3, 5) GROUP BY branch`).bind(s.shop_id).all()).results;
+  return json({ month, branches: branches.map((b) => {
+    const inc = money.find((m) => m.branch === b.id && m.type === "in")?.total ?? 0;
+    const out = money.find((m) => m.branch === b.id && m.type === "out")?.total ?? 0;
+    return { id: b.id, name: b.name, income: inc, expense: out, open: open.find((o) => o.branch === b.id)?.n ?? 0 };
+  }) });
+}
+
+/** Şubeler arası stok transferi: kaynak şubeden düşer, hedefte aynı adlı ürüne eklenir (yoksa açılır); iki şubenin geçmişine yazılır */
+async function transfer(req, env, s) {
+  const no = ownerOnly(s); if (no) return no;
+  const b = await body(req); if (!b) return fail("Geçersiz istek.");
+  const qty = Number(b.qty);
+  if (!Number.isInteger(qty) || qty <= 0) return fail("Adedi yazın.");
+  if (b.from === b.to) return fail("Aynı şubeye gönderilemez.");
+  const br = await branchesFor(env, s.shop_id, s.role, "");
+  const from = br.find((x) => x.id === b.from), to = br.find((x) => x.id === b.to);
+  if (!from || !to) return fail("Şube bulunamadı.", 404);
+  const src = await env.DB.prepare("SELECT data FROM records WHERE shop_id = ? AND branch = ? AND coll = 'stock' AND id = ? AND deleted = 0").bind(s.shop_id, from.id, String(b.id ?? "")).first();
+  if (!src) return fail("Ürün bulunamadı. Önce eşitleyin.", 404);
+  const item = JSON.parse(src.data);
+  if ((item.qty ?? 0) < qty) return fail(`${from.name} şubesinde ${item.qty ?? 0} adet var.`);
+  const tgt = await env.DB.prepare(
+    `SELECT data FROM records WHERE shop_id = ? AND branch = ? AND coll = 'stock' AND deleted = 0
+     AND lower(json_extract(data, '$.name')) = lower(?) AND json_extract(data, '$.kind') = ? LIMIT 1`).bind(s.shop_id, to.id, item.name, item.kind).first();
+  const dest = tgt ? JSON.parse(tgt.data) : { id: newId(), kind: item.kind, name: item.name, qty: 0, cost: item.cost ?? 0, price: item.price ?? 0, min: item.min ?? 0, note: "" };
+  dest.qty = (dest.qty ?? 0) + qty;
+  item.qty = item.qty - qty;
+  const date = new Date(now() + 3 * 3600000).toISOString().slice(0, 10);   // Türkiye saati
+  const mv = (sid, delta, note) => ({ id: newId(), sid, date, delta, kind: "transfer", note, rid: "" });
+  await writeRows(env, s.shop_id, s.email, [
+    { b: from.id, c: "stock", i: item.id, d: JSON.stringify(item) },
+    { b: to.id, c: "stock", i: dest.id, d: JSON.stringify(dest) },
+    ...[mv(item.id, -qty, `${to.name} şubesine gönderildi`)].map((m) => ({ b: from.id, c: "stockLog", i: m.id, d: JSON.stringify(m) })),
+    ...[mv(dest.id, qty, `${from.name} şubesinden geldi`)].map((m) => ({ b: to.id, c: "stockLog", i: m.id, d: JSON.stringify(m) })),
+  ]);
+  return json({ ok: true, from: { id: from.id, qty: item.qty }, to: { id: to.id, itemId: dest.id, qty: dest.qty } });
+}
+
 /**
  * Eşitleme. İstek: { since: <son alınan numara>, changes: [{ c: koleksiyon, i: kimlik, d: JSON metni ya da null (silindi) }] }
  * Yanıt: { seq: <yeni son numara>, changes: [{ c, i, d, s }], more: true ise aynı istek tekrar gönderilmeli (kalanlar) }
@@ -348,28 +479,17 @@ async function sync(req, env, s) {
     if (ch.d !== null && (typeof ch.d !== "string" || ch.d.length > MAX_DATA)) return fail("Geçersiz ya da çok büyük kayıt.");
     rows.push({ c: ch.c, i: ch.i, d: ch.d });
   }
-  if (rows.length) {
-    const n = rows.length, t = now();
-    // Sayaç artırımı ve kayıtlar tek işlemde: başka bir istek bu numaraları yarım göremez
-    await env.DB.batch([
-      env.DB.prepare("UPDATE meta SET seq = seq + ? WHERE shop_id = ?").bind(n, s.shop_id),
-      env.DB.prepare(
-        `INSERT INTO records (shop_id, coll, id, data, deleted, seq, updated_by, updated_at)
-         SELECT ?1, j.value ->> 'c', j.value ->> 'i', j.value ->> 'd', (j.value ->> 'd') IS NULL,
-                (SELECT seq FROM meta WHERE shop_id = ?1) - ?2 + j.key + 1, ?3, ?4
-         FROM json_each(?5) AS j WHERE true
-         ON CONFLICT (shop_id, coll, id) DO UPDATE SET data = excluded.data, deleted = excluded.deleted, seq = excluded.seq,
-           updated_by = excluded.updated_by, updated_at = excluded.updated_at`
-      ).bind(s.shop_id, n, s.email, t, JSON.stringify(rows)),
-    ]);
-  }
-  const r = await env.DB.prepare("SELECT coll AS c, id AS i, data AS d, deleted, seq AS s FROM records WHERE shop_id = ? AND seq > ? ORDER BY seq LIMIT ?")
-    .bind(s.shop_id, since, PULL_LIMIT + 1).all();
+  const branch = typeof b.branch === "string" && b.branch ? b.branch : "ana";
+  const mine = await branchesFor(env, s.shop_id, s.role, s.branches);
+  if (!mine.some((x) => x.id === branch)) return fail("Bu şubeye erişiminiz yok.", 403);
+  await writeRows(env, s.shop_id, s.email, rows.map((r) => ({ ...r, b: branch })));
+  const r = await env.DB.prepare("SELECT coll AS c, id AS i, data AS d, deleted, seq AS s FROM records WHERE shop_id = ? AND branch = ? AND seq > ? ORDER BY seq LIMIT ?")
+    .bind(s.shop_id, branch, since, PULL_LIMIT + 1).all();
   const list = r.results.slice(0, PULL_LIMIT).map((x) => ({ c: x.c, i: x.i, d: x.deleted ? null : x.d, s: x.s }));
   const more = r.results.length > PULL_LIMIT;
   const seq = list.length ? list[list.length - 1].s : since;
-  // Yetkiler değişmiş olabilir: her eşitlemede güncel hali gider
-  return json({ seq, changes: list, more, me: { role: s.role, perms: permsOf(s.perms) } });
+  // Yetkiler ve şubeler değişmiş olabilir: her eşitlemede güncel hali gider
+  return json({ seq, changes: list, more, me: { role: s.role, perms: permsOf(s.perms), branches: mine } });
 }
 
 export default {
@@ -399,6 +519,13 @@ export default {
       if ((m = p.match(/^\/api\/users\/([0-9a-f]{24})\/invite$/)) && req.method === "POST") return await reinvite(env, s, m[1]);
       if ((m = p.match(/^\/api\/users\/([0-9a-f]{24})\/perms$/)) && req.method === "POST") return await setPerms(req, env, s, m[1]);
       if (p === "/api/sync" && req.method === "POST") return await sync(req, env, s);
+      if (p === "/api/branches" && req.method === "GET") return await listBranches(env, s);
+      if (p === "/api/branches" && req.method === "POST") return await addBranch(req, env, s);
+      if ((m = p.match(/^\/api\/branches\/([a-z0-9]{3,24})$/)) && req.method === "POST") return await renameBranch(req, env, s, m[1]);
+      if ((m = p.match(/^\/api\/branches\/([a-z0-9]{3,24})$/)) && req.method === "DELETE") return await deleteBranch(env, s, m[1]);
+      if ((m = p.match(/^\/api\/users\/([0-9a-f]{24})\/branches$/)) && req.method === "POST") return await setUserBranches(req, env, s, m[1]);
+      if (p === "/api/summary" && req.method === "GET") return await summary(url, env, s);
+      if (p === "/api/transfer" && req.method === "POST") return await transfer(req, env, s);
       return fail("Bulunamadı.", 404);
     } catch (e) {
       console.error(e);
