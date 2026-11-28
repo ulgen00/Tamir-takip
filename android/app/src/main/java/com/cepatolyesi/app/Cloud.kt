@@ -15,16 +15,17 @@ const val API_BASE = "https://cep-atolyesi-api.hvt8b9y5zt.workers.dev"
 
 /** Giriş yapmış kullanıcı */
 data class Account(
-    val token: String, val userId: String, val username: String, val name: String, val role: String,
+    val token: String, val userId: String, val email: String, val name: String, val role: String,
     val shopId: String, val shopName: String,
 ) {
     val isOwner get() = role == "owner"
 }
 
-data class TeamUser(val id: String, val username: String, val name: String, val role: String)
+/** verified=false: davet edildi, şifresini henüz belirlemedi */
+data class TeamUser(val id: String, val email: String, val name: String, val role: String, val verified: Boolean)
 
-/** Sunucunun Türkçe hata mesajı; code 0 = internete ulaşılamadı */
-class ApiError(message: String, val code: Int) : Exception(message)
+/** Sunucunun Türkçe hata mesajı; code 0 = internete ulaşılamadı; needVerify: e-posta doğrulanmamış */
+class ApiError(message: String, val code: Int, val needVerify: Boolean = false) : Exception(message)
 
 /** Sunucu istemcisi. Hatalarda ApiError atar (mesaj kullanıcıya gösterilebilir). */
 class Api(private val base: String) {
@@ -40,7 +41,7 @@ class Api(private val base: String) {
             val code = c.responseCode
             val text = (if (code in 200..299) c.inputStream else c.errorStream)?.use { it.readBytes().decodeToString() } ?: ""
             val o = runCatching { JSONObject(text) }.getOrNull()
-            if (code !in 200..299) throw ApiError(o?.optString("error")?.ifEmpty { null } ?: "Sunucu hatası ($code).", code)
+            if (code !in 200..299) throw ApiError(o?.optString("error")?.ifEmpty { null } ?: "Sunucu hatası ($code).", code, o?.optBoolean("needVerify") == true)
             return o ?: throw ApiError("Sunucudan beklenmeyen yanıt.", code)
         } catch (e: IOException) {
             throw ApiError("İnternete bağlanılamadı. Bağlantıyı kontrol edin.", 0)
@@ -49,24 +50,31 @@ class Api(private val base: String) {
 
     private fun account(o: JSONObject, token: String? = null): Account {
         val u = o.getJSONObject("user"); val s = o.getJSONObject("shop")
-        return Account(token ?: o.getString("token"), u.getString("id"), u.getString("username"), u.optString("name"), u.getString("role"), s.getString("id"), s.getString("name"))
+        return Account(token ?: o.getString("token"), u.getString("id"), u.getString("email"), u.optString("name"), u.getString("role"), s.getString("id"), s.getString("name"))
     }
 
-    fun register(shopName: String, username: String, password: String, name: String, device: String) =
-        account(call("POST", "/api/register", JSONObject().put("shopName", shopName).put("username", username).put("password", password).put("name", name).put("device", device), null))
-    fun login(username: String, password: String, device: String) =
-        account(call("POST", "/api/login", JSONObject().put("username", username).put("password", password).put("device", device), null))
+    /** Kayıt: hesap açılır, e-postaya doğrulama kodu gider; giriş verify ile olur. Kodun gittiği adresi döner. */
+    fun register(shopName: String, email: String, password: String, name: String): String =
+        call("POST", "/api/register", JSONObject().put("shopName", shopName).put("email", email).put("password", password).put("name", name), null).getString("email")
+    fun verify(email: String, code: String, device: String) =
+        account(call("POST", "/api/verify", JSONObject().put("email", email).put("code", code).put("device", device), null))
+    /** purpose: "verify" (doğrulama kodunu tekrar gönder) ya da "reset" (şifremi unuttum) */
+    fun sendCode(email: String, purpose: String) { call("POST", "/api/code", JSONObject().put("email", email).put("purpose", purpose), null) }
+    /** Şifremi unuttum ya da davet kodu ile yeni şifre ve giriş */
+    fun reset(email: String, code: String, password: String, device: String) =
+        account(call("POST", "/api/reset", JSONObject().put("email", email).put("code", code).put("password", password).put("device", device), null))
+    fun login(email: String, password: String, device: String) =
+        account(call("POST", "/api/login", JSONObject().put("email", email).put("password", password).put("device", device), null))
     fun me(token: String) = account(call("GET", "/api/me", null, token), token)
     fun logout(token: String) { call("POST", "/api/logout", null, token) }
     fun changePassword(token: String, old: String, new: String) { call("POST", "/api/password", JSONObject().put("old", old).put("new", new), token) }
     fun users(token: String): List<TeamUser> = call("GET", "/api/users", null, token).getJSONArray("users").let { a ->
-        (0 until a.length()).map { a.getJSONObject(it).let { u -> TeamUser(u.getString("id"), u.getString("username"), u.optString("name"), u.getString("role")) } }
+        (0 until a.length()).map { a.getJSONObject(it).let { u -> TeamUser(u.getString("id"), u.getString("email"), u.optString("name"), u.getString("role"), u.optBoolean("verified")) } }
     }
-    fun addUser(token: String, username: String, password: String, name: String) {
-        call("POST", "/api/users", JSONObject().put("username", username).put("password", password).put("name", name), token)
-    }
+    /** Çalışan daveti: e-postasına davet kodu gider */
+    fun addUser(token: String, email: String, name: String) { call("POST", "/api/users", JSONObject().put("email", email).put("name", name), token) }
+    fun reinvite(token: String, id: String) { call("POST", "/api/users/$id/invite", null, token) }
     fun deleteUser(token: String, id: String) { call("DELETE", "/api/users/$id", null, token) }
-    fun resetPassword(token: String, id: String, password: String) { call("POST", "/api/users/$id/password", JSONObject().put("password", password), token) }
 
     data class SyncResult(val seq: Long, val changes: List<Triple<String, String, String?>>, val more: Boolean)
     fun sync(token: String, since: Long, changes: List<Triple<String, String, String?>>): SyncResult {

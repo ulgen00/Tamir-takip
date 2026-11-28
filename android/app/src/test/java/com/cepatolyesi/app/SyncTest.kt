@@ -22,10 +22,8 @@ class SyncTest {
     private fun repair(id: String, name: String) = Repair(id, "2026-11-28", name, "05321234567", "iPhone 13", "Ekran", "", "", 1500.0, 0.0, 0, null)
 
     @Test fun twoDevices() = runBlocking {
-        val owner = api.register("Test Dükkan", TestServer.user("sahip"), "gizli123", "Ahmet", "A")
-        val staffName = TestServer.user("usta")
-        api.addUser(owner.token, staffName, "usta1234", "Usta")
-        val staff = api.login(staffName, "usta1234", "B")
+        val owner = TestServer.owner("Test Dükkan")
+        val staff = TestServer.staff(owner)
         assertEquals(owner.shopId, staff.shopId); assertEquals("staff", staff.role)
 
         val (a, ea) = device(); val (b, eb) = device()
@@ -59,7 +57,7 @@ class SyncTest {
     }
 
     @Test fun offlineQueue() = runBlocking {
-        val owner = api.register("Çevrimdışı", TestServer.user("cd"), "gizli123", "", "A")
+        val owner = TestServer.owner("Çevrimdışı")
         val (a, ea) = device(); ea.bind(owner.shopId)
         a.upsertRepair(repair("r1", "İnternetsiz"))
         // İnternet yok: hata, değişiklik telefonda bekler
@@ -77,7 +75,7 @@ class SyncTest {
     }
 
     @Test fun bigUploadAndState() = runBlocking {
-        val owner = api.register("Büyük", TestServer.user("buyuk"), "gizli123", "", "A")
+        val owner = TestServer.owner("Büyük")
         val stateFile = File.createTempFile("esitleme", ".json").also { it.delete() }
         val a = Store(null); val ea = SyncEngine(a, stateFile, EmptyCoroutineContext); ea.bind(owner.shopId)
         repeat(1000) { a.repairs.add(repair("r$it", "Müşteri $it")) }
@@ -98,7 +96,11 @@ class SyncTest {
         val (_, e) = device(); e.bind("x")
         val err = runCatching { e.run(api, "0".repeat(64)) }.exceptionOrNull()
         assertTrue(err is ApiError && err.code == 401)
-        val bad = runCatching { api.login("yokboylebiri", "123456", "A") }.exceptionOrNull()
-        assertEquals("Kullanıcı adı ya da şifre hatalı.", bad?.message)
+        val bad = runCatching { api.login("yokboylebiri@ornek.com", "123456", "A") }.exceptionOrNull()
+        assertEquals("E-posta ya da şifre hatalı.", bad?.message)
+        // Doğrulanmamış hesap: giriş yerine doğrulama istenir
+        val em = TestServer.email("dogrulanmamis"); api.register("D", em, "123456", "")
+        val nv = runCatching { api.login(em, "123456", "A") }.exceptionOrNull() as ApiError
+        assertEquals(403, nv.code); assertTrue(nv.needVerify)
     }
 }

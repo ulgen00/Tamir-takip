@@ -54,12 +54,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun loadAccount(): Account? = runCatching {
         val o = org.json.JSONObject(prefs.getString("hesap", null) ?: return null)
-        Account(o.getString("token"), o.getString("userId"), o.getString("username"), o.optString("name"), o.getString("role"), o.getString("shopId"), o.getString("shopName"))
+        Account(o.getString("token"), o.getString("userId"), o.optString("email", o.optString("username")), o.optString("name"), o.getString("role"), o.getString("shopId"), o.getString("shopName"))
     }.getOrNull()
     private fun saveAccount(a: Account?) {
         account = a
         prefs.edit().apply {
-            if (a == null) remove("hesap") else putString("hesap", org.json.JSONObject().put("token", a.token).put("userId", a.userId).put("username", a.username)
+            if (a == null) remove("hesap") else putString("hesap", org.json.JSONObject().put("token", a.token).put("userId", a.userId).put("email", a.email)
                 .put("name", a.name).put("role", a.role).put("shopId", a.shopId).put("shopName", a.shopName).toString())
         }.apply()
     }
@@ -102,22 +102,53 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private val device get() = android.os.Build.MODEL ?: "Android"
-    /** Kayıt ol: yeni dükkan; telefondaki kayıtlar dükkana yüklenir */
-    suspend fun register(shopName: String, username: String, password: String, name: String): String? = try {
-        val a = withContext(kotlinx.coroutines.Dispatchers.IO) { api.register(shopName, username, password, name, device) }
+    /** Doğrulama kodu beklenen e-posta (giriş ekranında kod alanı açılır) */
+    var pendingVerify by mutableStateOf<String?>(null)
+
+    /** Kayıt ol: hesap açılır, e-postaya kod gider; kod girilince giriş yapılır */
+    suspend fun register(shopName: String, email: String, password: String, name: String): String? = try {
+        pendingVerify = withContext(kotlinx.coroutines.Dispatchers.IO) { api.register(shopName, email, password, name) }
+        null
+    } catch (e: ApiError) { e.message }
+
+    /** Doğrulama kodu: yeni dükkan açılmış olur; telefondaki kayıtlar dükkana yüklenir */
+    suspend fun verify(code: String): String? = try {
+        val email = pendingVerify ?: return "Önce kayıt olun."
+        val a = withContext(kotlinx.coroutines.Dispatchers.IO) { api.verify(email, code, device) }
+        pendingVerify = null
         sync.reset(); sync.bind(a.shopId)
         updateShopName(a.shopName)
         // Giriş ekranı kapanınca onun işleri iptal olur; eşitleme ViewModel'de sürer
         loginNotice = ""; saveAccount(a); scheduleSync(0); null
     } catch (e: ApiError) { e.message }
+    suspend fun resendVerify(): String = try {
+        withContext(kotlinx.coroutines.Dispatchers.IO) { api.sendCode(pendingVerify ?: "", "verify") }
+        "Yeni kod gönderildi."
+    } catch (e: ApiError) { e.message ?: "Gönderilemedi." }
+
+    /** Şifremi unuttum: e-postaya kod */
+    suspend fun requestReset(email: String): String = try {
+        withContext(kotlinx.coroutines.Dispatchers.IO) { api.sendCode(email, "reset") }
+        "Bu e-postayla bir hesap varsa kod gönderildi. Gelmediyse gereksiz (spam) klasörüne bakın."
+    } catch (e: ApiError) { e.message ?: "Gönderilemedi." }
+    /** Kodla (şifremi unuttum ya da çalışan daveti) yeni şifre belirleyip giriş */
+    suspend fun resetPassword(email: String, code: String, password: String): String? = try {
+        val a = withContext(kotlinx.coroutines.Dispatchers.IO) { api.reset(email, code, password, device) }
+        enter(a); null
+    } catch (e: ApiError) { e.message }
 
     /** Giriş: telefonda başka bir dükkana ait olmayan kayıt varsa ne yapılacağı sorulur (needsChoice) */
     var needsChoice by mutableStateOf<Account?>(null); private set
-    suspend fun login(username: String, password: String): String? = try {
-        val a = withContext(kotlinx.coroutines.Dispatchers.IO) { api.login(username, password, device) }
+    suspend fun login(email: String, password: String): String? = try {
+        val a = withContext(kotlinx.coroutines.Dispatchers.IO) { api.login(email, password, device) }
+        enter(a); null
+    } catch (e: ApiError) {
+        // Doğrulanmamış hesap: kod ekranı açılır (sunucu yeni kod gönderir)
+        if (e.needVerify) { pendingVerify = email.trim().lowercase(); null } else e.message
+    }
+    private suspend fun enter(a: Account) {
         if (sync.boundShop() == a.shopId || store.isEmptyData()) finishLogin(a, keepLocal = true) else needsChoice = a
-        null
-    } catch (e: ApiError) { e.message }
+    }
     /** keepLocal: telefondaki kayıtlar dükkana eklenir; değilse silinir ve dükkanınkiler indirilir */
     suspend fun finishLogin(a: Account, keepLocal: Boolean) {
         needsChoice = null

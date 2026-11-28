@@ -6,16 +6,18 @@ CREATE TABLE IF NOT EXISTS shops (
   created INTEGER NOT NULL
 );
 
--- Kullanıcılar: dükkan sahibi (owner) ve çalışanlar (staff). Şifre PBKDF2-SHA256 ile saklanır.
+-- Kullanıcılar: dükkan sahibi (owner) ve çalışanlar (staff). E-postayla girilir; e-posta kodla doğrulanır.
+-- Şifre PBKDF2-SHA256 ile saklanır. Davet edilen çalışanın şifresi, davet kodunu girene kadar boştur.
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
   shop_id TEXT NOT NULL REFERENCES shops(id),
-  username TEXT NOT NULL UNIQUE,
+  email TEXT NOT NULL UNIQUE,
   name TEXT NOT NULL DEFAULT '',
   role TEXT NOT NULL,
-  hash TEXT NOT NULL,
-  salt TEXT NOT NULL,
-  iter INTEGER NOT NULL,
+  hash TEXT NOT NULL DEFAULT '',
+  salt TEXT NOT NULL DEFAULT '',
+  iter INTEGER NOT NULL DEFAULT 0,
+  verified INTEGER NOT NULL DEFAULT 0,
   created INTEGER NOT NULL,
   fails INTEGER NOT NULL DEFAULT 0,
   locked_until INTEGER NOT NULL DEFAULT 0
@@ -53,3 +55,14 @@ CREATE TABLE IF NOT EXISTS records (
   PRIMARY KEY (shop_id, coll, id)
 );
 CREATE INDEX IF NOT EXISTS records_seq ON records(shop_id, seq);
+
+-- E-postayla gönderilen kodlar: verify (kayıt doğrulama), reset (şifremi unuttum), invite (çalışan daveti)
+CREATE TABLE IF NOT EXISTS codes (
+  email TEXT NOT NULL,
+  purpose TEXT NOT NULL,
+  code_hash TEXT NOT NULL,
+  expires INTEGER NOT NULL,
+  tries INTEGER NOT NULL DEFAULT 0,
+  sent_at INTEGER NOT NULL,
+  PRIMARY KEY (email, purpose)
+);

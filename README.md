@@ -51,14 +51,18 @@ Tarayıcı e-Devlet'e doğrudan bağlanamadığı için sorgu küçük bir Cloud
 `EDV_API` boşken bu özellik görünmez. Sonuç bilgilendirme amaçlıdır; e-Devlet'in kendi notuna göre
 kesin kayıt değildir.
 
-## Online sistem (kullanıcı adı ve şifreyle giriş)
+## Online sistem (e-posta ve şifreyle giriş)
 
 Android uygulaması 4.0'dan itibaren online çalışır: dükkanın kayıtları (tamir, alım-satım, stok, stok geçmişi, kasa)
-sunucuda tutulur, dükkan sahibi ve çalışanları kendi kullanıcı adı ve şifresiyle girer, hepsi aynı kayıtları görür.
+sunucuda tutulur, dükkan sahibi ve çalışanları kendi e-posta adresi ve şifresiyle girer, hepsi aynı kayıtları görür.
 
-- **Hesap oluşturma:** uygulamanın ilk ekranında "Hesap oluştur" ile dükkan adı, kullanıcı adı ve şifre belirlenir.
-  Telefonda daha önce girilmiş kayıtlar yeni dükkan hesabına yüklenir.
-- **Çalışanlar:** dükkan sahibi Ayarlar > Hesap > "Çalışan ekle" ile kullanıcı açar, şifresini yeniler ya da siler.
+- **Hesap oluşturma:** ilk ekranda "Hesap oluştur" ile dükkan adı, e-posta ve şifre yazılır; e-postaya gelen 6 haneli
+  kod girilince hesap açılır (doğrulanmadan giriş yapılamaz; girişte kod ekranı yeniden gelir). Telefonda daha önce
+  girilmiş kayıtlar yeni dükkan hesabına yüklenir.
+- **Çalışanlar:** dükkan sahibi Ayarlar > Hesap > "Çalışan davet et" ile e-posta yazar; çalışana davet kodu gider
+  (7 gün geçerli). Çalışan giriş ekranında "Şifremi unuttum / Davet kodum var" ile kodu girip kendi şifresini belirler.
+  Sahip daveti tekrar gönderebilir ya da çalışanı silebilir.
+- **Şifremi unuttum:** aynı ekrandan e-postaya kod istenir, kodla yeni şifre belirlenir (diğer oturumlar kapanır).
 - **Çevrimdışı:** kayıtlar telefonda da durur; internet yokken eklenen/değiştirilen kayıtlar birikir, bağlantı gelince
   gönderilir. Uygulama öndeyken dakikada bir, ayrıca her değişiklikten kısa süre sonra eşitlenir. Sağ üstteki bulut
   simgesi durumu gösterir (dokununca hemen eşitler).
@@ -67,16 +71,31 @@ sunucuda tutulur, dükkan sahibi ve çalışanları kendi kullanıcı adı ve ş
 - Çıkışta telefondaki kayıtlar silinir (tekrar girince sunucudan iner); gönderilemeyen değişiklik varsa uyarır.
 
 Sunucu: `worker/api/` (Cloudflare Worker + D1 veritabanı), adres `https://cep-atolyesi-api.hvt8b9y5zt.workers.dev`.
-Şifreler PBKDF2-SHA256 (100.000 tur) ile saklanır; oturum anahtarının yalnızca özeti tutulur; 10 hatalı denemede hesap
-15 dakika kilitlenir; şifre değişince diğer telefonlardaki oturumlar kapanır.
+Şifreler PBKDF2-SHA256 (100.000 tur) ile saklanır; oturum anahtarının ve e-posta kodlarının yalnızca özeti tutulur;
+kod 30 dakika (davet 7 gün) geçerli, en fazla 5 deneme, iki kod arasında en az 60 sn; 10 hatalı girişte hesap
+15 dakika kilitlenir; şifre değişince diğer telefonlardaki oturumlar kapanır. "Şifremi unuttum" kayıtlı olmayan
+adreslere de aynı yanıtı verir.
 
 - `schema.sql` tablolar, `api-worker.js` sunucu, `test.mjs` testler (`node --no-warnings worker/api/test.mjs`),
-  `dev-server.mjs` sunucuyu bilgisayarda bellekteki veritabanıyla çalıştırır (Android testleri bunu kullanır).
+  `dev-server.mjs` sunucuyu bilgisayarda bellekteki veritabanıyla çalıştırır (mail göndermez; Android testleri bunu kullanır).
 - Yükleme: D1 veritabanı `cep-atolyesi` (şema `schema.sql`), Worker `cep-atolyesi-api`, D1 bağlantı adı `DB`.
+
+### Mail gönderimi (Brevo) kurulumu
+
+Kodlar Brevo ile gönderilir. Worker'da iki ayar gerekir (Cloudflare > Workers & Pages > `cep-atolyesi-api` >
+Settings > Variables and Secrets):
+
+| Ad | Tür | Değer |
+|---|---|---|
+| `BREVO_KEY` | Secret | Brevo > SMTP & API > API Keys'te oluşturulan anahtar |
+| `MAIL_FROM` | Text | Brevo > Senders'ta doğrulanmış gönderici adresi |
+
+İsteğe bağlı `MAIL_NAME` (Text): mailde görünen gönderici adı (varsayılan "Cep Atölyesi"). Bu ayarlar yokken kayıt
+"E-posta gönderilemedi" hatası verir.
 
 ## Android uygulaması (APK)
 
-`android/` klasöründe Kotlin + Jetpack Compose ile yazılmış **yerel** Android uygulaması var (sürüm 4.0).
+`android/` klasöründe Kotlin + Jetpack Compose ile yazılmış **yerel** Android uygulaması var (sürüm 4.1).
 Siteye bağlı değildir; internetsiz çalışır (internet yalnızca e-Devlet IMEI sorgusu için gerekir).
 Geliştirmeye bu uygulama üzerinden devam ediliyor; iPhone için web sürümü (`index.html`) kullanılmaya devam ediyor.
 
