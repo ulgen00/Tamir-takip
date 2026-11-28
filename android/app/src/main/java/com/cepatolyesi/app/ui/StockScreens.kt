@@ -1,5 +1,7 @@
 package com.cepatolyesi.app.ui
 
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.TextButton
 import kotlinx.coroutines.launch
@@ -222,7 +224,7 @@ fun StockSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                 Text(if (old == null) "Stoğa ekle" else "Stok kalemi", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                 IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Kapat") }
             }
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
+            Column(Modifier.fillMaxWidth().nestedScroll(KeepSheetOpen).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
                 if (both) {
                     Label("Tür")
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

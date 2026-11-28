@@ -1,5 +1,7 @@
 package com.cepatolyesi.app.ui
 
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -157,7 +159,7 @@ fun TxSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                 Text(if (old == null) "Yeni kayıt" else "Kaydı düzenle", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                 IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Kapat") }
             }
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
+            Column(Modifier.fillMaxWidth().nestedScroll(KeepSheetOpen).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 FChip("Gelir", type == "in") { type = "in" }
                 FChip("Gider", type == "out") { type = "out" }
