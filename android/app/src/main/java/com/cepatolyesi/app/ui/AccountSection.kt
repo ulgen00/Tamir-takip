@@ -160,12 +160,10 @@ fun AccountSection(vm: AppViewModel, say: (String) -> Unit) {
                 else -> try { withContext(Dispatchers.IO) { vm.api.changePassword(a.token, v[0], v[1]) }; dialog = null; say("Şifre değişti. Diğer telefonlardaki oturumlar kapandı."); null } catch (e: ApiError) { e.message }
             }
         }
-        "ekle" -> FormDialog("Çalışan davet et", listOf("Adı" to false, "E-posta" to false), "Davet et", { dialog = null }) { v ->
-            val email = v[1].trim().lowercase()
-            if (!Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$").matches(email)) "Geçerli bir e-posta adresi yazın."
-            else try {
-                withContext(Dispatchers.IO) { vm.api.addUser(a.token, email, v[0].trim()) }
-                dialog = null; loadTeam(); say("$email adresine davet gönderildi. Çalışan uygulamada “Şifremi unuttum / Davet kodum var” ile kodu girip şifresini belirler."); null
+        "ekle" -> InviteDialog(a.branches, vm.branch, { dialog = null }) { name, email, perms, branches ->
+            try {
+                withContext(Dispatchers.IO) { vm.api.addUser(a.token, email, name, com.cepatolyesi.app.Perm.toMap(perms), branches) }
+                dialog = null; loadTeam(); say("$email adresine davet gönderildi. Çalışan uygulamada “Şifremi unuttum / Davet kodum var” ile kodu girip şifresini belirler; seçtiğiniz yetkilerle başlar."); null
             } catch (e: ApiError) { e.message }
         }
         "sube-ekle" -> FormDialog("Şube ekle", listOf("Şube adı" to false), "Ekle", { dialog = null }) { v ->
@@ -301,6 +299,77 @@ private fun BranchDialog(u: TeamUser, all: List<com.cepatolyesi.app.Branch>, onC
                     if (on.isEmpty()) { error = "En az bir şube seçin."; return@TextButton }
                     busy = true; scope.launch { error = onSave(on.toList()) ?: ""; busy = false }
                 }) { Text(if (busy) "…" else "Kaydet") }
+            }
+        }
+    }
+}
+
+/** Çalışan daveti: ad, e-posta ve katıldığı andan geçerli yetkiler (birden çok şube varsa şubeler de) */
+@Composable
+private fun InviteDialog(
+    all: List<com.cepatolyesi.app.Branch>, current: String, onClose: () -> Unit,
+    onSend: suspend (name: String, email: String, perms: Set<com.cepatolyesi.app.Perm>, branches: List<String>?) -> String?,
+) {
+    val c = LocalColors.current
+    val scope = rememberCoroutineScope()
+    var name by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    val on = remember { androidx.compose.runtime.mutableStateListOf(*com.cepatolyesi.app.Perm.entries.filter { it.default }.toTypedArray()) }
+    val br = remember { androidx.compose.runtime.mutableStateListOf(current) }
+    var error by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        Column(Modifier.padding(16.dp).widthIn(max = 480.dp).fillMaxWidth().background(c.surf, RoundedCornerShape(20.dp)).padding(18.dp)) {
+            Text("Çalışan davet et", style = androidx.compose.material3.MaterialTheme.typography.titleLarge)
+            Column(Modifier.weight(1f, fill = false).heightIn(max = 560.dp).verticalScroll(rememberScrollState())) {
+                Label("Adı")
+                OutlinedTextField(name, { name = it.take(60) }, Modifier.fillMaxWidth(), singleLine = true, colors = fieldColors(),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
+                Label("E-posta", true)
+                OutlinedTextField(email, { email = it.filter { ch -> !ch.isWhitespace() }.take(120) }, Modifier.fillMaxWidth(), singleLine = true, colors = fieldColors(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, autoCorrectEnabled = false))
+                if (all.size > 1) {
+                    Text("Şubeler", fontWeight = FontWeight.Bold, color = c.acc, modifier = Modifier.padding(top = 14.dp))
+                    all.forEach { b ->
+                        val checked = b.id in br
+                        Row(Modifier.fillMaxWidth().toggleable(checked, role = Role.Checkbox) { if (it) br.add(b.id) else br.remove(b.id) }.padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.Checkbox(checked, null); Text(b.name, modifier = Modifier.padding(start = 8.dp))
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Yetkiler", fontWeight = FontWeight.Bold, color = c.acc, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { on.clear(); on.addAll(com.cepatolyesi.app.Perm.entries) }) { Text("Hepsi") }
+                    TextButton(onClick = { on.clear(); on.addAll(com.cepatolyesi.app.Perm.entries.filter { it.default }) }) { Text("Varsayılan") }
+                }
+                Text("Çalışan katıldığı anda bu yetkilerle başlar; sonra da değiştirebilirsiniz.", style = mutStyle)
+                com.cepatolyesi.app.Perm.GROUPS.forEach { g ->
+                    Text(g, style = mutStyle, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+                    com.cepatolyesi.app.Perm.entries.filter { it.group == g }.forEach { p ->
+                        val checked = p in on
+                        Row(Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch) { if (it) on.add(p) else on.remove(p) }.padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text(p.title, modifier = Modifier.weight(1f))
+                            androidx.compose.material3.Switch(checked, null)
+                        }
+                    }
+                }
+            }
+            if (error.isNotEmpty()) Text(error, color = c.out, modifier = Modifier.padding(top = 8.dp))
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = onClose) { Text("Vazgeç") }
+                TextButton(enabled = !busy, onClick = {
+                    val e = email.trim().lowercase()
+                    error = when {
+                        !Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$").matches(e) -> "Geçerli bir e-posta adresi yazın."
+                        all.size > 1 && br.isEmpty() -> "En az bir şube seçin."
+                        else -> ""
+                    }
+                    if (error.isNotEmpty()) return@TextButton
+                    busy = true
+                    scope.launch { error = onSend(name.trim(), e, on.toSet(), if (all.size > 1) br.toList() else null) ?: ""; busy = false }
+                }) { Text(if (busy) "Gönderiliyor…" else "Davet et") }
             }
         }
     }

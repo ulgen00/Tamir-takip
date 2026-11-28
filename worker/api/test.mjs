@@ -217,7 +217,14 @@ ok("şifre değiştirme, silme, kilit, çıkış");
   const bos = (await call("POST", "/api/branches", { name: "Boş" }, tok)).body.branch.id;
   assert.equal((await call("DELETE", `/api/branches/${bos}`, null, tok)).status, 200);
   assert.deepEqual((await call("GET", "/api/branches", null, tok)).body.branches.map((b) => b.name), ["Merkez", "Kadıköy Şube"]);
-  ok("şubeler, çalışan şubeleri, toplu özet, transfer");
+  // Davette yetki ve şube: katıldığı anda geçerli
+  r = await call("POST", "/api/users", { email: "yeni@ornek.com", name: "Yeni", perms: { kasa_gor: true, stok_ekle: false }, branches: [kd] }, tok);
+  assert.equal(r.status, 200); assert.deepEqual(r.body.user.perms, { kasa_gor: true, stok_ekle: false }); assert.deepEqual(r.body.user.branches, [kd]);
+  const yeni = (await call("POST", "/api/reset", { email: "yeni@ornek.com", code: lastCode("yeni@ornek.com", "invite"), password: "123456" })).body;
+  assert.deepEqual(yeni.user.perms, { kasa_gor: true, stok_ekle: false }); assert.deepEqual(yeni.user.branches.map((x) => x.id), [kd]);
+  assert.equal((await call("POST", "/api/users", { email: "kotu@ornek.com", perms: { "X": 1 } }, tok)).status, 400);
+  assert.equal((await call("POST", "/api/users", { email: "kotu@ornek.com", branches: ["yokyok"] }, tok)).status, 400);
+  ok("şubeler, çalışan şubeleri, toplu özet, transfer, davette yetki/şube");
 }
 
 // Var olan veritabanının şubelere taşınması (migrate-0003); eski şema dosyası verilirse (ESKI_SEMA=...)

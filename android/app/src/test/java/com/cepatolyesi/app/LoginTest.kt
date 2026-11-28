@@ -102,6 +102,9 @@ class LoginTest {
         rule.onNodeWithText("Çalışan davet et").performScrollTo().performClick(); rule.waitForIdle()
         val n = fields().fetchSemanticsNodes().size
         fields()[n - 2].performTextInput("Usta Mehmet"); fields()[n - 1].performTextInput(staff)
+        // Davette yetki: kasayı görsün, silme yetkisi olmasın (varsayılan zaten kapalı)
+        rule.onNodeWithText("Kasa, Özet ve kârı görme").performScrollTo().performClick()
+        shot("117-davet-yetkiler")
         rule.onNodeWithText("Davet et").performClick()
         rule.waitUntil(30_000) { rule.onAllNodes(hasText("$staff adresine davet gönderildi.", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("Tamam").performClick(); rule.waitForIdle()
@@ -124,6 +127,7 @@ class LoginTest {
         rule.onNodeWithText("Şifreyi kaydet ve gir").performScrollTo().performClick()
         rule.waitUntil(30_000) { vm.account != null && vm.store.repairs.size == 2 }
         assertEquals("staff", vm.account!!.role)
+        assertTrue(vm.can(Perm.CASH_VIEW)); assertTrue(!vm.can(Perm.REPAIR_DELETE))   // davette verilen yetkilerle başladı
         rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Ayarlar").performClick()
         rule.onNodeWithText("Hesap").performClick(); rule.waitForIdle()
         rule.onNodeWithText("Usta Mehmet · $staff — Çalışan").assertExists()

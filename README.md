@@ -59,7 +59,8 @@ sunucuda tutulur, dükkan sahibi ve çalışanları kendi e-posta adresi ve şif
 - **Hesap oluşturma:** ilk ekranda "Hesap oluştur" ile dükkan adı, e-posta ve şifre yazılır; e-postaya gelen 6 haneli
   kod girilince hesap açılır (doğrulanmadan giriş yapılamaz; girişte kod ekranı yeniden gelir). Telefonda daha önce
   girilmiş kayıtlar yeni dükkan hesabına yüklenir.
-- **Çalışanlar:** dükkan sahibi Ayarlar > Hesap > "Çalışan davet et" ile e-posta yazar; çalışana davet kodu gider
+- **Çalışanlar:** dükkan sahibi Ayarlar > Hesap > "Çalışan davet et" ile e-posta yazar ve aynı pencerede çalışanın
+  katıldığı andan geçerli yetkilerini (ve birden çok şube varsa şubelerini) seçer; çalışana davet kodu gider
   (7 gün geçerli). Çalışan giriş ekranında "Şifremi unuttum / Davet kodum var" ile kodu girip kendi şifresini belirler.
   Sahip daveti tekrar gönderebilir ya da çalışanı silebilir.
 - **Çalışan yetkileri:** sahip Ayarlar > Hesap > Çalışanlar > "Yetkiler" ile her çalışan için açıp kapatır:
@@ -109,7 +110,7 @@ Settings > Variables and Secrets):
 
 ## Android uygulaması (APK)
 
-`android/` klasöründe Kotlin + Jetpack Compose ile yazılmış **yerel** Android uygulaması var (sürüm 4.6).
+`android/` klasöründe Kotlin + Jetpack Compose ile yazılmış **yerel** Android uygulaması var (sürüm 4.7).
 Siteye bağlı değildir; internetsiz çalışır (internet yalnızca e-Devlet IMEI sorgusu için gerekir).
 Geliştirmeye bu uygulama üzerinden devam ediliyor; iPhone için web sürümü (`index.html`) kullanılmaya devam ediyor.
 
