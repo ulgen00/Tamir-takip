@@ -18,6 +18,8 @@ CREATE TABLE IF NOT EXISTS users (
   salt TEXT NOT NULL DEFAULT '',
   iter INTEGER NOT NULL DEFAULT 0,
   verified INTEGER NOT NULL DEFAULT 0,
+  -- Çalışan yetkileri: JSON {"stok_ekle": true, ...}; boş = uygulamanın varsayılanları. Sahip her şeyi yapabilir.
+  perms TEXT NOT NULL DEFAULT '',
   created INTEGER NOT NULL,
   fails INTEGER NOT NULL DEFAULT 0,
   locked_until INTEGER NOT NULL DEFAULT 0

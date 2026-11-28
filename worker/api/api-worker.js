@@ -131,9 +131,12 @@ async function startSession(env, user, device) {
   return token;
 }
 
+/** Saklanan yetki metni → nesne (boş/bozuksa {} = varsayılanlar) */
+function permsOf(t) { try { const o = JSON.parse(t || "{}"); return o && typeof o === "object" && !Array.isArray(o) ? o : {}; } catch { return {}; } }
+
 async function whoami(env, shopId, userId) {
-  const u = await env.DB.prepare("SELECT u.id, u.email, u.name, u.role, s.id AS shop_id, s.name AS shop_name FROM users u JOIN shops s ON s.id = u.shop_id WHERE u.id = ?").bind(userId).first();
-  return { user: { id: u.id, email: u.email, name: u.name, role: u.role }, shop: { id: u.shop_id, name: u.shop_name } };
+  const u = await env.DB.prepare("SELECT u.id, u.email, u.name, u.role, u.perms, s.id AS shop_id, s.name AS shop_name FROM users u JOIN shops s ON s.id = u.shop_id WHERE u.id = ?").bind(userId).first();
+  return { user: { id: u.id, email: u.email, name: u.name, role: u.role, perms: permsOf(u.perms) }, shop: { id: u.shop_id, name: u.shop_name } };
 }
 async function signedIn(env, u, device) { return json({ token: await startSession(env, u, device), ...(await whoami(env, u.shop_id, u.id)) }); }
 
@@ -143,7 +146,7 @@ async function auth(req, env) {
   const m = h.match(/^Bearer ([0-9a-f]{64})$/);
   if (!m) return null;
   const th = await sha256(m[1]);
-  const s = await env.DB.prepare("SELECT s.token_hash, s.user_id, s.shop_id, s.last_used, s.expires, u.role, u.email FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?").bind(th).first();
+  const s = await env.DB.prepare("SELECT s.token_hash, s.user_id, s.shop_id, s.last_used, s.expires, u.role, u.email, u.perms FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?").bind(th).first();
   if (!s || s.expires < now()) return null;
   // Kullanıldıkça süre uzar (günde en fazla bir yazma)
   if (now() - s.last_used > 86400000) {
@@ -276,8 +279,21 @@ async function changePassword(req, env, s) {
 }
 
 async function listUsers(env, s) {
-  const r = await env.DB.prepare("SELECT id, email, name, role, verified, created FROM users WHERE shop_id = ? ORDER BY (role = 'owner') DESC, created").bind(s.shop_id).all();
-  return json({ users: r.results.map((u) => ({ ...u, verified: !!u.verified })) });
+  const r = await env.DB.prepare("SELECT id, email, name, role, verified, perms, created FROM users WHERE shop_id = ? ORDER BY (role = 'owner') DESC, created").bind(s.shop_id).all();
+  return json({ users: r.results.map((u) => ({ ...u, verified: !!u.verified, perms: permsOf(u.perms) })) });
+}
+
+/** Sahip, çalışanın yetkilerini değiştirir: { perms: { anahtar: true/false } } */
+async function setPerms(req, env, s, id) {
+  if (s.role !== "owner") return fail("Bu işlemi yalnızca dükkan sahibi yapabilir.", 403);
+  const b = await body(req); if (!b || !b.perms || typeof b.perms !== "object" || Array.isArray(b.perms)) return fail("Geçersiz istek.");
+  const keys = Object.keys(b.perms);
+  if (keys.length > 60 || keys.some((k) => !/^[a-z_]{2,30}$/.test(k) || typeof b.perms[k] !== "boolean")) return fail("Geçersiz yetki.");
+  const u = await env.DB.prepare("SELECT id, role FROM users WHERE id = ? AND shop_id = ?").bind(id, s.shop_id).first();
+  if (!u) return fail("Kullanıcı bulunamadı.", 404);
+  if (u.role === "owner") return fail("Dükkan sahibinin yetkileri değiştirilemez.");
+  await env.DB.prepare("UPDATE users SET perms = ? WHERE id = ?").bind(JSON.stringify(b.perms), id).run();
+  return json({ ok: true, perms: b.perms });
 }
 
 /** Çalışan daveti: hesap şifresiz açılır, e-postasına davet kodu gider */
@@ -352,7 +368,8 @@ async function sync(req, env, s) {
   const list = r.results.slice(0, PULL_LIMIT).map((x) => ({ c: x.c, i: x.i, d: x.deleted ? null : x.d, s: x.s }));
   const more = r.results.length > PULL_LIMIT;
   const seq = list.length ? list[list.length - 1].s : since;
-  return json({ seq, changes: list, more });
+  // Yetkiler değişmiş olabilir: her eşitlemede güncel hali gider
+  return json({ seq, changes: list, more, me: { role: s.role, perms: permsOf(s.perms) } });
 }
 
 export default {
@@ -380,6 +397,7 @@ export default {
       let m;
       if ((m = p.match(/^\/api\/users\/([0-9a-f]{24})$/)) && req.method === "DELETE") return await deleteUser(env, s, m[1]);
       if ((m = p.match(/^\/api\/users\/([0-9a-f]{24})\/invite$/)) && req.method === "POST") return await reinvite(env, s, m[1]);
+      if ((m = p.match(/^\/api\/users\/([0-9a-f]{24})\/perms$/)) && req.method === "POST") return await setPerms(req, env, s, m[1]);
       if (p === "/api/sync" && req.method === "POST") return await sync(req, env, s);
       return fail("Bulunamadı.", 404);
     } catch (e) {

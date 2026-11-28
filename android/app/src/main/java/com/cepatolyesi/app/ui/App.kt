@@ -91,7 +91,8 @@ private data class SheetReq(val kind: Int, val id: String?)
 @Composable
 fun AppRoot(vm: AppViewModel, dark: Boolean) {
     val c = LocalColors.current
-    val tabs = visibleTabs(vm.mode)
+    // Kasa ve Özet: kârı görme yetkisi olmayan çalışana gizli
+    val tabs = visibleTabs(vm.mode).filter { (it != Tab.CASH && it != Tab.SUM) || vm.can(com.cepatolyesi.app.Perm.CASH_VIEW) }
     val home = tabs.first()   // Tamir; yalnızca alım-satım açıksa Alım-Satım
     var tab by rememberSaveable { mutableStateOf(home) }
     // Ayardan bir bölüm kapatılırsa o sekmede kalınmaz
@@ -131,7 +132,11 @@ fun AppRoot(vm: AppViewModel, dark: Boolean) {
                 }
             },
             floatingActionButton = {
-                if (tab == Tab.REPAIRS || tab == Tab.CASH || tab == Tab.PHONES || tab == Tab.STOCK) FloatingActionButton(onClick = { sheet = SheetReq(when (tab) { Tab.CASH -> 1; Tab.PHONES -> 2; Tab.STOCK -> 3; else -> 0 }, null) }, containerColor = c.acc, contentColor = c.onAcc, shape = CircleShape) {
+                val canAdd = when (tab) {
+                    Tab.REPAIRS -> vm.can(com.cepatolyesi.app.Perm.REPAIR_EDIT); Tab.CASH -> vm.can(com.cepatolyesi.app.Perm.CASH_EDIT)
+                    Tab.PHONES -> vm.can(com.cepatolyesi.app.Perm.PHONE_BUY); Tab.STOCK -> vm.can(com.cepatolyesi.app.Perm.STOCK_ADD); else -> false
+                }
+                if (canAdd) FloatingActionButton(onClick = { sheet = SheetReq(when (tab) { Tab.CASH -> 1; Tab.PHONES -> 2; Tab.STOCK -> 3; else -> 0 }, null) }, containerColor = c.acc, contentColor = c.onAcc, shape = CircleShape) {
                     Icon(Icons.Filled.Add, when (tab) { Tab.PHONES -> "Telefon al"; Tab.STOCK -> "Stoğa ekle"; else -> "Yeni kayıt ekle" })
                 }
             },

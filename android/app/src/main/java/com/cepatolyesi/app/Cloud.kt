@@ -17,12 +17,17 @@ const val API_BASE = "https://cep-atolyesi-api.hvt8b9y5zt.workers.dev"
 data class Account(
     val token: String, val userId: String, val email: String, val name: String, val role: String,
     val shopId: String, val shopName: String,
+    /** Çalışan yetkileri (sunucudaki hali; eksik anahtar = varsayılan) */
+    val perms: Map<String, Boolean> = emptyMap(),
 ) {
     val isOwner get() = role == "owner"
 }
 
+fun permsOf(o: JSONObject?): Map<String, Boolean> = o?.keys()?.asSequence()?.associateWith { o.optBoolean(it) } ?: emptyMap()
+fun permsJson(m: Map<String, Boolean>) = JSONObject().apply { m.forEach { (k, v) -> put(k, v) } }
+
 /** verified=false: davet edildi, şifresini henüz belirlemedi */
-data class TeamUser(val id: String, val email: String, val name: String, val role: String, val verified: Boolean)
+data class TeamUser(val id: String, val email: String, val name: String, val role: String, val verified: Boolean, val perms: Map<String, Boolean> = emptyMap())
 
 /** Sunucunun Türkçe hata mesajı; code 0 = internete ulaşılamadı; needVerify: e-posta doğrulanmamış */
 class ApiError(message: String, val code: Int, val needVerify: Boolean = false) : Exception(message)
@@ -50,7 +55,7 @@ class Api(private val base: String) {
 
     private fun account(o: JSONObject, token: String? = null): Account {
         val u = o.getJSONObject("user"); val s = o.getJSONObject("shop")
-        return Account(token ?: o.getString("token"), u.getString("id"), u.getString("email"), u.optString("name"), u.getString("role"), s.getString("id"), s.getString("name"))
+        return Account(token ?: o.getString("token"), u.getString("id"), u.getString("email"), u.optString("name"), u.getString("role"), s.getString("id"), s.getString("name"), permsOf(u.optJSONObject("perms")))
     }
 
     /** Kayıt: hesap açılır, e-postaya doğrulama kodu gider; giriş verify ile olur. Kodun gittiği adresi döner. */
@@ -69,14 +74,16 @@ class Api(private val base: String) {
     fun logout(token: String) { call("POST", "/api/logout", null, token) }
     fun changePassword(token: String, old: String, new: String) { call("POST", "/api/password", JSONObject().put("old", old).put("new", new), token) }
     fun users(token: String): List<TeamUser> = call("GET", "/api/users", null, token).getJSONArray("users").let { a ->
-        (0 until a.length()).map { a.getJSONObject(it).let { u -> TeamUser(u.getString("id"), u.getString("email"), u.optString("name"), u.getString("role"), u.optBoolean("verified")) } }
+        (0 until a.length()).map { a.getJSONObject(it).let { u -> TeamUser(u.getString("id"), u.getString("email"), u.optString("name"), u.getString("role"), u.optBoolean("verified"), permsOf(u.optJSONObject("perms"))) } }
     }
     /** Çalışan daveti: e-postasına davet kodu gider */
     fun addUser(token: String, email: String, name: String) { call("POST", "/api/users", JSONObject().put("email", email).put("name", name), token) }
     fun reinvite(token: String, id: String) { call("POST", "/api/users/$id/invite", null, token) }
     fun deleteUser(token: String, id: String) { call("DELETE", "/api/users/$id", null, token) }
+    fun setPerms(token: String, id: String, perms: Map<String, Boolean>) { call("POST", "/api/users/$id/perms", JSONObject().put("perms", permsJson(perms)), token) }
 
-    data class SyncResult(val seq: Long, val changes: List<Triple<String, String, String?>>, val more: Boolean)
+    /** me: sunucudaki güncel rol ve yetkiler */
+    data class SyncResult(val seq: Long, val changes: List<Triple<String, String, String?>>, val more: Boolean, val me: Pair<String, Map<String, Boolean>>? = null)
     fun sync(token: String, since: Long, changes: List<Triple<String, String, String?>>): SyncResult {
         val o = call("POST", "/api/sync", JSONObject().put("since", since).put("changes", JSONArray().apply {
             changes.forEach { (c, i, d) -> put(JSONObject().put("c", c).put("i", i).put("d", d ?: JSONObject.NULL)) }
@@ -84,7 +91,7 @@ class Api(private val base: String) {
         val a = o.getJSONArray("changes")
         return SyncResult(o.getLong("seq"), (0 until a.length()).map { k ->
             a.getJSONObject(k).let { Triple(it.getString("c"), it.getString("i"), if (it.isNull("d")) null else it.getString("d")) }
-        }, o.optBoolean("more"))
+        }, o.optBoolean("more"), o.optJSONObject("me")?.let { it.optString("role") to permsOf(it.optJSONObject("perms")) })
     }
 }
 
@@ -96,6 +103,8 @@ class Api(private val base: String) {
 class SyncEngine(private val store: Store, private val stateFile: File, private val ui: CoroutineContext = Dispatchers.Main) {
     private var shopId = ""
     var since = 0L; private set
+    /** Son eşitlemede sunucunun bildirdiği rol ve yetkiler */
+    var lastMe: Pair<String, Map<String, Boolean>>? = null; private set
     private var base = mutableMapOf<String, MutableMap<String, String>>()
 
     init { load() }
@@ -139,6 +148,7 @@ class SyncEngine(private val store: Store, private val stateFile: File, private 
         while (true) {
             val chunk = queue.take(CHUNK); queue = queue.drop(CHUNK)
             val res = withContext(Dispatchers.IO) { api.sync(token, since, chunk) }
+            res.me?.let { lastMe = it }
             val waiting = queue.mapTo(HashSet()) { it.first + "\u0000" + it.second }
             withContext(ui) {
                 for ((c, i, d) in chunk) setBase(c, i, d)

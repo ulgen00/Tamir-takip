@@ -54,13 +54,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun loadAccount(): Account? = runCatching {
         val o = org.json.JSONObject(prefs.getString("hesap", null) ?: return null)
-        Account(o.getString("token"), o.getString("userId"), o.optString("email", o.optString("username")), o.optString("name"), o.getString("role"), o.getString("shopId"), o.getString("shopName"))
+        Account(o.getString("token"), o.getString("userId"), o.optString("email", o.optString("username")), o.optString("name"), o.getString("role"), o.getString("shopId"), o.getString("shopName"),
+            permsOf(o.optJSONObject("perms")))
     }.getOrNull()
     private fun saveAccount(a: Account?) {
         account = a
         prefs.edit().apply {
             if (a == null) remove("hesap") else putString("hesap", org.json.JSONObject().put("token", a.token).put("userId", a.userId).put("email", a.email)
-                .put("name", a.name).put("role", a.role).put("shopId", a.shopId).put("shopName", a.shopName).toString())
+                .put("name", a.name).put("role", a.role).put("shopId", a.shopId).put("shopName", a.shopName).put("perms", permsJson(a.perms)).toString())
         }.apply()
     }
 
@@ -79,6 +80,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 sync.bind(a.shopId)
                 sync.run(api, a.token)
+                // Sahip yetkileri değiştirdiyse burada güncellenir
+                sync.lastMe?.let { (role, perms) -> account?.let { cur -> if (cur.role != role || cur.perms != perms) saveAccount(cur.copy(role = role, perms = perms)) } }
                 syncLast = System.currentTimeMillis(); prefs.edit().putLong("esitleme_son", syncLast).apply()
                 syncError = ""; null
             } catch (e: ApiError) {
@@ -100,6 +103,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         saveAccount(null)
         loginNotice = "Oturumunuz kapandı. Lütfen tekrar giriş yapın. Telefondaki kayıtlar silinmedi."
     }
+
+    /** Bu kişi bu işi yapabilir mi? Sahip her şeyi; girişsiz (yerel) kullanımda da her şey serbest. */
+    fun can(p: Perm): Boolean { val a = account ?: return true; return a.isOwner || p in Perm.resolve(a.perms) }
 
     private val device get() = android.os.Build.MODEL ?: "Android"
     /** Doğrulama kodu beklenen e-posta (giriş ekranında kod alanı açılır) */
@@ -156,8 +162,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             sync.reset()
             if (!keepLocal) store.fromJson("{}")
             sync.bind(a.shopId)
-        }
-        if (shopName == DEFAULT_SHOP) updateShopName(a.shopName)
+            updateShopName(a.shopName)   // başka dükkana geçildi: sol üstte o dükkanın adı
+        } else if (shopName == DEFAULT_SHOP) updateShopName(a.shopName)
         loginNotice = ""; saveAccount(a); scheduleSync(0)
     }
     fun cancelChoice() { needsChoice = null }
