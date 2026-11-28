@@ -17,12 +17,13 @@ import kotlin.math.roundToInt
 
 const val DEFAULT_SHOP = "Cep Atölyesi"
 
-enum class ItemKind(val title: String) { TEXT("Yazı"), BARCODE("Barkod"), QR("QR kod"), LINE("Çizgi"), BOX("Kutu") }
+enum class ItemKind(val title: String) { TEXT("Yazı"), BARCODE("Barkod"), QR("QR kod"), LINE("Çizgi"), BOX("Kutu"), LOCK("Kilit") }
 
 /**
  * Etiketteki bir öğe. Tüm ölçüler milimetre; (x, y) sol üst köşe.
  * text: yazı / barkod / QR içeriği; {ad}, {telefon} gibi alanlar kayıttaki bilgiyle doldurulur.
  * size: yazı boyu (mm). align: 0 sol, 1 orta, 2 sağ. LINE/BOX için h kalınlık/yükseklik.
+ * LOCK: cihazın ekran kilidi; desen w×h alanına küçük 3×3 çizim olarak, PIN/şifre yazı olarak basılır.
  */
 data class LabelItem(
     val id: String = uid(),
@@ -76,9 +77,11 @@ data class LabelTemplate(val items: List<LabelItem>) {
                 t("{tarih}", 25f, 0.9f, 33.5f, 2.5f, align = 2),
                 LabelItem(kind = ItemKind.LINE, x = 1.5f * sx, y = 4.1f * sy, w = 57f * sx, h = 0.25f),
                 t("{ad}", 1.5f, 4.8f, 57f, 4f, bold = true),
-                t("{telefon}", 1.5f, 9.3f, 57f, 3.25f),
-                t("{model}", 1.5f, 13f, 57f, 3.25f, bold = true),
-                t("{ariza}", 1.5f, 16.8f, 57f, 2.75f),
+                t("{telefon}", 1.5f, 9.3f, 45f, 3.25f),
+                t("{model}", 1.5f, 13f, 45f, 3.25f, bold = true),
+                t("{ariza}", 1.5f, 16.8f, 45f, 2.75f),
+                // Ekran kilidi (sağda; kilit yoksa boş kalır)
+                LabelItem(kind = ItemKind.LOCK, x = 47f * sx, y = 9.3f * sy, w = 11.5f * sx, h = 11f * sy),
                 LabelItem(kind = ItemKind.BARCODE, text = "{kayitno}", x = 1.5f * sx, y = 20.75f * sy, w = 33f * sx, h = 7.75f * sy),
                 t("Kayıt no", 36f, 20.6f, 22.5f, 2.25f, align = 2),
                 t("{kayitno}", 36f, 23.6f, 22.5f, 4.25f, bold = true, align = 2),
@@ -135,6 +138,7 @@ data class LabelTemplate(val items: List<LabelItem>) {
                         }.getOrNull() ?: continue
                         for (yy in 0 until m.height) for (xx in 0 until m.width) if (m.get(xx, yy)) c.drawRect(x + xx, y + yy, x + xx + 1, y + yy + 1, black)
                     }
+                    ItemKind.LOCK -> drawLock(c, r, x, y, w, h, d)
                     ItemKind.LINE -> c.drawRect(x, y, x + w, y + max(1f, h), black)
                     ItemKind.BOX -> {
                         val th = max(1f, 0.25f * d)
@@ -144,6 +148,31 @@ data class LabelTemplate(val items: List<LabelItem>) {
                 }
             }
             return bmp
+        }
+
+        /** Kilit: desen ise 3×3 noktalı küçük çizim (başlangıç noktası halkalı), PIN/şifre ise başlık + değer */
+        private fun drawLock(c: Canvas, r: Repair, x: Float, y: Float, w: Float, h: Float, d: Float) {
+            if (r.lockType.isEmpty() || r.lock.isEmpty()) return
+            val black = Paint().apply { color = Color.BLACK; isAntiAlias = false }
+            if (r.lockType == "desen") {
+                val side = min(w, h); if (side < 6) return
+                val ox = x + (w - side) / 2; val cell = side / 3f
+                fun ctr(k: Int) = Pair(ox + cell * ((k - 1) % 3 + .5f), y + cell * ((k - 1) / 3 + .5f))
+                val pts = r.lock.mapNotNull { it.digitToIntOrNull()?.takeIf { k -> k in 1..9 } }
+                val line = Paint(black).apply { strokeWidth = max(2f, side * 0.07f); strokeCap = Paint.Cap.ROUND }
+                for (i in 1 until pts.size) { val (ax, ay) = ctr(pts[i - 1]); val (bx, by) = ctr(pts[i]); c.drawLine(ax, ay, bx, by, line) }
+                for (k in 1..9) { val (cx, cy) = ctr(k); c.drawCircle(cx, cy, if (k in pts) side * 0.06f else side * 0.035f, black) }
+                pts.firstOrNull()?.let { val (cx, cy) = ctr(it); c.drawCircle(cx, cy, side * 0.13f, Paint(black).apply { style = Paint.Style.STROKE; strokeWidth = max(1.5f, side * 0.035f) }) }
+                return
+            }
+            val title = if (r.lockType == "pin") "PIN" else "Şifre"
+            val tp = Paint().apply { color = Color.BLACK; textSize = min(2.25f * d, h * 0.3f); isAntiAlias = false }
+            c.drawText(title, x, y - tp.ascent(), tp)
+            val top = y + tp.textSize * 1.25f
+            // Değer sığana kadar küçülür (en az 1.8 mm), yine sığmazsa … ile kısalır
+            val vp = Paint().apply { color = Color.BLACK; typeface = Typeface.DEFAULT_BOLD; isAntiAlias = false; textSize = min(4f * d, (y + h - top) * 0.9f) }
+            while (vp.measureText(r.lock) > w && vp.textSize > 1.8f * d) vp.textSize -= 0.1f * d
+            c.drawText(fit(r.lock, vp, w), x, top - vp.ascent(), vp)
         }
 
         private fun fit(text: String, p: Paint, maxW: Float): String {

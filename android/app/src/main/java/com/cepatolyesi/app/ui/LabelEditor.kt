@@ -68,7 +68,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /** Önizlemede kullanılan örnek kayıt */
-val SAMPLE_REPAIR = Repair("K7M2Q9", today(), "Ayşe Yılmaz", "05321234567", "Samsung Galaxy A54", "Ekran değişimi", "356015060194519", "Ahmet Telekom", 1500.0, 400.0, 1, null)
+val SAMPLE_REPAIR = Repair("K7M2Q9", today(), "Ayşe Yılmaz", "05321234567", "Samsung Galaxy A54", "Ekran değişimi", "356015060194519", "Ahmet Telekom", 1500.0, 400.0, 1, null, lockType = "desen", lock = "14789")
 
 /**
  * Etiket tasarım ekranı: önizlemede öğeye dokunarak seç, sürükleyerek taşı; altta seçili öğenin ayarları.
@@ -112,6 +112,7 @@ fun LabelEditor(vm: AppViewModel, onClose: () -> Unit) {
                     AssistChip(onClick = { add(LabelItem(kind = ItemKind.BARCODE, text = "{kayitno}", x = 2f, y = cfg.heightMm / 2f - 4f, w = cx, h = 8f)) }, label = { Text("+ Barkod") })
                     AssistChip(onClick = { add(LabelItem(kind = ItemKind.QR, text = "{telefon}", x = cfg.widthMm - 14f, y = cfg.heightMm / 2f - 6f, w = 12f, h = 12f)) }, label = { Text("+ QR kod") })
                     AssistChip(onClick = { add(LabelItem(kind = ItemKind.LINE, x = 2f, y = cfg.heightMm / 2f, w = cfg.widthMm - 4f, h = 0.3f)) }, label = { Text("+ Çizgi") })
+                    AssistChip(onClick = { add(LabelItem(kind = ItemKind.LOCK, x = cfg.widthMm - 13f, y = 2f, w = 11f, h = 11f)) }, label = { Text("+ Kilit") })
                     AssistChip(onClick = { add(LabelItem(kind = ItemKind.BOX, x = 1f, y = 1f, w = cfg.widthMm - 2f, h = cfg.heightMm - 2f)) }, label = { Text("+ Kutu") })
                 }
 
@@ -203,10 +204,11 @@ private fun Props(i: LabelItem, wMm: Int, hMm: Int, onChange: (LabelItem) -> Uni
             listOf("Sola", "Ortaya", "Sağa").forEachIndexed { k, t -> FChip(t, i.align == k) { onChange(i.copy(align = k)) } }
         }
     }
+    if (i.kind == ItemKind.LOCK) Text("Cihazın ekran kilidi: desen küçük çizim olarak, PIN ve şifre yazı olarak basılır. Kilit yoksa boş kalır.", style = mutStyle)
     SliderRow(if (i.kind == ItemKind.TEXT) "Genişlik (sığmayan yazı … ile kısalır)" else "Genişlik", i.w, 2f, wMm.toFloat(), "mm") { onChange(i.copy(w = it)) }
     when (i.kind) {
         ItemKind.LINE -> SliderRow("Kalınlık", i.h, 0.15f, 2f, "mm") { onChange(i.copy(h = it)) }
-        ItemKind.BARCODE, ItemKind.QR, ItemKind.BOX -> SliderRow("Yükseklik", i.h, 2f, hMm.toFloat(), "mm") { onChange(i.copy(h = it)) }
+        ItemKind.BARCODE, ItemKind.QR, ItemKind.BOX, ItemKind.LOCK -> SliderRow("Yükseklik", i.h, 2f, hMm.toFloat(), "mm") { onChange(i.copy(h = it)) }
         else -> {}
     }
     SliderRow("Soldan uzaklık", i.x, 0f, wMm.toFloat(), "mm") { onChange(i.copy(x = it)) }
