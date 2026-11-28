@@ -123,4 +123,39 @@ class PhoneTest {
         shot("76-edevlet-uyari")
         rule.runOnUiThread { vm.store.fromJson("{}"); vm.store.save() }
     }
+
+    /** Ayarlar > Bölümler: yalnızca teknik / yalnızca alım-satım / ikisi */
+    /** Soldan menüdeki sekme sayısı */
+    private fun tabs(t: String) = rule.onAllNodes(hasText(t) and androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab))
+        .fetchSemanticsNodes().size
+
+    private fun menu(t: String) { rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText(t).performClick(); rule.waitForIdle() }
+
+    @Test fun sectionModes() {
+        val vm = androidx.lifecycle.ViewModelProvider(rule.activity)[AppViewModel::class.java]
+        rule.runOnUiThread { vm.updateNav(NavMode.DRAWER); vm.updateMode(ShopMode.BOTH); vm.store.fromJson("{}") }
+        assertEquals(1, tabs("Alım-Satım")); assertEquals(1, tabs("Tamir"))
+        menu("Ayarlar")
+        rule.onNodeWithText("Yalnızca alım-satım").performScrollTo().performClick(); rule.waitForIdle()
+        assertEquals(ShopMode.SALES, vm.mode)
+        shot("77-bolumler-ayar")
+        assertEquals(0, tabs("Tamir"))
+        // Ana sekme artık Alım-Satım: geri tuşu oraya döner
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }; rule.waitForIdle()
+        rule.onNodeWithText("Telefon alım-satım").assertExists()
+        rule.onNodeWithContentDescription("Telefon al").assertExists()
+        shot("78-yalniz-alim-satim")
+        // Kasa'da "Tamir" kategorisi çıkmaz, Özet'te açık işler kartı yok
+        menu("Kasa"); rule.onNodeWithContentDescription("Yeni kayıt ekle").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Telefon satışı").assertExists(); rule.onNodeWithText("Tamir").assertDoesNotExist()
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }; rule.waitForIdle()
+        menu("Özet"); rule.waitForIdle()
+        rule.onNodeWithText("Açık işler").assertDoesNotExist(); rule.onNodeWithText("Telefon alım-satım").assertExists()
+
+        rule.runOnUiThread { vm.updateMode(ShopMode.TECH) }; rule.waitForIdle()
+        assertEquals(0, tabs("Alım-Satım")); assertEquals(1, tabs("Tamir"))
+        rule.onNodeWithText("Açık işler").assertExists(); rule.onNodeWithText("Telefon alım-satım").assertDoesNotExist()
+        rule.runOnUiThread { vm.updateMode(ShopMode.BOTH); vm.updateNav(NavMode.DRAWER) }; rule.waitForIdle()
+        assertEquals(1, tabs("Alım-Satım"))
+    }
 }

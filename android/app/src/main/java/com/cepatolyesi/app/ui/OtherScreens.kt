@@ -72,6 +72,7 @@ import androidx.compose.ui.unit.sp
 import com.cepatolyesi.app.AppViewModel
 import com.cepatolyesi.app.BuildConfigInfo
 import com.cepatolyesi.app.CAT_IN
+import com.cepatolyesi.app.ShopMode
 import com.cepatolyesi.app.CAT_OUT
 import com.cepatolyesi.app.DEFAULT_SHOP
 import com.cepatolyesi.app.ImeiState
@@ -137,12 +138,14 @@ fun TxSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
     val old = remember(id) { st.tx.firstOrNull { it.id == id } }
     var type by remember { mutableStateOf(old?.type ?: "in") }
     var amt by remember { mutableStateOf(amountText(old?.amt ?: 0.0)) }
-    var cat by remember { mutableStateOf(old?.cat ?: CAT_IN[0]) }
+    var cat by remember { mutableStateOf(old?.cat ?: "") }
     var date by remember { mutableStateOf(old?.date ?: today()) }
     var note by remember { mutableStateOf(old?.note ?: "") }
     var ask by remember { mutableStateOf<Triple<String, () -> Unit, (() -> Unit)?>?>(null) }
     var pickDate by remember { mutableStateOf(false) }
-    val cats = if (type == "in") CAT_IN else CAT_OUT
+    // Kapalı bölümün kategorileri gösterilmez (eski kayıttaki kategori korunur)
+    val hidden = buildSet { if (!vm.showTech) add("Tamir"); if (!vm.showSales) { add(com.cepatolyesi.app.CAT_PHONE_SALE); add(com.cepatolyesi.app.CAT_PHONE_BUY) } }
+    val cats = (if (type == "in") CAT_IN else CAT_OUT).filter { it !in hidden || it == old?.cat }
     if (cat !in cats) cat = cats[0]
 
     ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = LocalColors.current.bg) {
@@ -221,7 +224,7 @@ fun SummaryScreen(vm: AppViewModel, padding: PaddingValues) {
                 Text("Gelir ${money(inc)} − Gider ${money(exp)}", style = mutStyle)
             }
         }
-        item {
+        if (vm.showTech) item {
             AppCard {
                 Text("Açık işler", style = mutStyle)
                 Text("${open.size} cihaz", fontSize = 26.sp, fontWeight = FontWeight.Bold)
@@ -231,7 +234,7 @@ fun SummaryScreen(vm: AppViewModel, padding: PaddingValues) {
                 }
             }
         }
-        item {
+        if (vm.showSales) item {
             // Alım-satım: stok ve bu ayki satış kârı
             val stock = vm.store.phones.filter { !it.sold }
             val sold = vm.store.phones.filter { it.sold && inMonth(it.saleDate, vm.month) }
@@ -297,6 +300,12 @@ fun SettingsScreen(vm: AppViewModel, padding: PaddingValues) {
         OutlinedTextField(vm.shopName, { vm.updateShopName(it.take(40)) }, Modifier.fillMaxWidth(), singleLine = true, colors = fieldColors(),
             placeholder = { Text(DEFAULT_SHOP) }, keyboardOptions = KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Words))
         PaletteSection(vm)
+
+        Text("Bölümler", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
+        Text("Kullanmadığınız bölümün sekmesi gizlenir; kayıtlar silinmez, tekrar açınca geri gelir.", style = mutStyle)
+        Option("Teknik servis ve alım-satım", "Tamir ve Alım-Satım sekmeleri birlikte görünür.", vm.mode == ShopMode.BOTH) { vm.updateMode(ShopMode.BOTH) }
+        Option("Yalnızca teknik servis", "Alım-Satım sekmesi gizlenir.", vm.mode == ShopMode.TECH) { vm.updateMode(ShopMode.TECH) }
+        Option("Yalnızca alım-satım", "Tamir sekmesi gizlenir; uygulama Alım-Satım ile açılır.", vm.mode == ShopMode.SALES) { vm.updateMode(ShopMode.SALES) }
 
         Text("Sekmelerin yeri", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
         Option("Soldan menü", "Sol üstteki ☰ düğmesiyle ya da ekranın sol kenarından sağa kaydırarak açılır.", vm.nav == NavMode.DRAWER) { vm.updateNav(NavMode.DRAWER) }

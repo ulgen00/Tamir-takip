@@ -53,7 +53,7 @@ kesin kayıt değildir.
 
 ## Android uygulaması (APK)
 
-`android/` klasöründe Kotlin + Jetpack Compose ile yazılmış **yerel** Android uygulaması var (sürüm 3.0).
+`android/` klasöründe Kotlin + Jetpack Compose ile yazılmış **yerel** Android uygulaması var (sürüm 3.1).
 Siteye bağlı değildir; internetsiz çalışır (internet yalnızca e-Devlet IMEI sorgusu için gerekir).
 Geliştirmeye bu uygulama üzerinden devam ediliyor; iPhone için web sürümü (`index.html`) kullanılmaya devam ediyor.
 
@@ -63,6 +63,9 @@ Geliştirmeye bu uygulama üzerinden devam ediliyor; iPhone için web sürümü 
   satan kişi, telefonu, TC kimlik no) Kasa'ya "Telefon alışı" gideri olarak yazılır; satış (fiyat, alan kişi, garanti)
   "Telefon satışı" geliri olarak yazılır ve kâr hesaplanır; satış geri alınabilir. e-Devlet kaydı sorunluysa uyarır.
   Stok ve aylık satış kârı Özet'te görünür (`ui/PhoneScreens.kt`, `Store.buyPhone/sellPhone/undoSale`).
+- Bölümler (Ayarlar): teknik servis ve alım-satım birlikte, yalnızca teknik servis (Alım-Satım gizlenir) ya da
+  yalnızca alım-satım (Tamir gizlenir, uygulama Alım-Satım ile açılır). Kapalı bölümün Özet kartı ve Kasa
+  kategorileri de gizlenir; kayıtlar silinmez.
 - Renk paleti (Ayarlar): Kahve, Okyanus, Orman, Lavanta, Bordo, Gece ya da kaydırıcıyla özel ton; açık ve koyu temada.
   Yazı ve vurgu renkleri her tonda okunabilir kontrasta (WCAG) ayarlanır (`ui/Theme.kt`).
 - IMEI: yazınca/yapıştırınca marka/model (önce dükkanın kendi kayıtları, sonra uygulama içindeki `tac/`

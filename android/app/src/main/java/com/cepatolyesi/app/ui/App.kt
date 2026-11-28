@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cepatolyesi.app.AppViewModel
 import com.cepatolyesi.app.NavMode
+import com.cepatolyesi.app.ShopMode
 import com.cepatolyesi.app.ThemeMode
 import kotlinx.coroutines.launch
 
@@ -74,6 +75,9 @@ enum class Tab(val title: String, val short: String, val icon: ImageVector) {
     SETTINGS("Ayarlar", "Ayarlar", Icons.Filled.Settings),
 }
 
+/** Ayardaki bölüm seçimine göre görünen sekmeler (IMEI sorgu iki bölümde de işe yarar, hep açık) */
+fun visibleTabs(m: ShopMode) = Tab.entries.filter { when (it) { Tab.REPAIRS -> m != ShopMode.SALES; Tab.PHONES -> m != ShopMode.TECH; else -> true } }
+
 /** Açık olan alttan form: kind 0 cihaz (tamir), 1 kasa kaydı, 2 alım-satım telefonu; id null = yeni */
 private data class SheetReq(val kind: Int, val id: String?)
 
@@ -81,7 +85,11 @@ private data class SheetReq(val kind: Int, val id: String?)
 @Composable
 fun AppRoot(vm: AppViewModel, dark: Boolean) {
     val c = LocalColors.current
-    var tab by rememberSaveable { mutableStateOf(Tab.REPAIRS) }
+    val tabs = visibleTabs(vm.mode)
+    val home = tabs.first()   // Tamir; yalnızca alım-satım açıksa Alım-Satım
+    var tab by rememberSaveable { mutableStateOf(home) }
+    // Ayardan bir bölüm kapatılırsa o sekmede kalınmaz
+    if (tab !in tabs) tab = home
     var sheet by rememberSaveable(stateSaver = androidx.compose.runtime.saveable.listSaver(
         save = { s -> if (s == null) emptyList() else listOf(s.kind, s.id ?: "") },
         restore = { l -> if (l.isEmpty()) null else SheetReq(l[0] as Int, (l[1] as String).ifEmpty { null }) },
@@ -91,8 +99,8 @@ fun AppRoot(vm: AppViewModel, dark: Boolean) {
     val drawerMode = vm.nav == NavMode.DRAWER
 
     BackHandler(enabled = drawer.isOpen) { scope.launch { drawer.close() } }
-    // Tamir dışındaki sekmelerde geri tuşu Tamir'e döner; Tamir'deyken uygulamadan çıkılır (Android varsayılanı)
-    BackHandler(enabled = tab != Tab.REPAIRS && !drawer.isOpen) { tab = Tab.REPAIRS }
+    // Ana sekme dışındaki sekmelerde geri tuşu ana sekmeye döner; ana sekmedeyken uygulamadan çıkılır (Android varsayılanı)
+    BackHandler(enabled = tab != home && !drawer.isOpen) { tab = home }
 
     val content: @Composable () -> Unit = {
         Scaffold(
@@ -110,7 +118,7 @@ fun AppRoot(vm: AppViewModel, dark: Boolean) {
             },
             bottomBar = {
                 if (!drawerMode) NavigationBar(containerColor = c.surf) {
-                    Tab.entries.forEach { t ->
+                    tabs.forEach { t ->
                         NavigationBarItem(selected = tab == t, onClick = { tab = t }, icon = { Icon(t.icon, null) }, label = { Text(t.short) },
                             colors = NavigationBarItemDefaults.colors(selectedIconColor = c.acc, selectedTextColor = c.acc, indicatorColor = c.st[1].second, unselectedIconColor = c.mut, unselectedTextColor = c.mut))
                     }
@@ -144,7 +152,7 @@ fun AppRoot(vm: AppViewModel, dark: Boolean) {
         drawerContent = {
             ModalDrawerSheet(drawerContainerColor = c.surf, modifier = Modifier.width(290.dp)) {
                 Text("Seçenekler", color = c.acc, fontWeight = FontWeight.Bold, fontSize = 20.sp, modifier = Modifier.padding(20.dp))
-                Tab.entries.forEach { t ->
+                tabs.forEach { t ->
                     NavigationDrawerItem(
                         label = { Text(t.title) }, icon = { Icon(t.icon, null) }, selected = tab == t,
                         onClick = { tab = t; scope.launch { drawer.close() } },
