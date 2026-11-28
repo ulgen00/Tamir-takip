@@ -20,9 +20,15 @@ val STATUS_ORDER = listOf(0, 1, 4, 2, 3, 5)
 fun isOpen(st: Int) = st != ST_DELIVERED && st != ST_RETURNED
 fun statusName(st: Int) = STATUSES[st.coerceIn(0, STATUSES.lastIndex)]
 val CAT_IN = listOf("Tamir", "Telefon satışı", "Aksesuar satışı", "Diğer gelir")
-val CAT_OUT = listOf("Parça", "Telefon alışı", "Kira", "Fatura", "Maaş", "Diğer gider")
+val CAT_OUT = listOf("Parça", "Telefon alışı", "Aksesuar alışı", "Kira", "Fatura", "Maaş", "Diğer gider")
 const val CAT_PHONE_SALE = "Telefon satışı"
 const val CAT_PHONE_BUY = "Telefon alışı"
+const val CAT_ACC_SALE = "Aksesuar satışı"
+const val CAT_ACC_BUY = "Aksesuar alışı"
+const val CAT_PART = "Parça"
+/** Stok kalemi türü: tamir parçası ya da satış ürünü (aksesuar vb.) */
+const val STOCK_PART = "parca"
+const val STOCK_SALE = "satis"
 /** Alınan ikinci el telefonun kondisyonu */
 val CONDITIONS = listOf("Sıfır", "Çok iyi", "İyi", "Orta", "Kötü", "Arızalı")
 
@@ -51,6 +57,12 @@ data class Phone(
 
 data class Tx(val id: String, val type: String, val amt: Double, val cat: String, val date: String, val note: String, val rid: String?)
 
+/** Stok kalemi: tamir parçası (ekran, batarya…) ya da satılık ürün (kılıf, şarj aleti…) */
+data class StockItem(
+    val id: String, val kind: String, val name: String, val qty: Int, val cost: Double, val price: Double = 0.0,
+    val min: Int = 0, val note: String = "",
+) { val low get() = min > 0 && qty <= min }
+
 fun uid(): String = java.lang.Long.toString(System.currentTimeMillis(), 36) + java.lang.Long.toString((Math.random() * 1679616).toLong(), 36)
 fun today(): String = LocalDate.now().toString()
 
@@ -63,6 +75,8 @@ class Store(private val file: File?) {
     val tx = mutableStateListOf<Tx>()
     /** Alım-satım telefonları */
     val phones = mutableStateListOf<Phone>()
+    /** Stok: parçalar ve satılık ürünler (telefonlar phones'ta) */
+    val stock = mutableStateListOf<StockItem>()
     /** IMEI'nin ilk 8 hanesi -> bu dükkanda kaydedilen model adı */
     val tac = mutableStateMapOf<String, String>()
 
@@ -82,6 +96,7 @@ class Store(private val file: File?) {
         put("repairs", JSONArray().apply { repairs.forEach { put(it.toJson()) } })
         put("tx", JSONArray().apply { tx.forEach { put(it.toJson()) } })
         put("phones", JSONArray().apply { phones.forEach { put(it.toJson()) } })
+        put("stock", JSONArray().apply { stock.forEach { put(it.toJson()) } })
         put("tac", JSONObject().apply { tac.forEach { (k, v) -> put(k, v) } })
     }.toString()
 
@@ -94,10 +109,13 @@ class Store(private val file: File?) {
         val newT = (0 until t.length()).map { txOf(t.getJSONObject(it)) }
         val ph = o.optJSONArray("phones") ?: JSONArray()
         val newP = (0 until ph.length()).map { phoneOf(ph.getJSONObject(it)) }
+        val sk = o.optJSONArray("stock") ?: JSONArray()
+        val newS = (0 until sk.length()).map { stockOf(sk.getJSONObject(it)) }
         val tc = o.optJSONObject("tac")
         repairs.clear(); repairs.addAll(newR)
         tx.clear(); tx.addAll(newT)
         phones.clear(); phones.addAll(newP)
+        stock.clear(); stock.addAll(newS)
         tac.clear(); tc?.keys()?.forEach { k -> tac[k] = tc.optString(k) }
     }
 
@@ -138,6 +156,29 @@ class Store(private val file: File?) {
     }
     fun deletePhone(id: String) { phones.removeAll { it.id == id }; save() }
 
+    // ---- Stok ----
+    fun upsertStock(s: StockItem) { val i = stock.indexOfFirst { it.id == s.id }; if (i >= 0) stock[i] = s else stock.add(s); save() }
+    /** Yeni kalem; toCash ise adet × alış fiyatı kasaya gider yazılır */
+    fun addStock(s: StockItem, toCash: Boolean, date: String = today()) {
+        upsertStock(s)
+        val total = s.qty * s.cost
+        if (toCash && total > 0) { tx.add(Tx(uid(), "out", total, if (s.kind == STOCK_PART) CAT_PART else CAT_ACC_BUY, date, "${s.qty} × ${s.name}", s.id)); save() }
+    }
+    /** Adedi artırır/azaltır (0'ın altına inmez) */
+    fun adjustStock(id: String, delta: Int) {
+        val i = stock.indexOfFirst { it.id == id }; if (i < 0) return
+        stock[i] = stock[i].copy(qty = (stock[i].qty + delta).coerceAtLeast(0)); save()
+    }
+    /** Satış: adetten düşer, tutarı kasaya "Aksesuar satışı" geliri yazar */
+    fun sellStock(id: String, n: Int, unitPrice: Double, date: String = today()) {
+        val i = stock.indexOfFirst { it.id == id }; if (i < 0 || n <= 0) return
+        val s = stock[i]
+        stock[i] = s.copy(qty = (s.qty - n).coerceAtLeast(0))
+        if (unitPrice > 0) tx.add(Tx(uid(), "in", n * unitPrice, CAT_ACC_SALE, date, "$n × ${s.name}", s.id))
+        save()
+    }
+    fun deleteStock(id: String) { stock.removeAll { it.id == id }; save() }
+
     /** Teslim: durumu "Teslim edildi" yapar; ücreti gelir, parça maliyetini gider olarak kasaya yazar. */
     fun deliver(r: Repair) {
         val d = r.copy(st = ST_DELIVERED)
@@ -175,6 +216,11 @@ class Store(private val file: File?) {
             sold = o.optBoolean("sold"), saleDate = o.optString("saleDate"), salePrice = num(o, "salePrice"),
             buyer = o.optString("buyer"), buyerPhone = o.optString("buyerPhone"), warranty = o.optInt("warranty"),
         )
+        fun StockItem.toJson() = JSONObject().apply {
+            put("id", id); put("kind", kind); put("name", name); put("qty", qty); put("cost", cost); put("price", price); put("min", min); put("note", note)
+        }
+        fun stockOf(o: JSONObject) = StockItem(o.optString("id").ifEmpty { uid() }, if (o.optString("kind") == STOCK_SALE) STOCK_SALE else STOCK_PART,
+            o.optString("name"), o.optInt("qty"), num(o, "cost"), num(o, "price"), o.optInt("min"), o.optString("note"))
         fun Tx.toJson() = JSONObject().apply {
             put("id", id); put("type", type); put("amt", amt); put("cat", cat); put("date", date); put("note", note); rid?.let { put("rid", it) }
         }

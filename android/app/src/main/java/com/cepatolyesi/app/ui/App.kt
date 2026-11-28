@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.PhoneAndroid
@@ -69,6 +70,7 @@ import kotlinx.coroutines.launch
 enum class Tab(val title: String, val short: String, val icon: ImageVector) {
     REPAIRS("Tamir", "Tamir", Icons.Filled.Build),
     PHONES("Alım-Satım", "Al-Sat", Icons.Filled.PhoneAndroid),
+    STOCK("Stok", "Stok", Icons.Filled.Inventory2),
     CASH("Kasa", "Kasa", Icons.Filled.AccountBalanceWallet),
     SUM("Özet", "Özet", Icons.Filled.BarChart),
     IMEI("IMEI Sorgula", "IMEI", Icons.Filled.QrCodeScanner),
@@ -78,7 +80,7 @@ enum class Tab(val title: String, val short: String, val icon: ImageVector) {
 /** Ayardaki bölüm seçimine göre görünen sekmeler (IMEI sorgu iki bölümde de işe yarar, hep açık) */
 fun visibleTabs(m: ShopMode) = Tab.entries.filter { when (it) { Tab.REPAIRS -> m != ShopMode.SALES; Tab.PHONES -> m != ShopMode.TECH; else -> true } }
 
-/** Açık olan alttan form: kind 0 cihaz (tamir), 1 kasa kaydı, 2 alım-satım telefonu; id null = yeni */
+/** Açık olan alttan form: kind 0 cihaz (tamir), 1 kasa kaydı, 2 alım-satım telefonu, 3 stok kalemi; id null = yeni */
 private data class SheetReq(val kind: Int, val id: String?)
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -125,8 +127,8 @@ fun AppRoot(vm: AppViewModel, dark: Boolean) {
                 }
             },
             floatingActionButton = {
-                if (tab == Tab.REPAIRS || tab == Tab.CASH || tab == Tab.PHONES) FloatingActionButton(onClick = { sheet = SheetReq(when (tab) { Tab.CASH -> 1; Tab.PHONES -> 2; else -> 0 }, null) }, containerColor = c.acc, contentColor = c.onAcc, shape = CircleShape) {
-                    Icon(Icons.Filled.Add, if (tab == Tab.PHONES) "Telefon al" else "Yeni kayıt ekle")
+                if (tab == Tab.REPAIRS || tab == Tab.CASH || tab == Tab.PHONES || tab == Tab.STOCK) FloatingActionButton(onClick = { sheet = SheetReq(when (tab) { Tab.CASH -> 1; Tab.PHONES -> 2; Tab.STOCK -> 3; else -> 0 }, null) }, containerColor = c.acc, contentColor = c.onAcc, shape = CircleShape) {
+                    Icon(Icons.Filled.Add, when (tab) { Tab.PHONES -> "Telefon al"; Tab.STOCK -> "Stoğa ekle"; else -> "Yeni kayıt ekle" })
                 }
             },
         ) { padding ->
@@ -138,6 +140,7 @@ fun AppRoot(vm: AppViewModel, dark: Boolean) {
                 when (t) {
                     Tab.REPAIRS -> RepairsScreen(vm, padding) { sheet = SheetReq(0, it) }
                     Tab.PHONES -> PhonesScreen(vm, padding) { sheet = SheetReq(2, it) }
+                    Tab.STOCK -> StockScreen(vm, padding, { sheet = SheetReq(3, it) }) { sheet = SheetReq(2, it) }
                     Tab.CASH -> CashScreen(vm, padding) { sheet = SheetReq(1, it) }
                     Tab.SUM -> SummaryScreen(vm, padding)
                     Tab.IMEI -> ImeiScreen(vm, padding)
@@ -166,7 +169,7 @@ fun AppRoot(vm: AppViewModel, dark: Boolean) {
     )
 
     sheet?.let { s ->
-        when (s.kind) { 1 -> TxSheet(vm, s.id) { sheet = null }; 2 -> PhoneSheet(vm, s.id) { sheet = null }; else -> RepairSheet(vm, s.id) { sheet = null } }
+        when (s.kind) { 1 -> TxSheet(vm, s.id) { sheet = null }; 2 -> PhoneSheet(vm, s.id) { sheet = null }; 3 -> StockSheet(vm, s.id) { sheet = null }; else -> RepairSheet(vm, s.id) { sheet = null } }
     }
 }
 
