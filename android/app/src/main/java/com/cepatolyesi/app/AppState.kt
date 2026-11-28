@@ -21,10 +21,15 @@ enum class NavMode { DRAWER, BOTTOM }
 enum class ShopMode { BOTH, TECH, SALES }
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
-    val store = Store(File(app.filesDir, "tamir-defteri.json")).also { it.load() }
+    private val prefs = app.getSharedPreferences("ayarlar", Context.MODE_PRIVATE)
+    private val dir = app.filesDir
+    /** Seçili şube: her şubenin kayıtları ayrı dosyada (Merkez eskisi gibi tamir-defteri.json) */
+    var branch by mutableStateOf(prefs.getString("sube", "ana") ?: "ana"); private set
+    private fun storeFile(b: String) = File(dir, if (b == "ana") "tamir-defteri.json" else "tamir-defteri-$b.json")
+    private fun syncFile(b: String) = File(dir, if (b == "ana") "esitleme.json" else "esitleme-$b.json")
+    val store = Store(storeFile(branch)).also { it.load() }
     init { store.onChange = { scheduleSync() } }
     val tacDb = TacDb(app)
-    private val prefs = app.getSharedPreferences("ayarlar", Context.MODE_PRIVATE)
 
     var theme by mutableStateOf(runCatching { ThemeMode.valueOf(prefs.getString("tema", "AUTO")!!) }.getOrDefault(ThemeMode.AUTO))
         private set
@@ -40,7 +45,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var apiBase = prefs.getString("api_url", null) ?: API_BASE
     val api get() = Api(apiBase)
     var account by mutableStateOf(loadAccount()); private set
-    val sync = SyncEngine(store, File(app.filesDir, "esitleme.json"))
+    var sync = SyncEngine(store, syncFile(branch), branch = branch); private set
     /** Eşitleme durumu: çalışıyor mu, son başarılı zaman, hata, bekleyen değişiklik */
     var syncBusy by mutableStateOf(false); private set
     var syncLast by mutableStateOf(prefs.getLong("esitleme_son", 0L)); private set
@@ -55,13 +60,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun loadAccount(): Account? = runCatching {
         val o = org.json.JSONObject(prefs.getString("hesap", null) ?: return null)
         Account(o.getString("token"), o.getString("userId"), o.optString("email", o.optString("username")), o.optString("name"), o.getString("role"), o.getString("shopId"), o.getString("shopName"),
-            permsOf(o.optJSONObject("perms")))
+            permsOf(o.optJSONObject("perms")), branchesOf(o.optJSONArray("branches")))
     }.getOrNull()
     private fun saveAccount(a: Account?) {
         account = a
         prefs.edit().apply {
             if (a == null) remove("hesap") else putString("hesap", org.json.JSONObject().put("token", a.token).put("userId", a.userId).put("email", a.email)
-                .put("name", a.name).put("role", a.role).put("shopId", a.shopId).put("shopName", a.shopName).put("perms", permsJson(a.perms)).toString())
+                .put("name", a.name).put("role", a.role).put("shopId", a.shopId).put("shopName", a.shopName).put("perms", permsJson(a.perms)).put("branches", branchesJson(a.branches)).toString())
         }.apply()
     }
 
@@ -81,7 +86,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 sync.bind(a.shopId)
                 sync.run(api, a.token)
                 // Sahip yetkileri değiştirdiyse burada güncellenir
-                sync.lastMe?.let { (role, perms) -> account?.let { cur -> if (cur.role != role || cur.perms != perms) saveAccount(cur.copy(role = role, perms = perms)) } }
+                sync.lastMe?.let { me -> account?.let { cur ->
+                    if (cur.role != me.role || cur.perms != me.perms || cur.branches != me.branches) saveAccount(cur.copy(role = me.role, perms = me.perms, branches = me.branches))
+                } }
+                // Bu şubeye erişim kaldırıldıysa erişilebilen ilk şubeye geç
+                if (account?.branches?.let { l -> l.isNotEmpty() && l.none { it.id == branch } } == true) { ensureBranch(); sync.bind(a.shopId); sync.run(api, a.token) }
                 syncLast = System.currentTimeMillis(); prefs.edit().putLong("esitleme_son", syncLast).apply()
                 syncError = ""; null
             } catch (e: ApiError) {
@@ -122,6 +131,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val email = pendingVerify ?: return "Önce kayıt olun."
         val a = withContext(kotlinx.coroutines.Dispatchers.IO) { api.verify(email, code, device) }
         pendingVerify = null
+        clearBranchFiles(); if (branch != "ana") { val keep = store.toJson(); useBranch("ana"); store.fromJson(keep) }
         sync.reset(); sync.bind(a.shopId)
         updateShopName(a.shopName)
         // Giriş ekranı kapanınca onun işleri iptal olur; eşitleme ViewModel'de sürer
@@ -158,12 +168,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** keepLocal: telefondaki kayıtlar dükkana eklenir; değilse silinir ve dükkanınkiler indirilir */
     suspend fun finishLogin(a: Account, keepLocal: Boolean) {
         needsChoice = null
+        val target = a.branches.firstOrNull { it.id == branch }?.id ?: a.branches.firstOrNull()?.id ?: "ana"
         if (sync.boundShop() != a.shopId) {
             sync.reset()
             if (!keepLocal) store.fromJson("{}")
-            sync.bind(a.shopId)
+            // Başka dükkanın şube dosyaları kalmasın; telefondaki kayıtlar (eklenecekse) ilk erişilen şubeye gider
+            clearBranchFiles(alsoMain = branch != "ana")
+            if (target != branch) { val keep = store.toJson(); useBranch(target); if (keepLocal) store.fromJson(keep) }
+            sync.reset(); sync.bind(a.shopId)
             updateShopName(a.shopName)   // başka dükkana geçildi: sol üstte o dükkanın adı
-        } else if (shopName == DEFAULT_SHOP) updateShopName(a.shopName)
+        } else {
+            if (target != branch) useBranch(target)
+            if (shopName == DEFAULT_SHOP) updateShopName(a.shopName)
+        }
         loginNotice = ""; saveAccount(a); scheduleSync(0)
     }
     fun cancelChoice() { needsChoice = null }
@@ -178,46 +195,68 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         foreground(false)
         saveAccount(null); sync.reset()
         store.fromJson("{}"); store.save()
+        clearBranchFiles(alsoMain = true); useBranch("ana"); store.load(); sync.reset()
         syncPending = 0; syncError = ""
         return null
     }
 
+    // ---- Şubeler ----
+    val branchName: String get() = account?.branches?.firstOrNull { it.id == branch }?.name ?: ""
+    val multiBranch: Boolean get() = (account?.branches?.size ?: 0) > 1
+    /** Etikete basılan dükkan adı: birden çok şube varsa "Dükkan - Şube" */
+    val labelShop: String get() = if (multiBranch && branchName.isNotEmpty()) "$shopTitle - $branchName" else shopTitle
+
+    /** Şube dosyalarına geçer (eşitlemeden); kayıtlar o şubenin dosyasından okunur */
+    private fun useBranch(b: String) {
+        if (b == branch && store.file == storeFile(b)) return
+        branch = b; prefs.edit().putString("sube", b).apply()
+        store.file = storeFile(b); store.load()
+        sync = SyncEngine(store, syncFile(b), branch = b)
+    }
+    /** Merkez dışındaki şube dosyalarını siler (çıkışta ya da başka dükkana girişte) */
+    private fun clearBranchFiles(alsoMain: Boolean = false) {
+        if (alsoMain && branch != "ana") { storeFile("ana").delete(); syncFile("ana").delete() }
+        dir.listFiles()?.filter { Regex("^(tamir-defteri|esitleme)-[a-z0-9]+\\.json$").matches(it.name) }?.forEach { it.delete() }
+    }
+    /** Şube değiştir: önce bu şubedeki değişiklikler gönderilir, sonra diğer şubenin kayıtları açılır ve indirilir */
+    suspend fun switchBranch(b: String): String? {
+        if (b == branch) return null
+        syncNow()
+        val left = runCatching { sync.pending().size }.getOrDefault(0)
+        store.save()
+        useBranch(b)
+        return syncNow() ?: if (left > 0) "$left değişiklik önceki şubede gönderilmeyi bekliyor; o şubeye dönünce gönderilir." else null
+    }
+    /** Hesaptaki şube listesinde seçili şube yoksa ilkine geç (ör. sahip çalışanın şubesini değiştirdi) */
+    private fun ensureBranch() {
+        val list = account?.branches ?: return
+        if (list.isNotEmpty() && list.none { it.id == branch }) useBranch(list.first().id)
+    }
+    /** Sahip şube ekleyip silince hesaptaki listeyi tazele */
+    suspend fun refreshBranches(): String? = try {
+        val a = account ?: return null
+        val list = withContext(kotlinx.coroutines.Dispatchers.IO) { api.branches(a.token) }
+        saveAccount(a.copy(branches = list)); ensureBranch(); null
+    } catch (e: ApiError) { e.message }
+    /** Stoktaki ürünü başka şubeye gönder (yalnızca sahip) */
+    suspend fun transferStock(stockId: String, to: String, qty: Int): String? = try {
+        val a = account ?: return "Giriş yapın."
+        syncNow()?.let { return it }
+        withContext(kotlinx.coroutines.Dispatchers.IO) { api.transfer(a.token, branch, to, stockId, qty) }
+        syncNow(); null
+    } catch (e: ApiError) { e.message }
+
     val showTech get() = mode != ShopMode.SALES
     val showSales get() = mode != ShopMode.TECH
-    // ---- Google Drive yedek durumu (günlük görev de aynı ayarları yazar; değişince ekran güncellenir) ----
-    private val drivePrefs = DriveBackup.prefs(app)
-    var driveEmail by mutableStateOf(drivePrefs.getString("eposta", null)); private set
-    var driveAuto by mutableStateOf(drivePrefs.getBoolean("oto", true)); private set
-    var driveLast by mutableStateOf(drivePrefs.getLong("son", 0L)); private set
-    var driveStatus by mutableStateOf(drivePrefs.getString("durum", "") ?: ""); private set
-    var driveError by mutableStateOf(drivePrefs.getBoolean("hata", false)); private set
-    /** Drive durumunu ayarlardan yeniden okur (yedek/geri yükleme sonrası ve Ayarlar açılınca) */
-    fun refreshDrive() {
-        val p = drivePrefs
-        driveEmail = p.getString("eposta", null); driveAuto = p.getBoolean("oto", true); driveLast = p.getLong("son", 0L)
-        driveStatus = p.getString("durum", "") ?: ""; driveError = p.getBoolean("hata", false)
+    // Google Drive yedeği kaldırıldı (4.4): eski sürümden kalan günlük görev ve ayarlar bir kez temizlenir
+    init {
+        if (!prefs.getBoolean("drive_temizlendi", false)) {
+            runCatching { (app.getSystemService(Context.JOB_SCHEDULER_SERVICE) as android.app.job.JobScheduler).cancelAll() }
+            runCatching { app.deleteSharedPreferences("drive") }
+            runCatching { app.deleteDatabase("androidx.work.workdb") }
+            prefs.edit().putBoolean("drive_temizlendi", true).apply()
+        }
     }
-    private val driveListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> refreshDrive() }
-    init { drivePrefs.registerOnSharedPreferenceChangeListener(driveListener) }
-    override fun onCleared() { drivePrefs.unregisterOnSharedPreferenceChangeListener(driveListener) }
-
-    fun driveConnected(email: String) {
-        drivePrefs.edit().putString("eposta", email).putBoolean("oto", true).commit()
-        refreshDrive()
-        DriveBackup.schedule(getApplication(), true)
-    }
-    fun driveDisconnect() {
-        drivePrefs.edit().clear().commit()
-        refreshDrive()
-        DriveBackup.schedule(getApplication(), false)
-    }
-    fun driveSetAuto(on: Boolean) {
-        drivePrefs.edit().putBoolean("oto", on).commit()
-        refreshDrive()
-        DriveBackup.schedule(getApplication(), on && driveEmail != null)
-    }
-    /** Drive'dan indirilen yedeği telefondaki kayıtların yerine koyar */
-    fun restoreFrom(json: String) { store.fromJson(json); store.save() }
 
     /** Renk paleti (Ayarlar > Renk paleti): hazır palet kimliği ya da "ozel"; ozel için ton (0-360) */
     var palette by mutableStateOf(prefs.getString("palet", "kahve") ?: "kahve")
@@ -281,14 +320,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun updateMaskSaleImei(v: Boolean) { maskSaleImei = v; prefs.edit().putBoolean("satis_imei_sansur", v).apply() }
     /** Satış etiketini yazıcıya gönderir */
     fun printSaleLabel(p: Phone, onDone: (String) -> Unit) {
-        val cfg = printer; val tpl = templateFor(LabelKind.SALE); val d = LabelTemplate.phoneData(p, shopTitle, maskSaleImei)
+        val cfg = printer; val tpl = templateFor(LabelKind.SALE); val d = LabelTemplate.phoneData(p, labelShop, maskSaleImei)
         viewModelScope.launch { onDone(LabelPrinter.print(d, cfg, tpl) ?: "Etiket yazıcıya gönderildi.") }
     }
 
     /** Etiketi yazıcıya gönderir; sonuç mesajı ana iş parçacığında döner. Form kapansa da devam eder. */
     fun printLabel(r: Repair, onDone: (String) -> Unit) {
         val cfg = printer
-        val tpl = currentTemplate(); val shop = shopTitle
+        val tpl = currentTemplate(); val shop = labelShop
         viewModelScope.launch { onDone(LabelPrinter.print(r, cfg, tpl, shop) ?: "Etiket yazıcıya gönderildi.") }
     }
 

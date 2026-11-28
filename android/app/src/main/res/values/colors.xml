@@ -3,4 +3,12 @@
     <color name="bg">#F3EBDD</color>
     <color name="accent">#7A4A2A</color>
     <color name="icon_bg">#7A4A2A</color>
+    <color name="simge_bg_0">#7A4A2A</color>
+    <color name="simge_bg_1">#1E5AA8</color>
+    <color name="simge_bg_2">#2E7D32</color>
+    <color name="simge_bg_3">#37474F</color>
+    <color name="simge_bg_4">#D84315</color>
+    <color name="simge_bg_5">#00796B</color>
+    <color name="simge_bg_6">#6A1B9A</color>
+    <color name="simge_bg_7">#C62828</color>
 </resources>

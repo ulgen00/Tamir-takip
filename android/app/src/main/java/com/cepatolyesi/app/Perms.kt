@@ -25,7 +25,7 @@ enum class Perm(val key: String, val group: String, val title: String, val desc:
     CASH_VIEW("kasa_gor", "Kasa", "Kasa, Özet ve kârı görme", "Kapalıysa Kasa ve Özet sekmeleri ile kâr tutarları gizlenir.", false),
     CASH_EDIT("kasa_duzenle", "Kasa", "Kasa kaydı ekleme ve düzeltme", "Gelir/gider ekleme, değiştirme, silme (Kasa'yı görme yetkisi de gerekir).", false),
 
-    BACKUP_RESTORE("yedek_yukle", "Ayarlar", "Yedekten geri yükleme", "Telefondaki ya da Drive'daki yedekle dükkanın kayıtlarını değiştirme.", false);
+    BACKUP_RESTORE("yedek_yukle", "Ayarlar", "Yedekten geri yükleme", "Telefona kaydedilmiş yedek dosyasıyla dükkanın kayıtlarını değiştirme.", false);
 
     companion object {
         val GROUPS = entries.map { it.group }.distinct()

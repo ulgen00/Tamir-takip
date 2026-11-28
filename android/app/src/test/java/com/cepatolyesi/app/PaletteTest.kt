@@ -65,11 +65,12 @@ class PaletteTest {
         val vm = androidx.lifecycle.ViewModelProvider(rule.activity)[AppViewModel::class.java]
         rule.runOnUiThread { vm.updateNav(NavMode.DRAWER); vm.updateTheme(ThemeMode.LIGHT); vm.updatePalette("kahve") }
         rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Ayarlar").performClick()
-        // Kapalıyken paletler görünmez, satırda seçili palet yazar
+        // Kapalıyken paletler görünmez; renk paleti "Uygulama ayarları" satırının içinde
         rule.onNodeWithText("Okyanus").assertDoesNotExist()
-        rule.onNodeWithText("Kahve").assertExists()
+        rule.onNodeWithText("Renk paleti, sekmelerin yeri, uygulama simgesi").assertExists()
         captureScreenRoboImage("build/ekranlar/49-ayarlar-kapali.png")
-        rule.onNodeWithText("Renk paleti").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Uygulama ayarları").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Renk paleti").assertExists()
         rule.onNodeWithText("Okyanus").performScrollTo().performClick(); rule.waitForIdle()
         assertEquals("okyanus", vm.palette)
         captureScreenRoboImage("build/ekranlar/50-palet-okyanus.png")

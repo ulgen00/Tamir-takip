@@ -69,6 +69,13 @@ sunucuda tutulur, dükkan sahibi ve çalışanları kendi e-posta adresi ve şif
   Varsayılan: günlük işler açık; fiyat düzeltme, silme, kasa ve yedek yükleme kapalı. Yetki değişikliği çalışanın
   telefonuna bir sonraki eşitlemede gelir; çalışan kendi yetkilerini Ayarlar > Hesap'ta görür. Yetkiler uygulamada
   uygulanır (düğme/alan gizlenir ya da kilitlenir); sunucu kayıtları alan bazında denetlemez.
+- **Şubeler:** her şubenin tamir, alım-satım, stok ve kasa kayıtları ayrıdır (her dükkanın "Merkez" şubesi vardır).
+  Sahip Ayarlar > Hesap > Şubeler'den şube ekler, adını değiştirir, kaydı olmayan şubeyi siler; çalışan satırındaki
+  "Şubeler" ile çalışanın hangi şubeleri göreceğini seçer (varsayılan Merkez). Birden çok şubesi olan kişi üst çubukta
+  dükkan adının altındaki şube adından şube değiştirir; her şubenin kayıtları telefonda ayrı dosyada tutulur.
+  Sahip için Özet'te "Tüm şubeler" (ay içindeki gelir, gider, net ve açık iş, şube şube ve toplam; sunucudan) ve
+  stok kaleminde "Şubeye gönder" (karşı şubede aynı adlı ürüne eklenir ya da yeni ürün açılır; iki şubenin stok
+  geçmişine yazılır). Birden çok şube varsa etiketlerde dükkan adı "Dükkan - Şube" olarak basılır.
 - **Şifremi unuttum:** aynı ekrandan e-postaya kod istenir, kodla yeni şifre belirlenir (diğer oturumlar kapanır).
 - **Çevrimdışı:** kayıtlar telefonda da durur; internet yokken eklenen/değiştirilen kayıtlar birikir, bağlantı gelince
   gönderilir. Uygulama öndeyken dakikada bir, ayrıca her değişiklikten kısa süre sonra eşitlenir. Sağ üstteki bulut
@@ -85,7 +92,7 @@ adreslere de aynı yanıtı verir.
 
 - `schema.sql` tablolar, `api-worker.js` sunucu, `test.mjs` testler (`node --no-warnings worker/api/test.mjs`),
   `dev-server.mjs` sunucuyu bilgisayarda bellekteki veritabanıyla çalıştırır (mail göndermez; Android testleri bunu kullanır).
-- Yükleme: D1 veritabanı `cep-atolyesi` (şema `schema.sql`; var olan veritabanında `migrate-0002-yetkiler.sql`), Worker `cep-atolyesi-api`, D1 bağlantı adı `DB`.
+- Yükleme: D1 veritabanı `cep-atolyesi` (şema `schema.sql`; var olan veritabanında sırayla `migrate-0002-yetkiler.sql`, `migrate-0003-subeler.sql`), Worker `cep-atolyesi-api`, D1 bağlantı adı `DB`.
 
 ### Mail gönderimi (Brevo) kurulumu
 
@@ -102,7 +109,7 @@ Settings > Variables and Secrets):
 
 ## Android uygulaması (APK)
 
-`android/` klasöründe Kotlin + Jetpack Compose ile yazılmış **yerel** Android uygulaması var (sürüm 4.2).
+`android/` klasöründe Kotlin + Jetpack Compose ile yazılmış **yerel** Android uygulaması var (sürüm 4.6).
 Siteye bağlı değildir; internetsiz çalışır (internet yalnızca e-Devlet IMEI sorgusu için gerekir).
 Geliştirmeye bu uygulama üzerinden devam ediliyor; iPhone için web sürümü (`index.html`) kullanılmaya devam ediyor.
 
@@ -139,10 +146,12 @@ Geliştirmeye bu uygulama üzerinden devam ediliyor; iPhone için web sürümü 
   veritabanı), 15 hane olunca e-Devlet kaydı (Worker üzerinden, `X-Cep-Atolyesi: android` başlığıyla).
 - Barkod: CameraX + Google ML Kit (model uygulamanın içinde), kamera ve galeriden fotoğraf.
 - Kayıtlar telefonda tek bir JSON dosyasında; biçim web sürümüyle aynı. Ayarlar > Yedekleme ile dışa/içe aktarılır.
-- Google Drive yedekleme (Ayarlar > Google Drive yedekleme): Google hesabı bağlanır (yalnızca `drive.file` izni:
-  uygulama Drive'da sadece kendi oluşturduğu dosyaları görür), kayıtlar her gün internet varken
-  "Cep Atölyesi Yedekleri" klasörüne yüklenir (aynı gün tekrar yüklenirse o günün dosyası güncellenir,
-  son 30 gün tutulur). "Şimdi yedekle" ve "Drive'dan geri yükle" düğmeleri var (`DriveClient.kt`, `DriveBackup.kt`).
+- Uygulama simgesi (Ayarlar > Uygulama ayarları > Uygulama simgesi ve adı; aynı satırda renk paleti ve sekmelerin yeri): uygulama menüsündeki simge 8 seçenekten biri olur (manifest'te
+  `Simge0`..`Simge7` takma adları; seçilen açılır, diğerleri kapanır, `AppIcons.kt`). Android uygulama menüsündeki adın
+  uygulamadan değiştirilmesine izin vermediği için istenen ad, seçili simgeyle ana ekrana eklenen kısayolda kullanılır.
+  Simge çizimleri Material Icons (Apache-2.0).
+- Google Drive yedeklemesi 4.4'te kaldırıldı (kayıtlar artık online sistemde); eski sürümden kalan günlük görev ilk
+  açılışta iptal edilir. Telefona yedek dosyası kaydetme (Ayarlar > Yedekleme) duruyor.
 - Etiket yazdırma: ağdaki termal etiket yazıcısına (ham TCP 9100; TSPL, ZPL ya da EPL dili Ayarlar'dan seçilir) cihaz formundaki
   "Etiket yazdır" düğmesiyle ya da yeni kayıtta otomatik. Etiket (varsayılan 60x30 mm) uygulamada resim olarak çizilir
   (Türkçe karakterler için) ve BITMAP komutuyla gönderilir: dükkan adı, tarih, müşteri, telefon, model, arıza,
@@ -176,19 +185,3 @@ IMEI'den model, teslim, kasa, sekmeler, tema ve gerçek bir e-Devlet sorgusu.
 `keyPassword` içerir. Dosya yoksa APK hata ayıklama anahtarıyla imzalanır. Güncellemelerin telefona
 kurulabilmesi için hep aynı anahtar kullanılmalı. Simgeler `python3 tools/make_icons.py` ile üretilir.
 
-### Google Drive yedekleme için bir kerelik Google Cloud kaydı
-
-Google, bir Android uygulamasının Drive'a erişebilmesi için uygulama sahibinin Google Cloud'da kayıt yapmasını
-şart koşar. Uygulamaya anahtar ya da kimlik yazmak gerekmez; Google uygulamayı paket adı ve imza parmak izinden tanır.
-
-1. https://console.cloud.google.com adresinde yeni bir proje oluşturun (ör. "Cep Atolyesi").
-2. **APIs & Services > Library** bölümünde **Google Drive API**'yi bulup **Enable** deyin.
-3. **Google Auth Platform** (OAuth izin ekranı) > **Get started**: uygulama adı "Cep Atölyesi", destek e-postası,
-   **Audience: External**, iletişim e-postası; kaydedin.
-4. **Audience** bölümünde ya **Test users** kısmına uygulamayı kullanacak Gmail adreslerini ekleyin (en fazla 100),
-   ya da **Publish app** ile yayına alın. `drive.file` hassas olmayan bir izin olduğu için Google incelemesi gerekmez.
-5. **Clients > Create client**: Application type **Android**, Package name `com.cepatolyesi.app`,
-   SHA-1 `54:F5:8D:FF:06:9C:86:C6:07:2B:A6:81:C3:B3:37:E1:CE:A1:B0:91` (`apk/cep-atolyesi.apk`'nın imzası). Kaydedin.
-
-Kayıttan birkaç dakika sonra Ayarlar > Google Drive yedekleme > **Google hesabını bağla** çalışır. APK başka bir
-anahtarla imzalanırsa SHA-1 değişir ve 5. adımda yeni değer eklenmelidir.

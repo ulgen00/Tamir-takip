@@ -72,7 +72,7 @@ ok("çalışan daveti ve şifre belirleme");
 assert.deepEqual((await call("GET", "/api/me", null, staff)).body.user.perms, {});
 assert.equal((await call("POST", `/api/users/${ustaId}/perms`, { perms: { stok_ekle: true, kasa_gor: false } }, owner)).status, 200);
 assert.deepEqual((await call("GET", "/api/me", null, staff)).body.user.perms, { stok_ekle: true, kasa_gor: false });
-assert.deepEqual((await call("POST", "/api/sync", { since: 0 }, staff)).body.me, { role: "staff", perms: { stok_ekle: true, kasa_gor: false } });
+assert.deepEqual((await call("POST", "/api/sync", { since: 0 }, staff)).body.me, { role: "staff", perms: { stok_ekle: true, kasa_gor: false }, branches: [{ id: "ana", name: "Merkez" }] });
 assert.deepEqual((await call("GET", "/api/users", null, owner)).body.users.find((u) => u.id === ustaId).perms, { stok_ekle: true, kasa_gor: false });
 assert.equal((await call("POST", `/api/users/${ustaId}/perms`, { perms: { stok_ekle: true } }, staff)).status, 403);
 assert.equal((await call("POST", `/api/users/${ustaId}/perms`, { perms: { "Kötü": 1 } }, owner)).status, 400);
@@ -158,6 +158,83 @@ assert.equal((await call("POST", "/api/login", { email: "oteki@ornek.com", passw
 assert.equal((await call("POST", "/api/logout", null, o3)).status, 200);
 assert.equal((await call("GET", "/api/me", null, o3)).status, 401);
 ok("şifre değiştirme, silme, kilit, çıkış");
+
+// Şubeler: kayıtlar ayrı; çalışan yalnızca kendi şubeleri; sahip toplu özet ve transfer
+{
+  await call("POST", "/api/register", { shopName: "Zincir", email: "zincir@ornek.com", password: "123456" });
+  const own = (await call("POST", "/api/verify", { email: "zincir@ornek.com", code: lastCode("zincir@ornek.com", "verify") })).body;
+  assert.deepEqual(own.user.branches, [{ id: "ana", name: "Merkez" }]);
+  const tok = own.token;
+  r = await call("POST", "/api/branches", { name: "Kadıköy" }, tok); assert.equal(r.status, 200); const kd = r.body.branch.id;
+  assert.deepEqual((await call("GET", "/api/branches", null, tok)).body.branches.map((b) => b.name), ["Merkez", "Kadıköy"]);
+  // Ayrı kayıtlar
+  await call("POST", "/api/sync", { since: 0, branch: "ana", changes: [
+    { c: "tx", i: "a1", d: JSON.stringify({ id: "a1", type: "in", amt: 1000, date: "2026-11-05" }) },
+    { c: "stock", i: "s1", d: JSON.stringify({ id: "s1", kind: "parca", name: "iPhone 11 ekran", qty: 5, cost: 800, price: 0, min: 0, note: "" }) },
+    { c: "repairs", i: "r1", d: JSON.stringify({ id: "r1", st: 0 }) },
+  ] }, tok);
+  await call("POST", "/api/sync", { since: 0, branch: kd, changes: [
+    { c: "tx", i: "k1", d: JSON.stringify({ id: "k1", type: "in", amt: 300, date: "2026-11-09" }) },
+    { c: "tx", i: "k2", d: JSON.stringify({ id: "k2", type: "out", amt: 100, date: "2026-11-09" }) },
+    { c: "tx", i: "k3", d: JSON.stringify({ id: "k3", type: "in", amt: 999, date: "2026-10-09" }) },
+  ] }, tok);
+  assert.deepEqual((await call("POST", "/api/sync", { since: 0, branch: "ana" }, tok)).body.changes.map((x) => x.i).sort(), ["a1", "r1", "s1"]);
+  assert.deepEqual((await call("POST", "/api/sync", { since: 0, branch: kd }, tok)).body.changes.map((x) => x.i).sort(), ["k1", "k2", "k3"]);
+  // Aynı kimlik iki şubede ayrı kayıt
+  await call("POST", "/api/sync", { since: 0, branch: kd, changes: [{ c: "repairs", i: "r1", d: JSON.stringify({ id: "r1", st: 3 }) }] }, tok);
+  assert.equal(JSON.parse((await call("POST", "/api/sync", { since: 0, branch: "ana" }, tok)).body.changes.find((x) => x.i === "r1").d).st, 0);
+  // Çalışan: yalnızca Kadıköy
+  await call("POST", "/api/users", { email: "kd@ornek.com" }, tok);
+  const st = (await call("POST", "/api/reset", { email: "kd@ornek.com", code: lastCode("kd@ornek.com", "invite"), password: "123456" })).body;
+  assert.deepEqual(st.user.branches.map((b) => b.id), ["ana"]);   // varsayılan merkez
+  const sid = st.user.id;
+  assert.equal((await call("POST", `/api/users/${sid}/branches`, { branches: [kd] }, st.token)).status, 403);
+  assert.equal((await call("POST", `/api/users/${sid}/branches`, { branches: [] }, tok)).status, 400);
+  assert.equal((await call("POST", `/api/users/${sid}/branches`, { branches: [kd, "yokyok"] }, tok)).status, 200);
+  assert.deepEqual((await call("GET", "/api/users", null, tok)).body.users.find((u) => u.id === sid).branches, [kd]);
+  assert.equal((await call("POST", "/api/sync", { since: 0, branch: "ana" }, st.token)).status, 403);
+  r = await call("POST", "/api/sync", { since: 0, branch: kd }, st.token);
+  assert.equal(r.status, 200); assert.deepEqual(r.body.me.branches, [{ id: kd, name: "Kadıköy" }]);
+  // Toplu özet (yalnızca sahip)
+  assert.equal((await call("GET", "/api/summary?month=2026-11", null, st.token)).status, 403);
+  r = await call("GET", "/api/summary?month=2026-11", null, tok);
+  assert.deepEqual(r.body.branches.map((b) => [b.name, b.income, b.expense, b.open]), [["Merkez", 1000, 0, 1], ["Kadıköy", 300, 100, 0]]);
+  // Transfer: merkezden Kadıköy'e 2 ekran; hedefte aynı adlı ürün yoksa açılır, varsa eklenir
+  assert.equal((await call("POST", "/api/transfer", { from: "ana", to: kd, id: "s1", qty: 9 }, tok)).status, 400);
+  r = await call("POST", "/api/transfer", { from: "ana", to: kd, id: "s1", qty: 2 }, tok);
+  assert.equal(r.status, 200); assert.equal(r.body.from.qty, 3); assert.equal(r.body.to.qty, 2);
+  r = await call("POST", "/api/transfer", { from: "ana", to: kd, id: "s1", qty: 1 }, tok);
+  assert.equal(r.body.to.qty, 3);
+  const kdStock = (await call("POST", "/api/sync", { since: 0, branch: kd }, tok)).body.changes.filter((x) => x.c === "stock");
+  assert.equal(kdStock.length, 1); assert.equal(JSON.parse(kdStock[0].d).qty, 3); assert.equal(JSON.parse(kdStock[0].d).cost, 800);
+  const logs = (await call("POST", "/api/sync", { since: 0, branch: "ana" }, tok)).body.changes.filter((x) => x.c === "stockLog").map((x) => JSON.parse(x.d));
+  assert.deepEqual(logs.map((l) => [l.delta, l.note]), [[-2, "Kadıköy şubesine gönderildi"], [-1, "Kadıköy şubesine gönderildi"]]);
+  assert.equal((await call("POST", "/api/transfer", { from: "ana", to: kd, id: "s1", qty: 1 }, st.token)).status, 403);
+  // Şube silme: kaydı varsa olmaz, merkez hiç silinmez; ad değişir
+  assert.equal((await call("DELETE", `/api/branches/${kd}`, null, tok)).status, 400);
+  assert.equal((await call("DELETE", "/api/branches/ana", null, tok)).status, 400);
+  assert.equal((await call("POST", `/api/branches/${kd}`, { name: "Kadıköy Şube" }, tok)).status, 200);
+  const bos = (await call("POST", "/api/branches", { name: "Boş" }, tok)).body.branch.id;
+  assert.equal((await call("DELETE", `/api/branches/${bos}`, null, tok)).status, 200);
+  assert.deepEqual((await call("GET", "/api/branches", null, tok)).body.branches.map((b) => b.name), ["Merkez", "Kadıköy Şube"]);
+  ok("şubeler, çalışan şubeleri, toplu özet, transfer");
+}
+
+// Var olan veritabanının şubelere taşınması (migrate-0003); eski şema dosyası verilirse (ESKI_SEMA=...)
+if (process.env.ESKI_SEMA) {
+  const { DatabaseSync } = await import("node:sqlite");
+  const { readFileSync } = await import("node:fs");
+  const db = new DatabaseSync(":memory:");
+  db.exec(readFileSync(process.env.ESKI_SEMA, "utf8"));
+  db.exec("INSERT INTO shops VALUES ('d1', 'Eski', 1); INSERT INTO meta VALUES ('d1', 2);");
+  db.exec("INSERT INTO users (id, shop_id, email, role, created) VALUES ('u1', 'd1', 'e@x.co', 'owner', 1)");
+  db.exec("INSERT INTO records (shop_id, coll, id, data, deleted, seq, updated_at) VALUES ('d1', 'repairs', 'r1', '{}', 0, 1, 1), ('d1', 'tx', 't1', '{}', 0, 2, 1)");
+  db.exec(readFileSync(new URL("./migrate-0003-subeler.sql", import.meta.url), "utf8"));
+  assert.deepEqual(db.prepare("SELECT branch, id FROM records ORDER BY seq").all().map((x) => [x.branch, x.id]), [["ana", "r1"], ["ana", "t1"]]);
+  assert.deepEqual(db.prepare("SELECT shop_id, id, name FROM branches").all().map((x) => ({ ...x })), [{ shop_id: "d1", id: "ana", name: "Merkez" }]);
+  assert.equal(db.prepare("SELECT branches FROM users").get().branches, "");
+  ok("eski veritabanının taşınması");
+}
 
 // Mail gönderilemezse kayıt hata verir (gerçek ortamda anahtar yoksa)
 const env2 = { DB: fakeD1() };

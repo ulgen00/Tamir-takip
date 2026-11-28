@@ -94,7 +94,7 @@ fun today(): String = LocalDate.now().toString()
  * Kayıtlar: telefonda tek bir JSON dosyası. Biçim web sürümündeki
  * "tamir-defteri-v1" ile aynıdır; yedek dosyaları iki yönde de kullanılabilir.
  */
-class Store(private val file: File?) {
+class Store(var file: File?) {
     val repairs = mutableStateListOf<Repair>()
     val tx = mutableStateListOf<Tx>()
     /** Alım-satım telefonları */
@@ -106,9 +106,10 @@ class Store(private val file: File?) {
     /** IMEI'nin ilk 8 hanesi -> bu dükkanda kaydedilen model adı */
     val tac = mutableStateMapOf<String, String>()
 
+    /** Dosyadan okur; dosya yoksa boş başlar (şube değişince önceki şubenin kayıtları kalmasın) */
     fun load() {
         val f = file ?: return
-        if (f.exists()) runCatching { fromJson(f.readText()) }
+        runCatching { fromJson(if (f.exists()) f.readText() else "{}") }
     }
 
     /** Her kayıttan sonra çağrılır (online eşitlemeyi tetikler) */
