@@ -35,8 +35,8 @@ android {
         applicationId = "com.cepatolyesi.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 28
-        versionName = "4.7"
+        versionCode = 29
+        versionName = "4.8"
         // Telefon işlemcileri (x86 yalnızca emülatörde kullanılır; çıkarınca APK yarıya iner)
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }

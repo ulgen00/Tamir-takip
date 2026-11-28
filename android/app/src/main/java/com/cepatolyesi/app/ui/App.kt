@@ -11,6 +11,11 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
@@ -133,11 +138,24 @@ fun AppRoot(vm: AppViewModel, dark: Boolean) {
                 )
             },
             bottomBar = {
-                if (!drawerMode) NavigationBar(containerColor = c.surf) {
+                // Alt çubuk: ekranın altına yapışık değil, kenarlardan boşluklu yuvarlak bir kutu
+                if (!drawerMode) Box(Modifier.background(c.bg).navigationBarsPadding().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 10.dp)) {
+                  val pill = RoundedCornerShape(28.dp)
+                  // Kendi sekme düğmelerimiz: 7 sekme dar ekrana da sığsın (vurgu ve yazı kesilmesin)
+                  Row(Modifier.fillMaxWidth().shadow(6.dp, pill).clip(pill).border(1.dp, c.line, pill).background(c.surf).padding(horizontal = 6.dp, vertical = 6.dp),
+                      horizontalArrangement = Arrangement.SpaceEvenly) {
                     tabs.forEach { t ->
-                        NavigationBarItem(selected = tab == t, onClick = { tab = t }, icon = { Icon(t.icon, null) }, label = { Text(t.short) },
-                            colors = NavigationBarItemDefaults.colors(selectedIconColor = c.acc, selectedTextColor = c.acc, indicatorColor = c.st[1].second, unselectedIconColor = c.mut, unselectedTextColor = c.mut))
+                        val on = tab == t
+                        Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable(role = androidx.compose.ui.semantics.Role.Tab) { tab = t }.padding(vertical = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(Modifier.width(44.dp).height(30.dp).background(if (on) c.st[1].second else c.surf, RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) {
+                                Icon(t.icon, null, tint = if (on) c.acc else c.mut, modifier = Modifier.size(22.dp))
+                            }
+                            Text(t.short, maxLines = 1, softWrap = false, fontSize = 11.sp, color = if (on) c.acc else c.mut,
+                                fontWeight = if (on) FontWeight.Bold else null, modifier = Modifier.padding(top = 2.dp))
+                        }
                     }
+                  }
                 }
             },
             floatingActionButton = {
