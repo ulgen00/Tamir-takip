@@ -77,6 +77,21 @@ class LabelTest {
         File("build/ekranlar/$name.png").outputStream().use { big.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
+    /** Varsayılan etikette ekran kilidi: desen çizim, PIN/şifre yazı; kilit yoksa alan boş */
+    @Test fun lockOnLabel() {
+        val cfg = PrinterCfg(ip = "127.0.0.1", widthMm = 60, heightMm = 30)
+        fun area(b: Bitmap): Int { var n = 0; for (y in 75 until 160) for (x in 376 until 466) if (b.getPixel(x, y) == Color.BLACK) n++; return n }   // 47-58.5 mm, 9.3-20 mm
+        val none = decodeTspl(LabelPrinter.tspl(LabelPrinter.render(sample, cfg), cfg))
+        assertEquals(0, area(none))
+        val pat = decodeTspl(LabelPrinter.tspl(LabelPrinter.render(sample.copy(lockType = "desen", lock = "12369"), cfg), cfg))
+        assertTrue(area(pat) > 300); savePng(pat, "92-etiket-desen")
+        assertEquals("ABQ7XZ", readBarcode(pat))
+        val pin = decodeTspl(LabelPrinter.tspl(LabelPrinter.render(sample.copy(lockType = "pin", lock = "482916"), cfg), cfg))
+        assertTrue(area(pin) > 100); savePng(pin, "93-etiket-pin")
+        val pw = decodeTspl(LabelPrinter.tspl(LabelPrinter.render(sample.copy(lockType = "sifre", lock = "Kedi.2024!"), cfg), cfg))
+        savePng(pw, "94-etiket-sifre")
+    }
+
     @Test fun renderAndSend() = runBlocking {
         val cfg = PrinterCfg(ip = "127.0.0.1", widthMm = 60, heightMm = 30)
         val (port, result) = fakePrinter()

@@ -53,12 +53,26 @@ kesin kayıt değildir.
 
 ## Android uygulaması (APK)
 
-`android/` klasöründe Kotlin + Jetpack Compose ile yazılmış **yerel** Android uygulaması var (sürüm 2.9).
+`android/` klasöründe Kotlin + Jetpack Compose ile yazılmış **yerel** Android uygulaması var (sürüm 3.4).
 Siteye bağlı değildir; internetsiz çalışır (internet yalnızca e-Devlet IMEI sorgusu için gerekir).
 Geliştirmeye bu uygulama üzerinden devam ediliyor; iPhone için web sürümü (`index.html`) kullanılmaya devam ediyor.
 
 - Hazır APK: `apk/cep-atolyesi.apk` (Pages açıksa: `https://ulgen00.github.io/Tamir-takip/apk/cep-atolyesi.apk`)
-- Sayfalar: Tamir, Kasa, Özet, IMEI Sorgula, Ayarlar. Dükkan adı (sol üst ve etiketteki {dukkan}) Ayarlar’dan değişir. Soldan menü ya da alt çubuk (Ayarlar'dan), güneş/ay ile tema.
+- Sayfalar: Tamir, Alım-Satım, Stok, Kasa, Özet, IMEI Sorgula, Ayarlar. Dükkan adı (sol üst ve etiketteki {dukkan}) Ayarlar’dan değişir. Soldan menü ya da alt çubuk (Ayarlar'dan), güneş/ay ile tema.
+- Alım-Satım: ikinci el telefon alışı (model, IMEI ile model ve e-Devlet kaydı, özellikler, kondisyon, alış fiyatı,
+  satan kişi, telefonu, TC kimlik no) Kasa'ya "Telefon alışı" gideri olarak yazılır; satış (fiyat, alan kişi, garanti)
+  "Telefon satışı" geliri olarak yazılır ve kâr hesaplanır; satış geri alınabilir. e-Devlet kaydı sorunluysa uyarır.
+  Stok ve aylık satış kârı Özet'te görünür (`ui/PhoneScreens.kt`, `Store.buyPhone/sellPhone/undoSale`).
+- Ekran kilidi (cihaz formu): Yok / PIN / Şifre / Desen. Desen 3×3 alanda parmakla çizilir ya da noktalara sırayla
+  dokunularak girilir (1-9 olarak saklanır). Kartta görünür; hazır etikette sağda basılır: desen küçük 3×3 çizim
+  (başlangıç noktası halkalı), PIN/şifre yazı olarak. Tasarımda "+ Kilit" öğesi ve `{sifre}` alanı var (`ui/LockInput.kt`).
+- Stok: tamir parçaları ve satış ürünleri (aksesuar vb.); adet −/+, uyarı adedine inince "Az kaldı", arama ve
+  Azalanlar süzgeci. Yeni kalemin alışı Kasa'ya "Parça"/"Aksesuar alışı" gideri, satış ürünü satışı "Aksesuar satışı"
+  geliri olarak yazılır. Alım-Satım'daki stoktaki telefonlar da satış ürünlerinde görünür. İki bölüm açıksa ikisi
+  tek Stok sekmesinde, biri açıksa yalnızca onun stoğu görünür (`ui/StockScreens.kt`).
+- Bölümler (Ayarlar): teknik servis ve alım-satım birlikte, yalnızca teknik servis (Alım-Satım gizlenir) ya da
+  yalnızca alım-satım (Tamir gizlenir, uygulama Alım-Satım ile açılır). Kapalı bölümün Özet kartı ve Kasa
+  kategorileri de gizlenir; kayıtlar silinmez.
 - Renk paleti (Ayarlar): Kahve, Okyanus, Orman, Lavanta, Bordo, Gece ya da kaydırıcıyla özel ton; açık ve koyu temada.
   Yazı ve vurgu renkleri her tonda okunabilir kontrasta (WCAG) ayarlanır (`ui/Theme.kt`).
 - IMEI: yazınca/yapıştırınca marka/model (önce dükkanın kendi kayıtları, sonra uygulama içindeki `tac/`

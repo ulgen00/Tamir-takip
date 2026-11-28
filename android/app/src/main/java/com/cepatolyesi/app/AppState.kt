@@ -15,6 +15,8 @@ import java.time.YearMonth
 
 enum class ThemeMode { AUTO, LIGHT, DARK }
 enum class NavMode { DRAWER, BOTTOM }
+/** Hangi bölümler açık: ikisi, yalnızca teknik servis (tamir), yalnızca alım-satım */
+enum class ShopMode { BOTH, TECH, SALES }
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     val store = Store(File(app.filesDir, "tamir-defteri.json")).also { it.load() }
@@ -25,6 +27,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var nav by mutableStateOf(runCatching { NavMode.valueOf(prefs.getString("gezinme", "DRAWER")!!) }.getOrDefault(NavMode.DRAWER))
         private set
+    var mode by mutableStateOf(runCatching { ShopMode.valueOf(prefs.getString("bolumler", "BOTH")!!) }.getOrDefault(ShopMode.BOTH))
+        private set
+    fun updateMode(m: ShopMode) { mode = m; prefs.edit().putString("bolumler", m.name).apply() }
+    val showTech get() = mode != ShopMode.SALES
+    val showSales get() = mode != ShopMode.TECH
     // ---- Google Drive yedek durumu (günlük görev de aynı ayarları yazar; değişince ekran güncellenir) ----
     private val drivePrefs = DriveBackup.prefs(app)
     var driveEmail by mutableStateOf(drivePrefs.getString("eposta", null)); private set

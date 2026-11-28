@@ -123,7 +123,7 @@ class ScreensTest {
         val vm = androidx.lifecycle.ViewModelProvider(rule.activity)[AppViewModel::class.java]
         rule.runOnUiThread { vm.updateNav(NavMode.DRAWER) }
         fun back() { rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }; rule.waitForIdle() }
-        for (t in listOf("Kasa", "Özet", "IMEI Sorgula", "Ayarlar")) {
+        for (t in listOf("Alım-Satım", "Kasa", "Özet", "IMEI Sorgula", "Ayarlar")) {
             rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText(t).performClick(); rule.waitForIdle()
             back()
             rule.onNodeWithText("Tamire gelen cihazlar").assertExists()   // Tamir'e döndü
