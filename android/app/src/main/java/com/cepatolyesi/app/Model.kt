@@ -39,7 +39,18 @@ data class Repair(
     val id: String, val date: String, val name: String, val phone: String, val model: String,
     val issue: String, val imei: String, val sup: String, val price: Double, val cost: Double,
     val st: Int, val edv: Edv?,
+    /** Ekran kilidi: "" yok, "pin", "sifre", "desen"; lock: PIN/şifre metni ya da desen noktaları (1-9 sırasıyla, ör. "12369") */
+    val lockType: String = "", val lock: String = "",
 )
+
+val LOCK_TYPES = listOf("" to "Yok", "pin" to "PIN", "sifre" to "Şifre", "desen" to "Desen")
+/** Etikette/özette okunur kilit bilgisi: "PIN 1234", "Desen 1-2-3-6-9" */
+fun lockText(type: String, v: String): String = when {
+    type.isEmpty() || v.isEmpty() -> ""
+    type == "desen" -> "Desen " + v.toList().joinToString("-")
+    type == "pin" -> "PIN $v"
+    else -> "Şifre $v"
+}
 
 /**
  * Alım-satım: dükkana alınan (ikinci el) telefon. Satılınca sold=true ve satış bilgileri dolar.
@@ -193,6 +204,7 @@ class Store(private val file: File?) {
         fun Repair.toJson() = JSONObject().apply {
             put("id", id); put("date", date); put("name", name); put("phone", phone); put("model", model)
             put("issue", issue); put("imei", imei); put("sup", sup); put("price", price); put("cost", cost); put("st", st)
+            if (lockType.isNotEmpty()) { put("lockType", lockType); put("lock", lock) }
             edv?.let { e -> put("edv", JSONObject().apply {
                 put("imei", e.imei); put("durum", e.durum); put("sinif", e.sinif); put("kaynak", e.kaynak); put("tarih", e.tarih); put("model", e.model)
             }) }
@@ -231,6 +243,7 @@ class Store(private val file: File?) {
             price = o.optDouble("price", 0.0).let { if (it.isNaN()) 0.0 else it },
             cost = o.optDouble("cost", 0.0).let { if (it.isNaN()) 0.0 else it },
             st = o.optInt("st", 0).coerceIn(0, STATUSES.lastIndex),
+            lockType = o.optString("lockType").takeIf { t -> LOCK_TYPES.any { it.first == t } } ?: "", lock = o.optString("lock"),
             edv = o.optJSONObject("edv")?.let { e ->
                 Edv(e.optString("imei"), e.optString("durum"), e.optString("sinif", "bilinmiyor"), e.optString("kaynak"), e.optString("tarih"), e.optString("model"))
             },

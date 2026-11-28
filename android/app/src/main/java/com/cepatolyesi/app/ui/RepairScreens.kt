@@ -60,6 +60,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.cepatolyesi.app.AppViewModel
+import com.cepatolyesi.app.lockText
 import com.cepatolyesi.app.ImeiState
 import com.cepatolyesi.app.Repair
 import com.cepatolyesi.app.STATUSES
@@ -109,6 +110,7 @@ private fun RepairCard(r: Repair, onClick: () -> Unit) {
         }
         Text(r.name + if (r.phone.isNotBlank()) " · " + fmtPhone(r.phone) else "", style = mutStyle)
         if (r.issue.isNotBlank()) Text(r.issue, style = mutStyle)
+        if (r.lock.isNotEmpty()) Text(lockText(r.lockType, r.lock), style = mutStyle)
         if (r.imei.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
             Text("IMEI ${r.imei}", style = mutStyle); r.edv?.let { Spacer(Modifier.padding(start = 6.dp)); EdvPill(it) }
         }
@@ -134,6 +136,10 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
     var cost by remember { mutableStateOf(amountText(old?.cost ?: 0.0)) }
     var sup by remember { mutableStateOf(old?.sup ?: "") }
     var status by remember { mutableStateOf(old?.st ?: 0) }
+    var lockType by remember { mutableStateOf(old?.lockType ?: "") }
+    var lockPin by remember { mutableStateOf(if (old?.lockType == "pin") old.lock else "") }
+    var lockPass by remember { mutableStateOf(if (old?.lockType == "sifre") old.lock else "") }
+    var lockPat by remember { mutableStateOf(if (old?.lockType == "desen") old.lock else "") }
     var ask by remember { mutableStateOf<Triple<String, () -> Unit, (() -> Unit)?>?>(null) }
     val scope = rememberCoroutineScope()
     val imei = remember {
@@ -150,7 +156,8 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
         id = recId, date = old?.date ?: today(), name = name.trim(), phone = phone.text.trim(), model = model.trim(),
         issue = issue.trim(), imei = imei.imei, sup = sup.trim(), price = parseAmount(price), cost = parseAmount(cost),
         st = status, edv = imei.edvFor(imei.imei) ?: old?.edv?.takeIf { it.imei == imei.imei },
-    )
+        lockType = lockType, lock = when (lockType) { "pin" -> lockPin.trim(); "sifre" -> lockPass; "desen" -> lockPat; else -> "" },
+    ).let { if (it.lock.isEmpty()) it.copy(lockType = "") else it }
     fun validate(): Boolean {
         val bad = when {
             name.isBlank() -> "Müşteri adını yazın." to fName
@@ -188,6 +195,8 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
             OutlinedTextField(model, { model = it }, Modifier.fillMaxWidth().focusRequester(fModel), singleLine = true, colors = fieldColors(), placeholder = { Text("Örn. Samsung A54") })
             Label("IMEI")
             ImeiBlock(imei)
+            Label("Ekran kilidi")
+            LockField(lockType, { lockType = it }, lockPin, { lockPin = it }, lockPass, { lockPass = it }, lockPat, { lockPat = it })
             Label("Arıza / yapılacak iş")
             OutlinedTextField(issue, { issue = it }, Modifier.fillMaxWidth(), minLines = 2, colors = fieldColors(),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))

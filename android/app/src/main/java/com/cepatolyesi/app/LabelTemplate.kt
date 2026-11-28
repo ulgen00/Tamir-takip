@@ -49,6 +49,7 @@ data class LabelTemplate(val items: List<LabelItem>) {
         val FIELDS = listOf(
             "Dükkan" to "{dukkan}", "Müşteri" to "{ad}", "Telefon" to "{telefon}", "Model" to "{model}", "Arıza" to "{ariza}", "IMEI" to "{imei}",
             "Tarih" to "{tarih}", "Kayıt no" to "{kayitno}", "Ücret" to "{ucret}", "Durum" to "{durum}", "Toptancı" to "{toptanci}",
+            "Kilit" to "{sifre}",
         )
 
         fun fromJson(s: String): LabelTemplate {
@@ -92,6 +93,7 @@ data class LabelTemplate(val items: List<LabelItem>) {
                 "{ad}" to r.name, "{telefon}" to fmtPhone(r.phone), "{model}" to r.model, "{ariza}" to r.issue.replace('\n', ' '),
                 "{imei}" to r.imei, "{tarih}" to dfmt(r.date), "{kayitno}" to LabelPrinter.jobNo(r.id),
                 "{ucret}" to if (r.price > 0) money(r.price) else "", "{durum}" to statusName(r.st), "{toptanci}" to r.sup,
+                "{sifre}" to lockText(r.lockType, r.lock),
             )
             var s = text
             v.forEach { (k, x) -> s = s.replace(k, x) }
