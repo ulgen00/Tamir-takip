@@ -35,8 +35,8 @@ android {
         applicationId = "com.cepatolyesi.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 24
-        versionName = "4.3"
+        versionCode = 25
+        versionName = "4.4"
         // Telefon işlemcileri (x86 yalnızca emülatörde kullanılır; çıkarınca APK yarıya iner)
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
@@ -101,10 +101,6 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:$camerax")
     implementation("androidx.camera:camera-view:$camerax")
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
-    // Google Drive yedek: Google hesabı izni (drive.file), günlük görev
-    implementation("com.google.android.gms:play-services-auth:21.3.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
-    implementation("androidx.work:work-runtime-ktx:2.10.0")
     // Etiketteki kayıt numarası barkodu (Code128) için
     implementation("com.google.zxing:core:3.5.3")
 
@@ -112,8 +108,6 @@ dependencies {
     testImplementation("org.json:json:20240303")
     // Ekran testleri: uygulama bilgisayarda Android taklidiyle (Robolectric) çalıştırılıp ekran görüntüsü alınır
     testImplementation("org.robolectric:robolectric:4.14.1")
-    testImplementation("androidx.work:work-testing:2.10.0")
-    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     testImplementation("io.github.takahirom.roborazzi:roborazzi:1.39.0")
     testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.39.0")
     testImplementation(composeBom)

@@ -184,40 +184,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     val showTech get() = mode != ShopMode.SALES
     val showSales get() = mode != ShopMode.TECH
-    // ---- Google Drive yedek durumu (günlük görev de aynı ayarları yazar; değişince ekran güncellenir) ----
-    private val drivePrefs = DriveBackup.prefs(app)
-    var driveEmail by mutableStateOf(drivePrefs.getString("eposta", null)); private set
-    var driveAuto by mutableStateOf(drivePrefs.getBoolean("oto", true)); private set
-    var driveLast by mutableStateOf(drivePrefs.getLong("son", 0L)); private set
-    var driveStatus by mutableStateOf(drivePrefs.getString("durum", "") ?: ""); private set
-    var driveError by mutableStateOf(drivePrefs.getBoolean("hata", false)); private set
-    /** Drive durumunu ayarlardan yeniden okur (yedek/geri yükleme sonrası ve Ayarlar açılınca) */
-    fun refreshDrive() {
-        val p = drivePrefs
-        driveEmail = p.getString("eposta", null); driveAuto = p.getBoolean("oto", true); driveLast = p.getLong("son", 0L)
-        driveStatus = p.getString("durum", "") ?: ""; driveError = p.getBoolean("hata", false)
+    // Google Drive yedeği kaldırıldı (4.4): eski sürümden kalan günlük görev ve ayarlar bir kez temizlenir
+    init {
+        if (!prefs.getBoolean("drive_temizlendi", false)) {
+            runCatching { (app.getSystemService(Context.JOB_SCHEDULER_SERVICE) as android.app.job.JobScheduler).cancelAll() }
+            runCatching { app.deleteSharedPreferences("drive") }
+            runCatching { app.deleteDatabase("androidx.work.workdb") }
+            prefs.edit().putBoolean("drive_temizlendi", true).apply()
+        }
     }
-    private val driveListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> refreshDrive() }
-    init { drivePrefs.registerOnSharedPreferenceChangeListener(driveListener) }
-    override fun onCleared() { drivePrefs.unregisterOnSharedPreferenceChangeListener(driveListener) }
-
-    fun driveConnected(email: String) {
-        drivePrefs.edit().putString("eposta", email).putBoolean("oto", true).commit()
-        refreshDrive()
-        DriveBackup.schedule(getApplication(), true)
-    }
-    fun driveDisconnect() {
-        drivePrefs.edit().clear().commit()
-        refreshDrive()
-        DriveBackup.schedule(getApplication(), false)
-    }
-    fun driveSetAuto(on: Boolean) {
-        drivePrefs.edit().putBoolean("oto", on).commit()
-        refreshDrive()
-        DriveBackup.schedule(getApplication(), on && driveEmail != null)
-    }
-    /** Drive'dan indirilen yedeği telefondaki kayıtların yerine koyar */
-    fun restoreFrom(json: String) { store.fromJson(json); store.save() }
 
     /** Renk paleti (Ayarlar > Renk paleti): hazır palet kimliği ya da "ozel"; ozel için ton (0-360) */
     var palette by mutableStateOf(prefs.getString("palet", "kahve") ?: "kahve")

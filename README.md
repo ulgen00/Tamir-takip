@@ -102,7 +102,7 @@ Settings > Variables and Secrets):
 
 ## Android uygulaması (APK)
 
-`android/` klasöründe Kotlin + Jetpack Compose ile yazılmış **yerel** Android uygulaması var (sürüm 4.3).
+`android/` klasöründe Kotlin + Jetpack Compose ile yazılmış **yerel** Android uygulaması var (sürüm 4.4).
 Siteye bağlı değildir; internetsiz çalışır (internet yalnızca e-Devlet IMEI sorgusu için gerekir).
 Geliştirmeye bu uygulama üzerinden devam ediliyor; iPhone için web sürümü (`index.html`) kullanılmaya devam ediyor.
 
@@ -139,10 +139,12 @@ Geliştirmeye bu uygulama üzerinden devam ediliyor; iPhone için web sürümü 
   veritabanı), 15 hane olunca e-Devlet kaydı (Worker üzerinden, `X-Cep-Atolyesi: android` başlığıyla).
 - Barkod: CameraX + Google ML Kit (model uygulamanın içinde), kamera ve galeriden fotoğraf.
 - Kayıtlar telefonda tek bir JSON dosyasında; biçim web sürümüyle aynı. Ayarlar > Yedekleme ile dışa/içe aktarılır.
-- Google Drive yedekleme (Ayarlar > Google Drive yedekleme): Google hesabı bağlanır (yalnızca `drive.file` izni:
-  uygulama Drive'da sadece kendi oluşturduğu dosyaları görür), kayıtlar her gün internet varken
-  "Cep Atölyesi Yedekleri" klasörüne yüklenir (aynı gün tekrar yüklenirse o günün dosyası güncellenir,
-  son 30 gün tutulur). "Şimdi yedekle" ve "Drive'dan geri yükle" düğmeleri var (`DriveClient.kt`, `DriveBackup.kt`).
+- Uygulama simgesi (Ayarlar > Uygulama simgesi ve adı): uygulama menüsündeki simge 8 seçenekten biri olur (manifest'te
+  `Simge0`..`Simge7` takma adları; seçilen açılır, diğerleri kapanır, `AppIcons.kt`). Android uygulama menüsündeki adın
+  uygulamadan değiştirilmesine izin vermediği için istenen ad, seçili simgeyle ana ekrana eklenen kısayolda kullanılır.
+  Simge çizimleri Material Icons (Apache-2.0).
+- Google Drive yedeklemesi 4.4'te kaldırıldı (kayıtlar artık online sistemde); eski sürümden kalan günlük görev ilk
+  açılışta iptal edilir. Telefona yedek dosyası kaydetme (Ayarlar > Yedekleme) duruyor.
 - Etiket yazdırma: ağdaki termal etiket yazıcısına (ham TCP 9100; TSPL, ZPL ya da EPL dili Ayarlar'dan seçilir) cihaz formundaki
   "Etiket yazdır" düğmesiyle ya da yeni kayıtta otomatik. Etiket (varsayılan 60x30 mm) uygulamada resim olarak çizilir
   (Türkçe karakterler için) ve BITMAP komutuyla gönderilir: dükkan adı, tarih, müşteri, telefon, model, arıza,
@@ -176,19 +178,3 @@ IMEI'den model, teslim, kasa, sekmeler, tema ve gerçek bir e-Devlet sorgusu.
 `keyPassword` içerir. Dosya yoksa APK hata ayıklama anahtarıyla imzalanır. Güncellemelerin telefona
 kurulabilmesi için hep aynı anahtar kullanılmalı. Simgeler `python3 tools/make_icons.py` ile üretilir.
 
-### Google Drive yedekleme için bir kerelik Google Cloud kaydı
-
-Google, bir Android uygulamasının Drive'a erişebilmesi için uygulama sahibinin Google Cloud'da kayıt yapmasını
-şart koşar. Uygulamaya anahtar ya da kimlik yazmak gerekmez; Google uygulamayı paket adı ve imza parmak izinden tanır.
-
-1. https://console.cloud.google.com adresinde yeni bir proje oluşturun (ör. "Cep Atolyesi").
-2. **APIs & Services > Library** bölümünde **Google Drive API**'yi bulup **Enable** deyin.
-3. **Google Auth Platform** (OAuth izin ekranı) > **Get started**: uygulama adı "Cep Atölyesi", destek e-postası,
-   **Audience: External**, iletişim e-postası; kaydedin.
-4. **Audience** bölümünde ya **Test users** kısmına uygulamayı kullanacak Gmail adreslerini ekleyin (en fazla 100),
-   ya da **Publish app** ile yayına alın. `drive.file` hassas olmayan bir izin olduğu için Google incelemesi gerekmez.
-5. **Clients > Create client**: Application type **Android**, Package name `com.cepatolyesi.app`,
-   SHA-1 `54:F5:8D:FF:06:9C:86:C6:07:2B:A6:81:C3:B3:37:E1:CE:A1:B0:91` (`apk/cep-atolyesi.apk`'nın imzası). Kaydedin.
-
-Kayıttan birkaç dakika sonra Ayarlar > Google Drive yedekleme > **Google hesabını bağla** çalışır. APK başka bir
-anahtarla imzalanırsa SHA-1 değişir ve 5. adımda yeni değer eklenmelidir.
