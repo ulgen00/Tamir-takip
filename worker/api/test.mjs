@@ -243,6 +243,22 @@ if (process.env.ESKI_SEMA) {
   ok("eski veritabanının taşınması");
 }
 
+// Fotoğraflar: yükle, indir, başka dükkan göremez, sil
+{
+  const tok = (await call("POST", "/api/login", { email: "zincir@ornek.com", password: "123456" })).body.token;
+  const img = Buffer.from("sahte-jpeg-" + "x".repeat(5000)).toString("base64");
+  assert.equal((await call("PUT", "/api/photos/abc123", { data: img }, tok)).status, 200);
+  assert.equal((await call("GET", "/api/photos/abc123", null, tok)).body.data, img);
+  const other = (await call("POST", "/api/login", { email: "ahmet@ornek.com", password: "baska123" })).body.token;
+  assert.equal((await call("GET", "/api/photos/abc123", null, other)).status, 404);
+  assert.equal((await call("PUT", "/api/photos/abc123", { data: "a".repeat(1_400_001) }, tok)).status, 400);
+  assert.equal((await call("PUT", "/api/photos/abc123", { data: "<script>" }, tok)).status, 400);
+  assert.equal((await call("GET", "/api/photos/abc123")).status, 401);
+  assert.equal((await call("DELETE", "/api/photos/abc123", null, tok)).status, 200);
+  assert.equal((await call("GET", "/api/photos/abc123", null, tok)).status, 404);
+  ok("fotoğraflar");
+}
+
 // Mail gönderilemezse kayıt hata verir (gerçek ortamda anahtar yoksa)
 const env2 = { DB: fakeD1() };
 const r2 = await worker.fetch(new Request("https://x.test/api/register", { method: "POST", body: JSON.stringify({ shopName: "A", email: "a@ornek.com", password: "123456" }) }), env2);

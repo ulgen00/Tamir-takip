@@ -1,0 +1,176 @@
+package com.cepatolyesi.app
+
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Color
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.time.LocalDate
+import java.time.YearMonth
+
+/** WhatsApp, müşteri geçmişi, kapora, garanti, bekleyen iş uyarıları, raporlar, fotoğraflar */
+@OptIn(ExperimentalRoborazziApi::class)
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w393dp-h852dp-xxhdpi")
+class FeaturesTest {
+    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    private fun shot(n: String) { rule.waitForIdle(); captureScreenRoboImage("build/ekranlar/$n.png") }
+    private fun field(i: Int) = rule.onAllNodes(hasSetTextAction())[i]
+    private fun has(t: String) = rule.onAllNodes(hasText(t)).fetchSemanticsNodes().isNotEmpty()
+    private val vm get() = androidx.lifecycle.ViewModelProvider(rule.activity)[AppViewModel::class.java]
+    private fun repair(id: String, name: String, phone: String = "05321234567", issue: String = "Ekran değişimi") =
+        Repair(id, today(), name, phone, "iPhone 13", issue, "", "", 1500.0, 0.0, 0, null)
+    private fun start(block: Store.() -> Unit = {}) {
+        rule.runOnUiThread { vm.updateNav(NavMode.DRAWER); vm.updateMode(ShopMode.BOTH); vm.store.fromJson("{}"); vm.store.block() }
+        rule.waitForIdle()
+    }
+    private fun lastIntent(): Intent? = shadowOf(rule.activity).nextStartedActivity
+
+    @Test fun whatsappMessages() {
+        assertEquals("905321234567", WhatsApp.number("0532 123 45 67"))
+        assertEquals("905321234567", WhatsApp.number("+90 532 123 4567"))
+        assertEquals("905321234567", WhatsApp.number("5321234567"))
+        assertNull(WhatsApp.number("12345"))
+        val r = repair("ab12cd34", "Ali Veli").copy(deposit = 500.0)
+        val m = WhatsApp.messages(r, "Cep Atölyesi").toMap()
+        assertEquals("Merhaba Ali, iPhone 13 cihazınız hazır. Ödenecek tutar: 1.000 ₺ (kapora düşüldü). Teslim almak için bekliyoruz. Kayıt no: AB12CD34 – Cep Atölyesi".replace("AB12CD34", LabelPrinter.jobNo(r.id)), m["Cihazınız hazır"])
+        assertTrue(m["Teslim alındı"]!!.contains("Alınan kapora: 500 ₺"))
+        assertTrue(m["Fiyat teklifi"]!!.contains("tamir ücreti 1.500 ₺"))
+    }
+
+    @Test fun repairFlow() {
+        start { upsertRepair(repair("h1", "Ayşe Yılmaz", issue = "Batarya")) }
+        // Yeni kayıt: aynı numara → geçmiş ve ad kendiliğinden
+        rule.onNodeWithContentDescription("Yeni kayıt ekle").performClick()
+        field(1).performTextInput("5321234567")
+        rule.waitForIdle()
+        rule.onNodeWithText("Bu numarayla 1 önceki kayıt").assertExists()
+        assertTrue(has("Ayşe Yılmaz"))
+        field(2).performTextInput("iPhone 13")
+        // Alanlar: 0 ad, 1 telefon, 2 model, 3 IMEI, 4 arıza, 5 ücret, 6 parça maliyeti, 7 kapora, 8 garanti
+        field(5).performTextInput("2000"); field(7).performTextInput("500"); field(8).performTextInput("3")
+        rule.onNodeWithText("Kapora kasaya hemen gelir olarak yazılır; teslimde kalan 1.500 ₺ tahsil edilir.").performScrollTo().assertExists()
+        shot("150-kapora-gecmis")
+        rule.onNodeWithText("Kaydet").performScrollTo().performClick(); rule.waitForIdle()
+        val r = vm.store.repairs.first { it.id != "h1" }
+        assertEquals(500.0, r.deposit, 0.0); assertEquals(3, r.warranty); assertEquals(today(), r.stDate)
+        assertEquals(listOf(500.0), vm.store.tx.filter { it.id == depositTxId(r.id) }.map { it.amt })
+        rule.onNodeWithText("Kapora 500 ₺ · Kalan 1.500 ₺").assertExists()
+        rule.runOnUiThread { vm.store.deleteRepair("h1") }; rule.waitForIdle()   // listede yalnızca yeni kayıt kalsın
+
+        // Hazır yapınca WhatsApp sorusu
+        rule.onNodeWithText("Ayşe Yılmaz · 0532 123 45 67").performClick()
+        rule.onNode(hasText("Bekliyor") and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.EditableText)).performScrollTo().performClick()
+        rule.onNodeWithText("Hazır").performClick()
+        rule.onNodeWithText("Kaydet").performScrollTo().performClick()
+        rule.onNodeWithText("Cihaz hazır. Müşteriye WhatsApp ile haber verilsin mi?").assertExists()
+        rule.onNodeWithText("Evet").performClick(); rule.waitForIdle()
+        val wa = lastIntent()!!
+        assertEquals(Intent.ACTION_VIEW, wa.action)
+        assertTrue(wa.dataString!!.startsWith("https://wa.me/905321234567?text=Merhaba%20Ay%C5%9Fe"))
+
+        // WhatsApp menüsü
+        val id = vm.store.repairs.first { it.st == 2 }.id
+        rule.onNodeWithText("2 gündür hazır").assertDoesNotExist()
+        rule.onNodeWithText("Ayşe Yılmaz · 0532 123 45 67").performClick()
+        rule.onNodeWithText("WhatsApp").performScrollTo().performClick(); rule.waitForIdle()
+        shot("151-whatsapp-menu")
+        rule.onNodeWithText("Fiyat teklifi").performClick(); rule.waitForIdle()
+        assertTrue(lastIntent()!!.dataString!!.contains("tamir%20%C3%BCcreti%20"))
+
+        // Teslim: kapora düşülür, garanti başlar
+        rule.onNodeWithText("Teslim et ve tahsil et").performScrollTo().performClick()
+        rule.onNodeWithText("Kapora (500 ₺) düşülerek 1.500 ₺ tahsil edilip kasaya gelir olarak eklensin mi?").assertExists()
+        rule.onNodeWithText("Evet").performClick(); rule.waitForIdle()
+        val d = vm.store.repairs.first { it.id == id }
+        assertEquals(today(), d.doneDate); assertEquals(LocalDate.now().plusMonths(3).toString(), d.warrantyUntil)
+        assertTrue(vm.store.tx.any { it.amt == 1500.0 && it.note.endsWith("(kalan)") })
+
+        // Garantideki cihaz tekrar gelince uyarı
+        rule.onNodeWithContentDescription("Yeni kayıt ekle").performClick()
+        field(1).performTextInput("5321234567"); field(2).performTextInput("iPhone 13"); rule.waitForIdle()
+        assertTrue(rule.onAllNodes(hasText("Garanti kapsamında olabilir:", substring = true)).fetchSemanticsNodes().isNotEmpty())
+        shot("152-garanti-uyari")
+        rule.onNodeWithContentDescription("Kapat").performClick(); rule.waitForIdle()
+
+        // Silinen tamirin kaporası kasadan da silinir
+        rule.runOnUiThread { vm.store.deleteRepair(id) }
+        assertTrue(vm.store.tx.none { it.id == depositTxId(id) })
+    }
+
+    @Test fun alertsAndReports() {
+        val old = LocalDate.now().minusDays(10).toString()
+        start {
+            repairs.add(repair("a1", "Uzun Hazır").copy(st = 2, stDate = old))
+            repairs.add(repair("a2", "Parça Bekleyen").copy(st = 4, stDate = LocalDate.now().minusDays(4).toString()))
+            repairs.add(repair("a3", "Yeni Hazır").copy(st = 2, stDate = today()))
+            repairs.add(repair("a4", "Başka", issue = "Ekran değişimi").copy(by = "usta@ornek.com"))
+            tx.add(Tx("x1", "in", 3000.0, "Tamir", today(), "", ""))
+            tx.add(Tx("x2", "out", 1000.0, "Parça", today(), "", ""))
+            tx.add(Tx("x3", "in", 2000.0, "Tamir", YearMonth.now().minusMonths(1).atDay(5).toString(), "", ""))
+            save()
+        }
+        rule.onNodeWithText("1 cihaz hazır, 7 günden uzun süredir teslim alınmadı").assertExists()
+        rule.onNodeWithText("1 cihaz 3 günden uzun süredir parça bekliyor").assertExists()
+        rule.onNodeWithText("10 gündür hazır").assertExists()
+        shot("153-uyarilar")
+        rule.onNodeWithText("1 cihaz hazır, 7 günden uzun süredir teslim alınmadı").performClick(); rule.waitForIdle()
+        assertTrue(has("Uzun Hazır · 0532 123 45 67")); assertTrue(!has("Yeni Hazır · 0532 123 45 67"))
+
+        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Özet").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Son 6 ay").performScrollTo().assertExists()
+        rule.onNodeWithText("Bu ay net: 2.000 ₺").assertExists()
+        rule.onNodeWithText("En çok gelen arızalar").performScrollTo()
+        rule.onNodeWithText("Ekran değişimi").assertExists(); rule.onNodeWithText("4 kez").assertExists()
+        shot("154-raporlar")
+    }
+
+    @Test fun photos() {
+        val owner = TestServer.owner("Foto Dükkan")
+        val api = Api(TestServer.base)
+        val ps = PhotoStore(File(rule.activity.filesDir, "a").apply { mkdirs() }, rule.activity.getSharedPreferences("foto-a", 0))
+        val bmp = Bitmap.createBitmap(3000, 2000, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.rgb(120, 80, 40)) }
+        val id = ps.save(bmp)
+        assertEquals(1, ps.pendingCount)
+        val saved = android.graphics.BitmapFactory.decodeFile(ps.file(id).path)
+        assertEquals(1280, saved.width)   // uzun kenar 1280'e küçüldü
+        ps.upload(api, owner.token)
+        assertEquals(0, ps.pendingCount)
+        // Başka telefon: telefonda yok, sunucudan iner
+        val other = PhotoStore(File(rule.activity.filesDir, "b").apply { mkdirs() }, rule.activity.getSharedPreferences("foto-b", 0))
+        assertNotNull(other.load(id, api, owner.token)); assertTrue(other.file(id).exists())
+        // Formda küçük resim
+        start { upsertRepair(repair("p1", "Fotolu").copy(photos = listOf(id))) }
+        ps.file(id).copyTo(vm.photos.file(id), overwrite = true)
+        rule.onNodeWithText("Fotolu · 0532 123 45 67").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Galeriden").performScrollTo()   // küçük resimler bu düğmenin hemen üstünde
+        rule.waitUntil(10_000) { rule.onAllNodes(androidx.compose.ui.test.hasContentDescription("Cihaz fotoğrafı")).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("Fotoğraf çek").assertExists(); rule.onNodeWithText("Galeriden").assertExists()
+        shot("155-fotograflar")
+        rule.onNodeWithContentDescription("Cihaz fotoğrafı").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Fotoğrafı sil").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Kaydet").performScrollTo().performClick(); rule.waitForIdle()
+        assertTrue(vm.store.repairs.single().photos.isEmpty())
+    }
+}

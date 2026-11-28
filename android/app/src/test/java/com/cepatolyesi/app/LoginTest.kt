@@ -106,7 +106,8 @@ class LoginTest {
         rule.onNodeWithText("Kasa, Özet ve kârı görme").performScrollTo().performClick()
         shot("117-davet-yetkiler")
         rule.onNodeWithText("Davet et").performClick()
-        rule.waitUntil(30_000) { rule.onAllNodes(hasText("$staff adresine davet gönderildi.", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        runCatching { rule.waitUntil(30_000) { rule.onAllNodes(hasText("$staff adresine davet gönderildi.", substring = true)).fetchSemanticsNodes().isNotEmpty() } }
+            .onFailure { shot("hata-davet"); throw it }
         rule.onNodeWithText("Tamam").performClick(); rule.waitForIdle()
         rule.onNodeWithText("$staff · Davet bekliyor").assertExists()
         rule.onNodeWithText("Hesap").performScrollTo()

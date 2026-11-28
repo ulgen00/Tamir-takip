@@ -1,0 +1,43 @@
+package com.cepatolyesi.app
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+
+/** Müşteriye WhatsApp'ta hazır mesaj: wa.me bağlantısı (WhatsApp yoksa tarayıcıda açılır). Ücret/hesap gerekmez. */
+object WhatsApp {
+    /** 0532 123 45 67 / +90 532… / 532… → 905321234567; anlaşılamazsa null */
+    fun number(phone: String): String? {
+        val d = phone.filter(Char::isDigit)
+        return when {
+            d.length == 11 && d.startsWith("0") -> "90" + d.drop(1)
+            d.length == 10 && d.startsWith("5") -> "90$d"
+            d.length == 12 && d.startsWith("90") -> d
+            d.length in 11..15 && phone.trim().startsWith("+") -> d
+            else -> null
+        }
+    }
+
+    /** Hazır mesajlar: (başlık, metin) */
+    fun messages(r: Repair, shop: String): List<Pair<String, String>> {
+        val ad = r.name.split(" ").firstOrNull()?.ifBlank { null } ?: r.name
+        val no = LabelPrinter.jobNo(r.id)
+        val ucret = if (r.price > 0) money(r.price) else "belirlenince bildirilecek"
+        return listOf(
+            "Teslim alındı" to "Merhaba $ad, ${r.model} cihazınızı teslim aldık. Kayıt no: $no." +
+                (if (r.issue.isNotBlank()) " Yapılacak iş: ${r.issue.replace('\n', ' ')}." else "") +
+                (if (r.deposit > 0) " Alınan kapora: ${money(r.deposit)}." else "") + " – $shop",
+            "Fiyat teklifi" to "Merhaba $ad, ${r.model} cihazınızın tamir ücreti $ucret. Onaylıyor musunuz? Kayıt no: $no – $shop",
+            "Cihazınız hazır" to "Merhaba $ad, ${r.model} cihazınız hazır. " +
+                (if (r.left > 0) "Ödenecek tutar: ${money(r.left)}${if (r.deposit > 0) " (kapora düşüldü)" else ""}. " else "") +
+                "Teslim almak için bekliyoruz. Kayıt no: $no – $shop",
+        )
+    }
+
+    fun open(ctx: Context, phone: String, text: String): Boolean {
+        val n = number(phone) ?: return false
+        return runCatching {
+            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$n?text=" + Uri.encode(text))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.isSuccess
+    }
+}

@@ -80,3 +80,14 @@ CREATE TABLE IF NOT EXISTS codes (
   sent_at INTEGER NOT NULL,
   PRIMARY KEY (email, purpose)
 );
+
+-- Cihaz fotoğrafları (JPEG, base64). Kayıtlarda yalnızca kimlikleri tutulur; resimler ayrı indirilir.
+CREATE TABLE IF NOT EXISTS photos (
+  shop_id TEXT NOT NULL,
+  id TEXT NOT NULL,
+  data TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  created INTEGER NOT NULL,
+  created_by TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY (shop_id, id)
+);

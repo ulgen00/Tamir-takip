@@ -37,7 +37,7 @@ function sameStr(a, b) {                   // sabit sürede karşılaştırma
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization",
 };
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...CORS } });
@@ -480,6 +480,26 @@ async function transfer(req, env, s) {
   return json({ ok: true, from: { id: from.id, qty: item.qty }, to: { id: to.id, itemId: dest.id, qty: dest.qty } });
 }
 
+// ---- Fotoğraflar ----
+const PHOTO_RE = /^[a-z0-9]{6,40}$/;
+const MAX_PHOTO = 1_400_000;   // base64 karakter (~1 MB JPEG)
+async function putPhoto(req, env, s, id) {
+  const b = await body(req);
+  const data = typeof b?.data === "string" ? b.data : "";
+  if (!data || data.length > MAX_PHOTO || !/^[A-Za-z0-9+/=]+$/.test(data.slice(0, 200))) return fail("Geçersiz ya da çok büyük fotoğraf.");
+  await env.DB.prepare(`INSERT INTO photos (shop_id, id, data, size, created, created_by) VALUES (?, ?, ?, ?, ?, ?)
+    ON CONFLICT (shop_id, id) DO UPDATE SET data = excluded.data, size = excluded.size`).bind(s.shop_id, id, data, data.length, now(), s.email).run();
+  return json({ ok: true });
+}
+async function getPhoto(env, s, id) {
+  const r = await env.DB.prepare("SELECT data FROM photos WHERE shop_id = ? AND id = ?").bind(s.shop_id, id).first();
+  return r ? json({ data: r.data }) : fail("Fotoğraf bulunamadı.", 404);
+}
+async function deletePhoto(env, s, id) {
+  await env.DB.prepare("DELETE FROM photos WHERE shop_id = ? AND id = ?").bind(s.shop_id, id).run();
+  return json({ ok: true });
+}
+
 /**
  * Eşitleme. İstek: { since: <son alınan numara>, changes: [{ c: koleksiyon, i: kimlik, d: JSON metni ya da null (silindi) }] }
  * Yanıt: { seq: <yeni son numara>, changes: [{ c, i, d, s }], more: true ise aynı istek tekrar gönderilmeli (kalanlar) }
@@ -541,6 +561,11 @@ export default {
       if ((m = p.match(/^\/api\/branches\/([a-z0-9]{3,24})$/)) && req.method === "DELETE") return await deleteBranch(env, s, m[1]);
       if ((m = p.match(/^\/api\/users\/([0-9a-f]{24})\/branches$/)) && req.method === "POST") return await setUserBranches(req, env, s, m[1]);
       if (p === "/api/summary" && req.method === "GET") return await summary(url, env, s);
+      if ((m = p.match(/^\/api\/photos\/([a-z0-9]{6,40})$/))) {
+        if (req.method === "PUT") return await putPhoto(req, env, s, m[1]);
+        if (req.method === "GET") return await getPhoto(env, s, m[1]);
+        if (req.method === "DELETE") return await deletePhoto(env, s, m[1]);
+      }
       if (p === "/api/transfer" && req.method === "POST") return await transfer(req, env, s);
       return fail("Bulunamadı.", 404);
     } catch (e) {

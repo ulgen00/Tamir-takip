@@ -62,6 +62,15 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.cepatolyesi.app.AppViewModel
+import androidx.compose.ui.unit.sp
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import com.cepatolyesi.app.statusName
+import androidx.compose.runtime.LaunchedEffect
 import com.cepatolyesi.app.lockText
 import com.cepatolyesi.app.ImeiState
 import com.cepatolyesi.app.Repair
@@ -79,8 +88,10 @@ import com.cepatolyesi.app.uid
 @Composable
 fun RepairsScreen(vm: AppViewModel, padding: PaddingValues, onOpen: (String?) -> Unit) {
     val st = vm.store
-    var flt by rememberSaveable { mutableStateOf(-1) }
-    val list = st.repairs.filter { flt == -1 || it.st == flt }.sortedByDescending { it.date }
+    var flt by rememberSaveable { mutableStateOf(-1) }   // -1 hepsi, 0..5 durum, -2 uzun süredir hazır, -3 uzun süredir parça bekliyor
+    val readyLong = st.repairs.filter { it.st == 2 && daysSince(it.stSince) >= READY_DAYS }
+    val partsLong = st.repairs.filter { it.st == 4 && daysSince(it.stSince) >= PARTS_DAYS }
+    val list = when (flt) { -1 -> st.repairs.toList(); -2 -> readyLong; -3 -> partsLong; else -> st.repairs.filter { it.st == flt } }.sortedByDescending { it.date }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = padding.calculateTopPadding() + 6.dp, bottom = padding.calculateBottomPadding() + 96.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item { Text("Tamire gelen cihazlar", style = androidx.compose.material3.MaterialTheme.typography.titleLarge) }
         item {
@@ -89,6 +100,9 @@ fun RepairsScreen(vm: AppViewModel, padding: PaddingValues, onOpen: (String?) ->
                 items(com.cepatolyesi.app.STATUS_ORDER) { i -> FChip("${STATUSES[i]} ${st.repairs.count { it.st == i }}", flt == i) { flt = i } }
             }
         }
+        // Bekleyen iş uyarıları: dokununca yalnızca o cihazlar listelenir
+        if (readyLong.isNotEmpty()) item { AlertCard("${readyLong.size} cihaz hazır, $READY_DAYS günden uzun süredir teslim alınmadı", flt == -2) { flt = if (flt == -2) -1 else -2 } }
+        if (partsLong.isNotEmpty()) item { AlertCard("${partsLong.size} cihaz $PARTS_DAYS günden uzun süredir parça bekliyor", flt == -3) { flt = if (flt == -3) -1 else -3 } }
         if (list.isEmpty()) item {
             Text("Henüz cihaz yok. Sağ alttaki + ile ilk cihazı kaydedin.", style = mutStyle, modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
@@ -104,6 +118,23 @@ fun FChip(text: String, on: Boolean, onClick: () -> Unit) {
         border = FilterChipDefaults.filterChipBorder(enabled = true, selected = on, borderColor = c.line, selectedBorderColor = c.acc))
 }
 
+/** Hazır olup teslim alınmayan / parça bekleyen cihaz için uyarı eşiği (gün) */
+const val READY_DAYS = 7
+const val PARTS_DAYS = 3
+fun daysSince(day: String): Long = runCatching { java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.parse(day), java.time.LocalDate.now()) }.getOrDefault(0)
+
+@Composable
+private fun AlertCard(text: String, on: Boolean, onClick: () -> Unit) {
+    val c = LocalColors.current
+    Row(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+        .background(c.st[4].second).border(if (on) 2.dp else 0.dp, if (on) c.st[4].first else c.st[4].second, androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+        .clickable(onClick = onClick).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Filled.Warning, null, tint = c.st[4].first, modifier = Modifier.padding(end = 10.dp))
+        Text(text, color = c.st[4].first, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        Text(if (on) "Hepsini göster" else "Göster", color = c.st[4].first, fontSize = 13.sp)
+    }
+}
+
 @Composable
 private fun RepairCard(r: Repair, onClick: () -> Unit) {
     AppCard(onClick = onClick) {
@@ -113,6 +144,12 @@ private fun RepairCard(r: Repair, onClick: () -> Unit) {
         Text(r.name + if (r.phone.isNotBlank()) " · " + fmtPhone(r.phone) else "", style = mutStyle)
         if (r.issue.isNotBlank()) Text(r.issue, style = mutStyle)
         if (r.lock.isNotEmpty()) Text(lockText(r.lockType, r.lock), style = mutStyle)
+        if (r.st == 2 || r.st == 4) daysSince(r.stSince).takeIf { it >= 1 }?.let { d ->
+            val late = (r.st == 2 && d >= READY_DAYS) || (r.st == 4 && d >= PARTS_DAYS)
+            Text(if (r.st == 2) "$d gündür hazır" else "$d gündür parça bekliyor", style = mutStyle, color = if (late) LocalColors.current.st[4].first else LocalColors.current.mut)
+        }
+        if (r.deposit > 0 && com.cepatolyesi.app.isOpen(r.st)) Text("Kapora ${money(r.deposit)} · Kalan ${money(r.left)}", style = mutStyle)
+        r.warrantyUntil?.let { u -> if (r.st == 3) Text("Garanti: ${dfmt(u)} tarihine kadar", style = mutStyle) }
         if (r.parts.isNotEmpty()) Text("Parça: " + r.parts.joinToString(", ") { if (it.qty > 1) "${it.name} ×${it.qty}" else it.name }, style = mutStyle)
         if (r.imei.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
             Text("IMEI ${r.imei}", style = mutStyle); r.edv?.let { Spacer(Modifier.padding(start = 6.dp)); EdvPill(it) }
@@ -141,6 +178,10 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
     var fromSup by remember { mutableStateOf(old?.parts.isNullOrEmpty()) }
     var parts by remember { mutableStateOf(old?.parts ?: emptyList()) }
     var status by remember { mutableStateOf(old?.st ?: 0) }
+    var deposit by remember { mutableStateOf(amountText(old?.deposit ?: 0.0)) }
+    var warranty by remember { mutableStateOf(old?.warranty?.takeIf { it > 0 }?.toString() ?: "") }
+    var photos by remember { mutableStateOf(old?.photos ?: emptyList()) }
+    var waMenu by remember { mutableStateOf(false) }
     // Yetkiler: yeni kayıtta ücret yazmak serbest; kayıtlı cihazın ücretini değiştirmek ayrı yetki
     val canEdit = vm.can(com.cepatolyesi.app.Perm.REPAIR_EDIT)
     val canPrice = canEdit && (old == null || vm.can(com.cepatolyesi.app.Perm.REPAIR_PRICE))
@@ -166,6 +207,8 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
         st = status, edv = imei.edvFor(imei.imei) ?: old?.edv?.takeIf { it.imei == imei.imei },
         parts = if (fromSup) emptyList() else parts,
         lockType = lockType, lock = when (lockType) { "pin" -> lockPin.trim(); "sifre" -> lockPass; "desen" -> lockPat; else -> "" },
+        stDate = old?.stDate ?: "", deposit = parseAmount(deposit), warranty = warranty.toIntOrNull() ?: 0, doneDate = old?.doneDate ?: "",
+        by = old?.by ?: (vm.account?.let { it.name.ifBlank { it.email } } ?: ""), photos = photos,
     ).let { if (it.lock.isEmpty()) it.copy(lockType = "") else it }
     fun validate(): Boolean {
         val bad = when {
@@ -201,10 +244,24 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                 singleLine = true, colors = fieldColors(), placeholder = { Text("0532 123 45 67") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
             )
+            // Aynı numarayla önceki kayıtlar; ad boşsa kendiliğinden dolar
+            val history = remember(phone.text, st.repairs.size) { st.historyFor(phone.text, old?.id) }
+            LaunchedEffect(history.firstOrNull()?.id) { if (name.isBlank()) history.firstOrNull()?.name?.takeIf { it.isNotBlank() }?.let { name = it } }
+            if (history.isNotEmpty()) AppCard(Modifier.padding(top = 6.dp)) {
+                Text("Bu numarayla ${history.size} önceki kayıt", fontWeight = FontWeight.Bold)
+                history.take(3).forEach { h ->
+                    Text("${dfmt(h.date)} · ${h.model}" + (if (h.issue.isNotBlank()) " · ${h.issue.lineSequence().first()}" else "") + " · ${statusName(h.st)}", style = mutStyle)
+                }
+                if (history.size > 3) Text("ve ${history.size - 3} kayıt daha", style = mutStyle)
+            }
             Label("Cihaz (marka / model)", true)
             OutlinedTextField(model, { model = it }, Modifier.fillMaxWidth().focusRequester(fModel), singleLine = true, colors = fieldColors(), placeholder = { Text("Örn. Samsung A54") })
             Label("IMEI")
             ImeiBlock(imei)
+            // Aynı cihazın garantisi süren önceki tamiri
+            val wr = st.warrantyFor(Repair(recId, today(), name, phone.text, model, "", imei.imei, "", 0.0, 0.0, 0, null))
+            if (wr != null) Text("Garanti kapsamında olabilir: ${dfmt(wr.doneDate)} tarihinde teslim edilen “${wr.issue.lineSequence().firstOrNull().orEmpty().ifBlank { wr.model }}” (${wr.warranty} ay garanti, ${dfmt(wr.warrantyUntil!!)} tarihine kadar).",
+                color = LocalColors.current.out, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
             Label("Ekran kilidi")
             LockField(lockType, { lockType = it }, lockPin, { lockPin = it }, lockPass, { lockPass = it }, lockPat, { lockPat = it })
             Label("Arıza / yapılacak iş")
@@ -220,6 +277,19 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                     OutlinedTextField(cost, { cost = it }, enabled = canPrice, singleLine = true, colors = fieldColors(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                 }
             }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Label("Kapora (₺)")
+                    OutlinedTextField(deposit, { deposit = it }, enabled = canPrice, singleLine = true, colors = fieldColors(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                }
+                Column(Modifier.weight(1f)) {
+                    Label("Garanti (ay)")
+                    OutlinedTextField(warranty, { warranty = it.filter(Char::isDigit).take(2) }, singleLine = true, colors = fieldColors(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                }
+            }
+            parseAmount(deposit).takeIf { it > 0 }?.let { d ->
+                Text("Kapora kasaya hemen gelir olarak yazılır; teslimde kalan ${money((parseAmount(price) - d).coerceAtLeast(0.0))} tahsil edilir.", style = mutStyle)
+            }
             if (!canPrice) Text("Kayıtlı cihazın ücretini değiştirme yetkiniz yok.", style = mutStyle)
             SupplierToggle(fromSup) { fromSup = it; if (!it && parts.isNotEmpty()) cost = amountText(parts.sumOf { p -> p.qty * p.cost }) }
             if (fromSup) {
@@ -230,6 +300,7 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
             }
             Label("Durum")
             StatusField(status) { status = it }
+            PhotoStrip(vm, photos, canEdit) { photos = it }
 
             if (!canEdit) Text("Cihaz kaydı değiştirme yetkiniz yok; yalnızca görüntüleyebilirsiniz.", color = LocalColors.current.out, modifier = Modifier.padding(top = 12.dp))
             FlowRow(Modifier.padding(top = 16.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -238,7 +309,12 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                         val r = build(); st.upsertRepair(r)
                         // Yeni kayıtta otomatik etiket (Ayarlar'dan açılır); form kapansa da arka planda gönderilir
                         if (old == null && vm.printer.autoPrint) vm.printLabel(r) { msg -> Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show() }
-                        onClose()
+                        // "Hazır"a geçti: müşteriye WhatsApp ile haber verilsin mi?
+                        if (r.st == 2 && old?.st != 2 && com.cepatolyesi.app.WhatsApp.number(r.phone) != null) {
+                            ask = Triple("Cihaz hazır. Müşteriye WhatsApp ile haber verilsin mi?", {
+                                ask = null; com.cepatolyesi.app.WhatsApp.open(ctx, r.phone, com.cepatolyesi.app.WhatsApp.messages(r, vm.shopTitle).last().second); onClose()
+                            }, { ask = null; onClose() })
+                        } else onClose()
                     }
                 }) { Text("Kaydet", fontWeight = FontWeight.Bold) }
                 OutlinedButton(enabled = !printing, onClick = {
@@ -250,13 +326,25 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                 }
                 if (old != null && com.cepatolyesi.app.isOpen(old.st) && vm.can(com.cepatolyesi.app.Perm.REPAIR_DELIVER)) OutlinedButton(onClick = {
                     val r = build()
-                    ask = Triple("${money(r.price)} tahsil edilip kasaya gelir olarak eklensin mi?", {
+                    ask = Triple(if (r.deposit > 0) "Kapora (${money(r.deposit)}) düşülerek ${money(r.left)} tahsil edilip kasaya gelir olarak eklensin mi?"
+                        else "${money(r.price)} tahsil edilip kasaya gelir olarak eklensin mi?", {
                         ask = null; st.deliver(r); onClose()
                     }, { ask = null })
                 }) { Text("Teslim et ve tahsil et") }
                 if (old != null && phone.text.isNotBlank()) OutlinedButton(onClick = {
                     runCatching { ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + phone.text.filter { it.isDigit() || it == '+' }))) }
                 }) { Text("Ara") }
+                if (com.cepatolyesi.app.WhatsApp.number(phone.text) != null) Box {
+                    OutlinedButton(onClick = { waMenu = true }) { Text("WhatsApp") }
+                    androidx.compose.material3.DropdownMenu(waMenu, { waMenu = false }) {
+                        com.cepatolyesi.app.WhatsApp.messages(build(), vm.shopTitle).forEach { (title, text) ->
+                            androidx.compose.material3.DropdownMenuItem(text = { Text(title) }, onClick = {
+                                waMenu = false
+                                if (!com.cepatolyesi.app.WhatsApp.open(ctx, phone.text, text)) ask = Triple("WhatsApp açılamadı.", { ask = null }, null)
+                            })
+                        }
+                    }
+                }
                 if (old != null && vm.can(com.cepatolyesi.app.Perm.REPAIR_DELETE)) OutlinedButton(onClick = {
                     ask = Triple("Bu cihaz kaydı silinsin mi?", { ask = null; st.deleteRepair(old.id); onClose() }, { ask = null })
                 }) { Text("Sil", color = LocalColors.current.out) }

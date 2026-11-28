@@ -74,6 +74,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cepatolyesi.app.AppViewModel
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.cepatolyesi.app.BuildConfigInfo
 import com.cepatolyesi.app.CAT_IN
 import com.cepatolyesi.app.ShopMode
@@ -252,6 +256,13 @@ fun SummaryScreen(vm: AppViewModel, padding: PaddingValues) {
                 Text("Satış kârı ${money(k)}", color = if (k >= 0) c.inc else c.out, fontWeight = FontWeight.Bold)
                 Text("Stokta ${stock.size} telefon · alış değeri ${money(stock.sumOf { it.buyPrice })}", style = mutStyle)
             }
+        }
+        // Raporlar
+        item { MonthlyChart(vm) }
+        item { TopList("En çok gelen arızalar", vm.store.repairs.filter { inMonth(it.date, vm.month) }.map { it.issue.lineSequence().firstOrNull().orEmpty().trim() }) }
+        item { TopList("En çok gelen modeller", vm.store.repairs.filter { inMonth(it.date, vm.month) }.map { it.model.trim() }) }
+        if (vm.account != null) item {
+            TopList("Çalışanlara göre cihaz kaydı", vm.store.repairs.filter { inMonth(it.date, vm.month) }.map { it.by.ifBlank { "Belirtilmemiş" } }, unit = "cihaz", groupCase = false)
         }
         item {
             AppCard {
@@ -628,6 +639,61 @@ private fun AllBranchesCard(vm: AppViewModel) {
                 Text(money(inc - exp), fontWeight = FontWeight.Bold, fontSize = 18.sp, color = if (inc - exp >= 0) c.inc else c.out)
             }
             Text("Telefondaki değişiklikler eşitlendikten sonra burada görünür.", style = mutStyle, modifier = Modifier.padding(top = 6.dp))
+        }
+    }
+}
+
+/** Son 6 ayın gelir ve gideri (sütun grafik); seçili ay vurgulu */
+@Composable
+private fun MonthlyChart(vm: AppViewModel) {
+    val c = LocalColors.current
+    val months = (5 downTo 0).map { vm.month.minusMonths(it.toLong()) }
+    val data = months.map { m -> val t = vm.store.tx.filter { inMonth(it.date, m) }; Triple(m, t.filter { it.type == "in" }.sumOf { it.amt }, t.filter { it.type == "out" }.sumOf { it.amt }) }
+    val max = data.maxOf { maxOf(it.second, it.third) }.coerceAtLeast(1.0)
+    val tr = java.util.Locale("tr", "TR")
+    AppCard {
+        Text("Son 6 ay", fontWeight = FontWeight.Bold)
+        Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(10.dp).background(c.inc, androidx.compose.foundation.shape.RoundedCornerShape(2.dp))); Text(" Gelir   ", style = mutStyle)
+            Box(Modifier.size(10.dp).background(c.out, androidx.compose.foundation.shape.RoundedCornerShape(2.dp))); Text(" Gider", style = mutStyle)
+        }
+        Row(Modifier.fillMaxWidth().height(150.dp).padding(top = 10.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Bottom) {
+            data.forEach { (m, inc, out) ->
+                val sel = m == vm.month
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f).semantics(mergeDescendants = true) {
+                    contentDescription = "${m.month.getDisplayName(java.time.format.TextStyle.FULL, tr)}: gelir ${money(inc)}, gider ${money(out)}"
+                }) {
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Box(Modifier.width(12.dp).fillMaxHeight((inc / max).toFloat().coerceAtLeast(0.01f)).background(c.inc.copy(alpha = if (sel) 1f else 0.6f), androidx.compose.foundation.shape.RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp)))
+                        Box(Modifier.width(12.dp).fillMaxHeight((out / max).toFloat().coerceAtLeast(0.01f)).background(c.out.copy(alpha = if (sel) 1f else 0.6f), androidx.compose.foundation.shape.RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp)))
+                    }
+                    Text(m.month.getDisplayName(java.time.format.TextStyle.SHORT, tr), fontSize = 12.sp, fontWeight = if (sel) FontWeight.Bold else null, color = if (sel) c.acc else c.mut, modifier = Modifier.padding(top = 4.dp))
+                }
+            }
+        }
+        val cur = data.last()
+        Text("Bu ay net: ${money(cur.second - cur.third)}", style = mutStyle, modifier = Modifier.padding(top = 6.dp))
+    }
+}
+
+/** Seçili ayda en sık geçen değerler (ilk 5) */
+@Composable
+private fun TopList(title: String, values: List<String>, unit: String = "kez", groupCase: Boolean = true) {
+    val c = LocalColors.current
+    val groups = values.filter { it.isNotBlank() }.groupBy { if (groupCase) it.lowercase(java.util.Locale("tr", "TR")) else it }
+        .map { (_, v) -> v.groupingBy { it }.eachCount().maxBy { it.value }.key to v.size }.sortedByDescending { it.second }
+    AppCard {
+        Text(title, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 4.dp))
+        if (groups.isEmpty()) Text("Bu ay kayıt yok.", style = mutStyle)
+        val top = groups.firstOrNull()?.second ?: 1
+        groups.take(5).forEach { (name, n) ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(name, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Box(Modifier.padding(top = 2.dp).fillMaxWidth(n.toFloat() / top).height(5.dp).background(c.acc.copy(alpha = 0.5f), androidx.compose.foundation.shape.RoundedCornerShape(3.dp)))
+                }
+                Text("$n $unit", style = mutStyle, modifier = Modifier.padding(start = 10.dp))
+            }
         }
     }
 }
