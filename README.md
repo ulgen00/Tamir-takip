@@ -102,7 +102,7 @@ Settings > Variables and Secrets):
 
 ## Android uygulaması (APK)
 
-`android/` klasöründe Kotlin + Jetpack Compose ile yazılmış **yerel** Android uygulaması var (sürüm 4.4).
+`android/` klasöründe Kotlin + Jetpack Compose ile yazılmış **yerel** Android uygulaması var (sürüm 4.5).
 Siteye bağlı değildir; internetsiz çalışır (internet yalnızca e-Devlet IMEI sorgusu için gerekir).
 Geliştirmeye bu uygulama üzerinden devam ediliyor; iPhone için web sürümü (`index.html`) kullanılmaya devam ediyor.
 
@@ -139,7 +139,7 @@ Geliştirmeye bu uygulama üzerinden devam ediliyor; iPhone için web sürümü 
   veritabanı), 15 hane olunca e-Devlet kaydı (Worker üzerinden, `X-Cep-Atolyesi: android` başlığıyla).
 - Barkod: CameraX + Google ML Kit (model uygulamanın içinde), kamera ve galeriden fotoğraf.
 - Kayıtlar telefonda tek bir JSON dosyasında; biçim web sürümüyle aynı. Ayarlar > Yedekleme ile dışa/içe aktarılır.
-- Uygulama simgesi (Ayarlar > Uygulama simgesi ve adı): uygulama menüsündeki simge 8 seçenekten biri olur (manifest'te
+- Uygulama simgesi (Ayarlar > Uygulama ayarları > Uygulama simgesi ve adı; aynı satırda renk paleti ve sekmelerin yeri): uygulama menüsündeki simge 8 seçenekten biri olur (manifest'te
   `Simge0`..`Simge7` takma adları; seçilen açılır, diğerleri kapanır, `AppIcons.kt`). Android uygulama menüsündeki adın
   uygulamadan değiştirilmesine izin vermediği için istenen ad, seçili simgeyle ana ekrana eklenen kısayolda kullanılır.
   Simge çizimleri Material Icons (Apache-2.0).

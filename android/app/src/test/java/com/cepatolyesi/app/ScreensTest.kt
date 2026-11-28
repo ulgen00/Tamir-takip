@@ -174,7 +174,8 @@ class ScreensTest {
         rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("IMEI Sorgula").performClick(); shot("15-imei-sorgula")
         rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Ayarlar").performClick(); shot("16-ayarlar")
 
-        rule.onNodeWithText("Alt çubuk").performClick(); shot("17-alt-cubuk")
+        rule.onNodeWithText("Uygulama ayarları").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Alt çubuk").performScrollTo().performClick(); shot("17-alt-cubuk")
         rule.onNodeWithContentDescription("Koyu tema").performClick(); shot("18-koyu-tema")
     }
 

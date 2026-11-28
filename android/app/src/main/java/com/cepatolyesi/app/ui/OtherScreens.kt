@@ -24,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
@@ -302,19 +303,22 @@ fun SettingsScreen(vm: AppViewModel, padding: PaddingValues) {
         Text("Sol üstte ve etiketlerde görünür. Boş bırakılırsa “$DEFAULT_SHOP” yazar.", style = mutStyle)
         OutlinedTextField(vm.shopName, { vm.updateShopName(it.take(40)) }, Modifier.fillMaxWidth(), singleLine = true, colors = fieldColors(),
             placeholder = { Text(DEFAULT_SHOP) }, keyboardOptions = KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Words))
-        PaletteSection(vm)
+        // Görünüm ayarları tek satırda: renk paleti, sekmelerin yeri, uygulama simgesi
+        ExpandRow("Uygulama ayarları", "Renk paleti, sekmelerin yeri, uygulama simgesi", Icons.Filled.Tune, "uygulama") {
+            PaletteSection(vm, inline = true)
+            Text("Sekmelerin yeri", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Option("Soldan menü", "Sol üstteki ☰ düğmesiyle ya da ekranın sol kenarından sağa kaydırarak açılır.", vm.nav == NavMode.DRAWER) { vm.updateNav(NavMode.DRAWER) }
+                Option("Alt çubuk", "Sekmeler ekranın altında, her zaman görünür.", vm.nav == NavMode.BOTTOM) { vm.updateNav(NavMode.BOTTOM) }
+            }
+            AppIconSection(vm, inline = true) { t -> ask = Triple(t, { ask = null }, null) }
+        }
 
         Text("Bölümler", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
         Text("Kullanmadığınız bölümün sekmesi gizlenir; kayıtlar silinmez, tekrar açınca geri gelir.", style = mutStyle)
         Option("Teknik servis ve alım-satım", "Tamir ve Alım-Satım sekmeleri birlikte görünür.", vm.mode == ShopMode.BOTH) { vm.updateMode(ShopMode.BOTH) }
         Option("Yalnızca teknik servis", "Alım-Satım sekmesi gizlenir.", vm.mode == ShopMode.TECH) { vm.updateMode(ShopMode.TECH) }
         Option("Yalnızca alım-satım", "Tamir sekmesi gizlenir; uygulama Alım-Satım ile açılır.", vm.mode == ShopMode.SALES) { vm.updateMode(ShopMode.SALES) }
-
-        AppIconSection(vm) { t -> ask = Triple(t, { ask = null }, null) }
-
-        Text("Sekmelerin yeri", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
-        Option("Soldan menü", "Sol üstteki ☰ düğmesiyle ya da ekranın sol kenarından sağa kaydırarak açılır.", vm.nav == NavMode.DRAWER) { vm.updateNav(NavMode.DRAWER) }
-        Option("Alt çubuk", "Sekmeler ekranın altında, her zaman görünür.", vm.nav == NavMode.BOTTOM) { vm.updateNav(NavMode.BOTTOM) }
 
         PrinterSection(vm) { t -> ask = Triple(t, { ask = null }, null) }
 
@@ -333,10 +337,10 @@ fun SettingsScreen(vm: AppViewModel, padding: PaddingValues) {
 /** Renk paleti: hazır paletler ve özel ton */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PaletteSection(vm: AppViewModel) {
+private fun PaletteSection(vm: AppViewModel, inline: Boolean = false) {
     val dark = when (vm.theme) { com.cepatolyesi.app.ThemeMode.AUTO -> androidx.compose.foundation.isSystemInDarkTheme(); com.cepatolyesi.app.ThemeMode.DARK -> true; else -> false }
     val summary = if (vm.palette == "ozel") "Özel ton (${vm.customHue.toInt()}°)" else PALETTES.firstOrNull { it.id == vm.palette }?.name ?: "Kahve"
-    ExpandRow("Renk paleti", summary, Icons.Filled.Palette, "palet") {
+    Section("Renk paleti", summary, Icons.Filled.Palette, "palet", inline) {
     Text("Uygulamanın renkleri. Açık/koyu tema sağ üstteki güneş ve ay düğmeleriyle seçilir.", style = mutStyle)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 6.dp)) {
         PALETTES.forEach { p -> Swatch(p.name, colorsFor(p.id, 0f, dark), vm.palette == p.id) { vm.updatePalette(p.id) } }
@@ -543,12 +547,12 @@ private fun Option(title: String, desc: String, selected: Boolean, onClick: () -
 /** Uygulama menüsündeki simge (8 seçenek) ve istenen adla ana ekran kısayolu */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AppIconSection(vm: AppViewModel, say: (String) -> Unit) {
+private fun AppIconSection(vm: AppViewModel, inline: Boolean = false, say: (String) -> Unit) {
     val ctx = LocalContext.current
     val c = LocalColors.current
     var sel by remember { mutableStateOf(com.cepatolyesi.app.AppIcons.current(ctx)) }
     var name by remember { mutableStateOf(vm.shopTitle) }
-    ExpandRow("Uygulama simgesi ve adı", com.cepatolyesi.app.AppIcons.NAMES[sel], Icons.Filled.Apps, "simge") {
+    Section("Uygulama simgesi ve adı", com.cepatolyesi.app.AppIcons.NAMES[sel], Icons.Filled.Apps, "simge", inline) {
         Text("Uygulama menüsünde görünen simge. Değişiklik birkaç saniye içinde görünür; ana ekrana eklediğiniz eski simgeyi bazı telefonlar kaldırabilir.", style = mutStyle)
         FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             for (n in 0 until com.cepatolyesi.app.AppIcons.COUNT) {
@@ -576,4 +580,12 @@ private fun AppIconSection(vm: AppViewModel, say: (String) -> Unit) {
             else say("Telefon onay isterse “Ekle”ye basın; “$n” simgesi ana ekrana eklenir.")
         }, modifier = Modifier.padding(top = 8.dp)) { Text("Ana ekrana ekle") }
     }
+}
+
+/** inline: başka bir açılır satırın içinde başlıkla düz gösterilir; değilse kendi açılır satırıdır */
+@Composable
+private fun Section(title: String, summary: String, icon: androidx.compose.ui.graphics.vector.ImageVector, key: String, inline: Boolean, content: @Composable () -> Unit) {
+    if (!inline) return ExpandRow(title, summary, icon, key, content)
+    Text(title, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+    content()
 }

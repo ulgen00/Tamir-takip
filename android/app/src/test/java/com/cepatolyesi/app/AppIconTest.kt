@@ -38,7 +38,7 @@ class AppIconTest {
         rule.runOnUiThread { vm.updateNav(NavMode.DRAWER); vm.updateShopName("Ulgen Telekom") }
         assertEquals(0, AppIcons.current(rule.activity))
         rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Ayarlar").performClick()
-        rule.onNodeWithText("Uygulama simgesi ve adı").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Uygulama ayarları").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNode(hasContentDescription("Tamirci")).performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithText("Tamam").performClick()
         assertEquals(4, AppIcons.current(rule.activity))

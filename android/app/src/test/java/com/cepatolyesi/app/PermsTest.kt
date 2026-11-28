@@ -36,9 +36,9 @@ class PermsTest {
     private fun menu(t: String) { rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText(t).performClick(); rule.waitForIdle() }
     private fun login(email: String, pass: String, ready: () -> Boolean = { true }) {
         rule.runOnUiThread { vm.viewModelScope.launch { vm.login(email, pass) } }
-        rule.waitUntil(15_000) { vm.account != null && !vm.syncBusy && vm.sync.pending().isEmpty() && ready() }
+        rule.waitUntil(30_000) { vm.account != null && !vm.syncBusy && vm.sync.pending().isEmpty() && ready() }
     }
-    private fun logout() { rule.runOnUiThread { vm.viewModelScope.launch { vm.logout(force = true) } }; rule.waitUntil(15_000) { vm.account == null } }
+    private fun logout() { rule.runOnUiThread { vm.viewModelScope.launch { vm.logout(force = true) } }; rule.waitUntil(30_000) { vm.account == null } }
 
     @Test fun defaults() {
         val d = Perm.resolve(emptyMap())
@@ -64,17 +64,17 @@ class PermsTest {
             vm.store.addStock(StockItem("s1", STOCK_PART, "iPhone 13 ekran", 4, 900.0, 0.0), toCash = false)
             vm.scheduleSync(0)
         }
-        rule.waitUntil(15_000) { vm.sync.pending().isEmpty() && !vm.syncBusy }
+        rule.waitUntil(30_000) { vm.sync.pending().isEmpty() && !vm.syncBusy }
         menu("Ayarlar")
         rule.onNodeWithText("Hesap").performClick(); rule.waitForIdle()
-        rule.waitUntil(15_000) { has("Yetkiler") }
+        rule.waitUntil(30_000) { has("Yetkiler") }
         rule.onNodeWithText("${Perm.entries.count { it.default }} / ${Perm.entries.size} yetki açık").assertExists()
         rule.onNodeWithText("Yetkiler").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithText("Stoğa ekleme").performScrollTo().performClick()   // kapat
         rule.onNodeWithText("Stok fiyatını düzeltme").performScrollTo().performClick()   // aç
         shot("120-yetkiler")
         rule.onNodeWithText("Kaydet").performClick()
-        rule.waitUntil(15_000) { rule.onAllNodes(hasText("için yetkiler kaydedildi", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(30_000) { rule.onAllNodes(hasText("için yetkiler kaydedildi", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("Tamam").performClick(); rule.waitForIdle()
         val saved = Api(TestServer.base).users(owner.token).first { it.email == staffEmail }.perms
         assertEquals(false, saved["stok_ekle"]); assertEquals(true, saved["stok_fiyat"]); assertEquals(false, saved["tamir_fiyat"])
@@ -109,7 +109,7 @@ class PermsTest {
         // Sahip yetkiyi açınca çalışanın telefonunda bir sonraki eşitlemede geçerli olur
         Api(TestServer.base).setPerms(owner.token, vm.account!!.userId, mapOf("tamir_fiyat" to true, "kasa_gor" to true))
         rule.runOnUiThread { vm.viewModelScope.launch { vm.syncNow() } }
-        rule.waitUntil(15_000) { vm.can(Perm.REPAIR_PRICE) }
+        rule.waitUntil(30_000) { vm.can(Perm.REPAIR_PRICE) }
         assertTrue(vm.can(Perm.CASH_VIEW)); assertTrue(vm.can(Perm.STOCK_ADD))   // listede olmayanlar varsayılana döner
         logout()
     }

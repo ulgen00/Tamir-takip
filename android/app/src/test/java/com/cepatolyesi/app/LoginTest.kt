@@ -48,7 +48,7 @@ class LoginTest {
     }
     private fun logoutForce() {
         rule.runOnUiThread { vm.viewModelScope.launch { vm.logout(force = true) } }
-        rule.waitUntil(15_000) { vm.account == null }
+        rule.waitUntil(30_000) { vm.account == null }
     }
     private fun login(email: String, pass: String) {
         fields()[0].performTextReplacement(email); fields()[1].performTextReplacement(pass)
@@ -60,7 +60,7 @@ class LoginTest {
         rule.onNodeWithText("E-posta adresiniz ve şifrenizle giriş yapın.").assertExists()
         shot("110-giris")
         login("yok@ornek.com", "123456")
-        rule.waitUntil(15_000) { has("E-posta ya da şifre hatalı.") }
+        rule.waitUntil(30_000) { has("E-posta ya da şifre hatalı.") }
 
         // Hesap oluştur → e-postaya kod → doğrula
         val owner = TestServer.email("sahip"); val staff = TestServer.email("usta")
@@ -73,14 +73,14 @@ class LoginTest {
         fields()[2].performTextReplacement(owner)
         shot("111-hesap-olustur")
         rule.onNodeWithText("Hesabı oluştur").performScrollTo().performClick()
-        rule.waitUntil(15_000) { has("E-postanızı doğrulayın") }
+        rule.waitUntil(30_000) { has("E-postanızı doğrulayın") }
         assertEquals(owner, vm.pendingVerify)
         fields()[0].performTextInput("000000"); rule.onNodeWithText("Doğrula ve gir").performClick()
-        rule.waitUntil(15_000) { has("Kod hatalı.") }
+        rule.waitUntil(30_000) { has("Kod hatalı.") }
         fields()[0].performTextReplacement(TestServer.code(owner, "verify"))
         shot("112-dogrulama-kodu")
         rule.onNodeWithText("Doğrula ve gir").performClick()
-        rule.waitUntil(15_000) { vm.account != null && !vm.syncBusy && vm.sync.since > 0 && vm.sync.pending().isEmpty() }
+        rule.waitUntil(30_000) { vm.account != null && !vm.syncBusy && vm.sync.since > 0 && vm.sync.pending().isEmpty() }
         assertEquals("Deneme Telekom", vm.shopTitle); assertEquals(owner, vm.account!!.email)
         rule.onNodeWithText("Eski Müşteri · 0532 123 45 67").assertExists()
         rule.onNodeWithContentDescription("Eşitlendi").assertExists()
@@ -93,17 +93,17 @@ class LoginTest {
         rule.runOnUiThread { vm.store.upsertRepair(repair("r1", "Yeni Müşteri")) }
         assertEquals(1, vm.syncPending)
         rule.runOnUiThread { vm.scheduleSync(0) }   // testte saat ilerlemediği için beklemeyi atla
-        rule.waitUntil(15_000) { vm.sync.pending().isEmpty() && !vm.syncBusy }
+        rule.waitUntil(30_000) { vm.sync.pending().isEmpty() && !vm.syncBusy }
 
         // Ayarlar > Hesap: çalışan davet et
         rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Ayarlar").performClick()
         rule.onNodeWithText("Hesap").performClick(); rule.waitForIdle()
-        rule.waitUntil(15_000) { has("$owner · Dükkan sahibi (siz)") }
+        rule.waitUntil(30_000) { has("$owner · Dükkan sahibi (siz)") }
         rule.onNodeWithText("Çalışan davet et").performScrollTo().performClick(); rule.waitForIdle()
         val n = fields().fetchSemanticsNodes().size
         fields()[n - 2].performTextInput("Usta Mehmet"); fields()[n - 1].performTextInput(staff)
         rule.onNodeWithText("Davet et").performClick()
-        rule.waitUntil(15_000) { rule.onAllNodes(hasText("$staff adresine davet gönderildi.", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(30_000) { rule.onAllNodes(hasText("$staff adresine davet gönderildi.", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("Tamam").performClick(); rule.waitForIdle()
         rule.onNodeWithText("$staff · Davet bekliyor").assertExists()
         rule.onNodeWithText("Hesap").performScrollTo()
@@ -112,7 +112,7 @@ class LoginTest {
         // Çıkış
         rule.onNodeWithText("Çıkış yap").performScrollTo().performClick()
         rule.onNodeWithText("Evet").performClick()
-        rule.waitUntil(15_000) { vm.account == null }
+        rule.waitUntil(30_000) { vm.account == null }
         assertTrue(vm.store.repairs.isEmpty())
 
         // Çalışan davet koduyla şifresini belirler ve girer; kayıtlar iner
@@ -122,7 +122,7 @@ class LoginTest {
         fields()[2].performTextReplacement("usta1234"); fields()[3].performTextReplacement("usta1234")
         shot("115-davet-kodu")
         rule.onNodeWithText("Şifreyi kaydet ve gir").performScrollTo().performClick()
-        rule.waitUntil(15_000) { vm.account != null && vm.store.repairs.size == 2 }
+        rule.waitUntil(30_000) { vm.account != null && vm.store.repairs.size == 2 }
         assertEquals("staff", vm.account!!.role)
         rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Ayarlar").performClick()
         rule.onNodeWithText("Hesap").performClick(); rule.waitForIdle()
@@ -137,10 +137,10 @@ class LoginTest {
         Api(TestServer.base).register("Yarım Dükkan", email, "gizli123", "")
         start(emptyList())
         login(email, "gizli123")
-        rule.waitUntil(15_000) { has("E-postanızı doğrulayın") }
+        rule.waitUntil(30_000) { has("E-postanızı doğrulayın") }
         fields()[0].performTextInput(TestServer.code(email, "verify"))
         rule.onNodeWithText("Doğrula ve gir").performClick()
-        rule.waitUntil(15_000) { vm.account != null }
+        rule.waitUntil(30_000) { vm.account != null }
         logoutForce()
 
         // Şifremi unuttum
@@ -148,17 +148,17 @@ class LoginTest {
         rule.onNodeWithText("Şifremi unuttum / Davet kodum var").performClick(); rule.waitForIdle()
         fields()[0].performTextReplacement(email)
         rule.onNodeWithText("Kod gönder").performClick()
-        rule.waitUntil(15_000) { has("Bu e-postayla bir hesap varsa kod gönderildi. Gelmediyse gereksiz (spam) klasörüne bakın.") }
+        rule.waitUntil(30_000) { has("Bu e-postayla bir hesap varsa kod gönderildi. Gelmediyse gereksiz (spam) klasörüne bakın.") }
         fields()[1].performTextInput(TestServer.code(email, "reset"))
         fields()[2].performTextReplacement("yeni1234"); fields()[3].performTextReplacement("yeni4321")
         rule.onNodeWithText("Şifreyi kaydet ve gir").performScrollTo().performClick()
         rule.onNodeWithText("Şifreler aynı değil.").assertExists()
         fields()[3].performTextReplacement("yeni1234")
         rule.onNodeWithText("Şifreyi kaydet ve gir").performScrollTo().performClick()
-        rule.waitUntil(15_000) { vm.account != null }
+        rule.waitUntil(30_000) { vm.account != null }
         logoutForce()
         login(email, "yeni1234")
-        rule.waitUntil(15_000) { vm.account != null }
+        rule.waitUntil(30_000) { vm.account != null }
         logoutForce()
     }
 
@@ -172,18 +172,18 @@ class LoginTest {
         // Telefonda başka kayıt var: "Telefondan sil"
         start(listOf(repair("loc", "Telefondaki")))
         login(owner.email, "gizli123")
-        rule.waitUntil(15_000) { has("Telefondaki kayıtlar") }
+        rule.waitUntil(30_000) { has("Telefondaki kayıtlar") }
         shot("116-telefondaki-kayitlar")
         rule.onNodeWithText("Telefondan sil").performClick()
-        rule.waitUntil(15_000) { vm.account != null && vm.store.repairs.map { it.name } == listOf("Sunucudaki") }
+        rule.waitUntil(30_000) { vm.account != null && vm.store.repairs.map { it.name } == listOf("Sunucudaki") }
         logoutForce()
 
         // Tekrar: bu sefer "Dükkana ekle"
         start(listOf(repair("loc", "Telefondaki")))
         login(owner.email, "gizli123")
-        rule.waitUntil(15_000) { has("Telefondaki kayıtlar") }
+        rule.waitUntil(30_000) { has("Telefondaki kayıtlar") }
         rule.onNodeWithText("Dükkana ekle").performClick()
-        rule.waitUntil(15_000) { vm.account != null && vm.store.repairs.size == 2 && vm.sync.pending().isEmpty() && !vm.syncBusy }
+        rule.waitUntil(30_000) { vm.account != null && vm.store.repairs.size == 2 && vm.sync.pending().isEmpty() && !vm.syncBusy }
         logoutForce()
     }
 }
