@@ -31,6 +31,27 @@ data class Branch(val id: String, val name: String)
 /** Toplu özette bir şube: ay içindeki gelir, gider, açık tamir sayısı */
 data class BranchSummary(val id: String, val name: String, val income: Double, val expense: Double, val open: Int)
 
+/** Bütün işletme özeti (yalnızca sahip): şubeler, kategoriler, kasa hareketleri, birleşik stok, stok giriş-çıkışları */
+data class Overview(val month: String, val branches: List<OvBranch>, val cats: List<OvCat>, val tx: List<OvTx>, val stock: List<OvStock>, val moves: List<OvMove>)
+data class OvBranch(val id: String, val name: String, val income: Double, val expense: Double, val open: Int,
+    val stockQty: Int, val stockValue: Double, val low: Int, val phones: Int, val phonesValue: Double)
+data class OvCat(val type: String, val cat: String, val total: Double)
+data class OvTx(val branch: String, val type: String, val amt: Double, val cat: String, val date: String, val note: String)
+data class OvStock(val name: String, val kind: String, val qty: Int, val value: Double, val low: Boolean, val per: List<Pair<String, Int>>)
+data class OvMove(val branch: String, val date: String, val delta: Int, val kind: String, val note: String, val name: String)
+
+fun overviewOf(o: JSONObject): Overview {
+    fun <T> list(k: String, f: (JSONObject) -> T): List<T> = o.optJSONArray(k)?.let { a -> (0 until a.length()).map { f(a.getJSONObject(it)) } } ?: emptyList()
+    return Overview(o.optString("month"),
+        list("branches") { OvBranch(it.getString("id"), it.getString("name"), it.optDouble("income", 0.0), it.optDouble("expense", 0.0), it.optInt("open"),
+            it.optInt("stockQty"), it.optDouble("stockValue", 0.0), it.optInt("low"), it.optInt("phones"), it.optDouble("phonesValue", 0.0)) },
+        list("cats") { OvCat(it.optString("type"), it.optString("cat"), it.optDouble("total", 0.0)) },
+        list("tx") { OvTx(it.optString("b"), it.optString("type"), it.optDouble("amt", 0.0), it.optString("cat"), it.optString("date"), it.optString("note")) },
+        list("stock") { s -> OvStock(s.optString("name"), s.optString("kind"), s.optInt("qty"), s.optDouble("value", 0.0), s.optBoolean("low"),
+            s.optJSONArray("per")?.let { a -> (0 until a.length()).map { a.getJSONObject(it).let { p -> p.optString("b") to p.optInt("qty") } } } ?: emptyList()) },
+        list("moves") { OvMove(it.optString("b"), it.optString("date"), it.optInt("delta"), it.optString("kind"), it.optString("note"), it.optString("name")) })
+}
+
 fun branchesOf(a: JSONArray?): List<Branch> = a?.let { (0 until it.length()).map { k -> it.getJSONObject(k).let { b -> Branch(b.getString("id"), b.getString("name")) } } } ?: emptyList()
 fun branchesJson(l: List<Branch>) = JSONArray().apply { l.forEach { put(JSONObject().put("id", it.id).put("name", it.name)) } }
 
@@ -115,6 +136,7 @@ class Api(private val base: String) {
     fun summary(token: String, month: String): List<BranchSummary> = call("GET", "/api/summary?month=$month", null, token).getJSONArray("branches").let { a ->
         (0 until a.length()).map { a.getJSONObject(it).let { b -> BranchSummary(b.getString("id"), b.getString("name"), b.optDouble("income"), b.optDouble("expense"), b.optInt("open")) } }
     }
+    fun overview(token: String, month: String): Overview = overviewOf(call("GET", "/api/overview?month=$month", null, token))
     /** Stok transferi: kaynak şubedeki üründen adet düşer, hedef şubede aynı adlı ürüne eklenir */
     fun transfer(token: String, from: String, to: String, stockId: String, qty: Int) {
         call("POST", "/api/transfer", JSONObject().put("from", from).put("to", to).put("id", stockId).put("qty", qty), token)

@@ -449,6 +449,57 @@ async function summary(url, env, s) {
   }) });
 }
 
+/**
+ * Bütün işletme (yalnızca sahip): seçilen ayın şube şube gelir-gideri, kategoriler, bütün kasa hareketleri,
+ * şubelerin stoğu (aynı adlı ürünler birleşik) ve stok giriş-çıkışları.
+ */
+async function overview(url, env, s) {
+  const no = ownerOnly(s); if (no) return no;
+  const month = url.searchParams.get("month") || "";
+  if (!/^\d{4}-\d{2}$/.test(month)) return fail("Ay YYYY-AA biçiminde olmalı.");
+  const branches = await branchesFor(env, s.shop_id, s.role, "");
+  const rows = async (coll, monthField) => (await env.DB.prepare(
+    `SELECT branch, data FROM records WHERE shop_id = ? AND coll = ? AND deleted = 0` + (monthField ? ` AND json_extract(data, '$.${monthField}') LIKE ?` : ""))
+    .bind(...[s.shop_id, coll, ...(monthField ? [month + "%"] : [])]).all()).results.map((r) => ({ b: r.branch, ...JSON.parse(r.data) }));
+  const [tx, stock, moves, phones] = [await rows("tx", "date"), await rows("stock"), await rows("stockLog", "date"), await rows("phones")];
+  const open = (await env.DB.prepare(
+    `SELECT branch, count(*) AS n FROM records WHERE shop_id = ? AND coll = 'repairs' AND deleted = 0
+     AND coalesce(json_extract(data, '$.st'), 0) NOT IN (3, 5) GROUP BY branch`).bind(s.shop_id).all()).results;
+  const num = (v) => Number(v) || 0;
+  const sum = (l, f) => l.reduce((t, x) => t + f(x), 0);
+  const out = branches.map((b) => {
+    const t = tx.filter((x) => x.b === b.id), st = stock.filter((x) => x.b === b.id), ph = phones.filter((x) => x.b === b.id && !x.sold);
+    return {
+      id: b.id, name: b.name,
+      income: sum(t.filter((x) => x.type === "in"), (x) => num(x.amt)), expense: sum(t.filter((x) => x.type === "out"), (x) => num(x.amt)),
+      open: open.find((o) => o.branch === b.id)?.n ?? 0,
+      stockQty: sum(st, (x) => num(x.qty)), stockValue: sum(st, (x) => num(x.qty) * num(x.cost)),
+      low: st.filter((x) => num(x.min) > 0 && num(x.qty) <= num(x.min)).length,
+      phones: ph.length, phonesValue: sum(ph, (x) => num(x.buyPrice)),
+    };
+  });
+  const ids = new Set(branches.map((b) => b.id));
+  const cats = {};
+  for (const x of tx) if (ids.has(x.b)) { const k = (x.type === "in" ? "in" : "out") + "|" + (x.cat || "Diğer"); cats[k] = (cats[k] ?? 0) + num(x.amt); }
+  const items = {};
+  for (const x of stock) if (ids.has(x.b)) {
+    const k = (x.kind || "") + "|" + String(x.name || "").trim().toLocaleLowerCase("tr");
+    const it = items[k] ??= { name: String(x.name || "").trim(), kind: x.kind || "", qty: 0, value: 0, low: false, per: [] };
+    it.qty += num(x.qty); it.value += num(x.qty) * num(x.cost);
+    if (num(x.min) > 0 && num(x.qty) <= num(x.min)) it.low = true;
+    it.per.push({ b: x.b, qty: num(x.qty) });
+  }
+  const names = new Map(stock.map((x) => [x.b + "|" + x.id, x.name]));
+  const byDate = (a, b) => String(b.date).localeCompare(String(a.date));
+  return json({
+    month, branches: out,
+    cats: Object.entries(cats).map(([k, total]) => ({ type: k.split("|")[0], cat: k.slice(k.indexOf("|") + 1), total })).sort((a, b) => b.total - a.total),
+    tx: tx.filter((x) => ids.has(x.b)).sort(byDate).slice(0, 500).map((x) => ({ b: x.b, id: x.id, type: x.type === "in" ? "in" : "out", amt: num(x.amt), cat: x.cat || "", date: x.date || "", note: x.note || "" })),
+    stock: Object.values(items).sort((a, b) => a.name.localeCompare(b.name, "tr")),
+    moves: moves.filter((x) => ids.has(x.b)).sort(byDate).slice(0, 500).map((x) => ({ b: x.b, date: x.date || "", delta: num(x.delta), kind: x.kind || "", note: x.note || "", name: names.get(x.b + "|" + x.sid) || "Silinmiş ürün" })),
+  });
+}
+
 /** Şubeler arası stok transferi: kaynak şubeden düşer, hedefte aynı adlı ürüne eklenir (yoksa açılır); iki şubenin geçmişine yazılır */
 async function transfer(req, env, s) {
   const no = ownerOnly(s); if (no) return no;
@@ -657,6 +708,7 @@ export default {
       if ((m = p.match(/^\/api\/branches\/([a-z0-9]{3,24})$/)) && req.method === "DELETE") return await deleteBranch(env, s, m[1]);
       if ((m = p.match(/^\/api\/users\/([0-9a-f]{24})\/branches$/)) && req.method === "POST") return await setUserBranches(req, env, s, m[1]);
       if (p === "/api/summary" && req.method === "GET") return await summary(url, env, s);
+      if (p === "/api/overview" && req.method === "GET") return await overview(url, env, s);
       if ((m = p.match(/^\/api\/photos\/([a-z0-9]{6,40})$/))) {
         if (req.method === "PUT") return await putPhoto(req, env, s, m[1]);
         if (req.method === "GET") return await getPhoto(env, s, m[1]);

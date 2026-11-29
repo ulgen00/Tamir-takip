@@ -210,6 +210,18 @@ ok("şifre değiştirme, silme, kilit, çıkış");
   const logs = (await call("POST", "/api/sync", { since: 0, branch: "ana" }, tok)).body.changes.filter((x) => x.c === "stockLog").map((x) => JSON.parse(x.d));
   assert.deepEqual(logs.map((l) => [l.delta, l.note]), [[-2, "Kadıköy şubesine gönderildi"], [-1, "Kadıköy şubesine gönderildi"]]);
   assert.equal((await call("POST", "/api/transfer", { from: "ana", to: kd, id: "s1", qty: 1 }, st.token)).status, 403);
+  // Bütün işletme özeti: iki şubenin parası, birleşik stok ve stok giriş-çıkışları (yalnızca sahip)
+  assert.equal((await call("GET", "/api/overview?month=" + new Date().toISOString().slice(0, 7), null, st.token)).status, 403);
+  r = await call("GET", "/api/overview?month=2026-11", null, tok);
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.branches.map((b) => [b.name, b.income, b.expense, b.open]), [["Merkez", 1000, 0, 1], ["Kadıköy", 300, 100, 0]]);
+  assert.equal(r.body.tx.length, 3); assert.ok(r.body.tx.every((x) => x.b && x.type));
+  assert.equal(r.body.cats.reduce((t, c) => t + (c.type === "in" ? c.total : 0), 0), 1300);
+  const ekran = r.body.stock.find((x) => x.per.length === 2);
+  assert.ok(ekran, JSON.stringify(r.body.stock)); assert.equal(ekran.qty, 5);   // merkezde 2 + Kadıköy'de 3
+  const month = new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 7);
+  const mv = (await call("GET", "/api/overview?month=" + month, null, tok)).body.moves;
+  assert.ok(mv.some((m) => m.delta === 3 || m.delta === 2), JSON.stringify(mv)); assert.ok(mv.every((m) => m.name !== "Silinmiş ürün"));
   // Şube silme: kaydı varsa olmaz, merkez hiç silinmez; ad değişir
   assert.equal((await call("DELETE", `/api/branches/${kd}`, null, tok)).status, 400);
   assert.equal((await call("DELETE", "/api/branches/ana", null, tok)).status, 400);

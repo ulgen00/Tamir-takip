@@ -6,6 +6,8 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.viewModelScope
@@ -33,6 +35,9 @@ class BranchTest {
     private fun has(t: String) = rule.onAllNodes(hasText(t)).fetchSemanticsNodes().isNotEmpty()
     private val vm get() = androidx.lifecycle.ViewModelProvider(rule.activity)[AppViewModel::class.java]
     private fun menu(t: String) { rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText(t).performClick(); rule.waitForIdle() }
+    /** Uzun listede (LazyColumn) metne kaydırır; ekran dışındaki satırlar çizilmediği için performScrollTo yetmez */
+    private fun lazyTo(t: String, substring: Boolean = false) =
+        rule.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onLast().performScrollToNode(hasText(t, substring = substring))
     private fun idle() = rule.waitUntil(30_000) { !vm.syncBusy && vm.sync.pending().isEmpty() }
     private fun ui(block: suspend () -> Unit) { rule.runOnUiThread { vm.viewModelScope.launch { block() } } }
     private fun repair(id: String, name: String) = Repair(id, today(), name, "05321234567", "iPhone 13", "Ekran", "", "", 1500.0, 0.0, 0, null)
@@ -104,6 +109,24 @@ class BranchTest {
         rule.waitUntil(30_000) { vm.branch == kd.id && vm.store.stock.isNotEmpty() }; idle()
         assertEquals(2, vm.store.stock.single().qty); assertEquals("iPhone 13 ekran", vm.store.stock.single().name)
         assertTrue(vm.store.stockLog.any { it.note == "Merkez şubesinden geldi" && it.delta == 2 })
+
+        // Şube seçici › Tüm şubeler: bütün işletmenin özeti
+        rule.onNodeWithText("Kadıköy").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Tüm şubeler").performClick()
+        runCatching { rule.waitUntil(30_000) { has("Net kâr") } }.onFailure { shot("hata-isletme"); throw it }
+        rule.onNodeWithText("Bütün işletme").assertExists()
+        rule.onNodeWithText("Gelir 1.500 ₺ − Gider 200 ₺").assertExists()
+        lazyTo("Kasa hareketleri 3")
+        shot("145-butun-isletme")
+        rule.onNodeWithText("Stok 1").performClick(); rule.waitForIdle()
+        lazyTo("Merkez 3 · Kadıköy 2")
+        rule.onNodeWithText("5 adet").assertExists()
+        shot("146-butun-isletme-stok")
+        lazyTo("Stok giriş-çıkış", substring = true); rule.onNodeWithText("Stok giriş-çıkış", substring = true).performClick(); rule.waitForIdle()
+        lazyTo("Merkez şubesinden geldi", substring = true)
+        shot("147-butun-isletme-hareketler")
+        rule.onNodeWithContentDescription("Geri").performClick(); rule.waitForIdle()
+        assertTrue(!vm.showOverview && vm.branch == kd.id)
 
         // Ayarlar > Hesap: şube listesi ve çalışanın şubesi
         menu("Ayarlar"); rule.onNodeWithText("Hesap").performClick(); rule.waitForIdle()

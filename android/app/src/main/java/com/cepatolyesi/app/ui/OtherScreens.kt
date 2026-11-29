@@ -669,6 +669,7 @@ private fun AllBranchesCard(vm: AppViewModel) {
                 Text(money(inc - exp), fontWeight = FontWeight.Bold, fontSize = 18.sp, color = if (inc - exp >= 0) c.inc else c.out)
             }
             Text("Telefondaki değişiklikler eşitlendikten sonra burada görünür.", style = mutStyle, modifier = Modifier.padding(top = 6.dp))
+            androidx.compose.material3.OutlinedButton(onClick = { vm.showOverview = true }, modifier = Modifier.padding(top = 8.dp)) { Text("Bütün işletmeyi aç") }
         }
     }
 }

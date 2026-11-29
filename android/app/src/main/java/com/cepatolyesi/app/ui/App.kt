@@ -17,6 +17,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Store
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -204,6 +205,8 @@ fun AppRoot(vm: AppViewModel, dark: Boolean) {
         content = content,
     )
 
+    if (vm.showOverview && vm.account?.isOwner == true) OverviewScreen(vm)
+
     sheet?.let { s ->
         when (s.kind) { 1 -> TxSheet(vm, s.id) { sheet = null }; 2 -> PhoneSheet(vm, s.id) { sheet = null }; 3 -> StockSheet(vm, s.id) { sheet = null }; else -> RepairSheet(vm, s.id) { sheet = null } }
     }
@@ -252,6 +255,13 @@ private fun BranchPicker(vm: AppViewModel) {
             Icon(Icons.Filled.ArrowDropDown, null, tint = c.mut)
         }
         androidx.compose.material3.DropdownMenu(open, { open = false }) {
+            // Mağaza sahibi bütün işletmeyi tek ekranda görür
+            if (vm.account?.isOwner == true) {
+                androidx.compose.material3.DropdownMenuItem(text = { Text("Tüm şubeler", fontWeight = FontWeight.Bold, color = c.acc) },
+                    leadingIcon = { Icon(Icons.Filled.Store, null, tint = c.acc) },
+                    onClick = { open = false; vm.showOverview = true })
+                androidx.compose.material3.HorizontalDivider(color = c.line)
+            }
             vm.account?.branches?.forEach { b ->
                 androidx.compose.material3.DropdownMenuItem(text = { Text(b.name, fontWeight = if (b.id == vm.branch) FontWeight.Bold else null) }, onClick = {
                     open = false

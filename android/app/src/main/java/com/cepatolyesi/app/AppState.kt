@@ -301,6 +301,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Kasa ve Özet'te gösterilen ay */
     var month by mutableStateOf(YearMonth.now())
+    /** Şube seçicideki "Tüm şubeler": bütün işletmenin özeti açık mı */
+    var showOverview by mutableStateOf(false)
 
     /** Ağdaki etiket yazıcısı */
     var printer by mutableStateOf(
