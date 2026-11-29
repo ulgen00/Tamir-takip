@@ -24,7 +24,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Şubeler: ayrı kayıtlar, şube değiştirme, etiket adı, toplu özet, stok transferi, çalışanın tek şubesi */
+/** Mağazalar: ayrı kayıtlar, mağaza değiştirme, etiket adı, toplu özet, stok transferi, çalışanın tek mağazası */
 @OptIn(ExperimentalRoborazziApi::class)
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -73,7 +73,7 @@ class BranchTest {
         rule.onNodeWithText("Merkez").performClick(); rule.waitForIdle()
         shot("141-sube-secici")
         rule.onNodeWithText("Kadıköy").performClick()
-        runCatching { rule.waitUntil(30_000) { vm.branch == kd.id } }.onFailure { throw AssertionError("şube=${vm.branch} meşgul=${vm.syncBusy} hata=${vm.syncError} bekleyen=${vm.sync.pending().size} menüde=${has("Şube açılıyor…")}", it) }
+        runCatching { rule.waitUntil(30_000) { vm.branch == kd.id } }.onFailure { throw AssertionError("mağaza=${vm.branch} meşgul=${vm.syncBusy} hata=${vm.syncError} bekleyen=${vm.sync.pending().size} menüde=${has("Mağaza açılıyor…")}", it) }
         idle()
         assertTrue(vm.store.repairs.isEmpty()); assertEquals("Zincir Telekom - Kadıköy", vm.labelShop)
         rule.runOnUiThread {
@@ -84,7 +84,7 @@ class BranchTest {
         }
         idle()
         ui { vm.switchBranch("ana") }
-        runCatching { rule.waitUntil(30_000) { vm.branch == "ana" }; idle() }.onFailure { throw AssertionError("şube=${vm.branch} meşgul=${vm.syncBusy} hata=${vm.syncError} bekleyen=${vm.sync.pending()}", it) }
+        runCatching { rule.waitUntil(30_000) { vm.branch == "ana" }; idle() }.onFailure { throw AssertionError("mağaza=${vm.branch} meşgul=${vm.syncBusy} hata=${vm.syncError} bekleyen=${vm.sync.pending()}", it) }
         assertEquals(listOf("Merkez Müşteri"), vm.store.repairs.map { it.name })
 
         // Toplu özet
@@ -98,21 +98,21 @@ class BranchTest {
         // Stok transferi: Merkez'den Kadıköy'e 2
         menu("Stok")
         rule.onNodeWithText("iPhone 13 ekran").performClick(); rule.waitForIdle()
-        rule.onNodeWithText("Şubeye gönder").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Mağazaya gönder").performScrollTo().performClick(); rule.waitForIdle()
         rule.onAllNodes(hasText("1") and hasSetTextAction()).fetchSemanticsNodes().size.let { n -> rule.onAllNodes(hasText("1") and hasSetTextAction())[n - 1].performTextReplacement("2") }
         shot("143-subeye-gonder")
         rule.onNodeWithText("Gönder").performClick()
-        rule.waitUntil(30_000) { rule.onAllNodes(hasText("şubesine gönderildi", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(30_000) { rule.onAllNodes(hasText("mağazasına gönderildi", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("Tamam").performClick(); rule.waitForIdle()
         rule.waitUntil(30_000) { vm.store.stock.firstOrNull()?.qty == 3 }
         ui { vm.switchBranch(kd.id) }
         rule.waitUntil(30_000) { vm.branch == kd.id && vm.store.stock.isNotEmpty() }; idle()
         assertEquals(2, vm.store.stock.single().qty); assertEquals("iPhone 13 ekran", vm.store.stock.single().name)
-        assertTrue(vm.store.stockLog.any { it.note == "Merkez şubesinden geldi" && it.delta == 2 })
+        assertTrue(vm.store.stockLog.any { it.note == "Merkez mağazasından geldi" && it.delta == 2 })
 
-        // Şube seçici › Tüm şubeler: bütün işletmenin özeti
+        // Mağaza seçici › Tüm mağazalar: bütün işletmenin özeti
         rule.onNodeWithText("Kadıköy").performClick(); rule.waitForIdle()
-        rule.onNodeWithText("Tüm şubeler").performClick()
+        rule.onNodeWithText("Tüm mağazalar").performClick()
         runCatching { rule.waitUntil(30_000) { has("Net kâr") } }.onFailure { shot("hata-isletme"); throw it }
         rule.onNodeWithText("Bütün işletme").assertExists()
         rule.onNodeWithText("Gelir 1.500 ₺ − Gider 200 ₺").assertExists()
@@ -123,22 +123,22 @@ class BranchTest {
         rule.onNodeWithText("5 adet").assertExists()
         shot("146-butun-isletme-stok")
         lazyTo("Stok giriş-çıkış", substring = true); rule.onNodeWithText("Stok giriş-çıkış", substring = true).performClick(); rule.waitForIdle()
-        lazyTo("Merkez şubesinden geldi", substring = true)
+        lazyTo("Merkez mağazasından geldi", substring = true)
         shot("147-butun-isletme-hareketler")
         rule.onNodeWithContentDescription("Geri").performClick(); rule.waitForIdle()
         assertTrue(!vm.showOverview && vm.branch == kd.id)
 
-        // Ayarlar > Hesap: şube listesi ve çalışanın şubesi
+        // Ayarlar > Hesap: mağaza listesi ve çalışanın mağazası
         menu("Ayarlar"); rule.onNodeWithText("Hesap").performClick(); rule.waitForIdle()
-        rule.onNodeWithText("Şube ekle").performScrollTo().assertExists()
+        rule.onNodeWithText("Mağaza ekle").performScrollTo().assertExists()
         rule.waitUntil(30_000) { rule.onAllNodes(hasText("yetki açık · Kadıköy", substring = true)).fetchSemanticsNodes().isNotEmpty() }
-        rule.onAllNodes(hasText("Şubeler"))[0].performScrollTo()   // başlık (çalışan satırında da "Şubeler" düğmesi var)
+        rule.onAllNodes(hasText("Mağazalar"))[0].performScrollTo()   // başlık (çalışan satırında da "Mağazalar" düğmesi var)
         shot("144-subeler-ayar")
         rule.runOnUiThread { vm.viewModelScope.launch { vm.logout(force = true) } }
         rule.waitUntil(30_000) { vm.account == null }
         assertEquals("ana", vm.branch); assertTrue(vm.store.repairs.isEmpty())
 
-        // Çalışan yalnızca Kadıköy'ü görür; şube seçici yok
+        // Çalışan yalnızca Kadıköy'ü görür; mağaza seçici yok
         ui { vm.login(staffEmail, "usta1234") }
         rule.waitUntil(30_000) { vm.account != null && vm.branch == kd.id && vm.store.repairs.isNotEmpty() }; idle()
         assertFalse(vm.multiBranch)

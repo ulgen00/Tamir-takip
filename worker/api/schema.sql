@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS shops (
   created INTEGER NOT NULL
 );
 
--- Şubeler: her mağazanın en az bir şubesi vardır ("ana", adı "Merkez"). Kayıtlar şubeye göre ayrıdır.
+-- Mağazalar: her işletmenin en az bir mağazası vardır ("ana", adı "Merkez"). Kayıtlar mağazaya göre ayrıdır.
 CREATE TABLE IF NOT EXISTS branches (
   shop_id TEXT NOT NULL,
   id TEXT NOT NULL,
@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS branches (
   PRIMARY KEY (shop_id, id)
 );
 
--- Kullanıcılar: mağaza sahibi (owner) ve çalışanlar (staff). E-postayla girilir; e-posta kodla doğrulanır.
+-- Kullanıcılar: işletme sahibi (owner) ve çalışanlar (staff). E-postayla girilir; e-posta kodla doğrulanır.
 -- Şifre PBKDF2-SHA256 ile saklanır. Davet edilen çalışanın şifresi, davet kodunu girene kadar boştur.
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS users (
   verified INTEGER NOT NULL DEFAULT 0,
   -- Çalışan yetkileri: JSON {"stok_ekle": true, ...}; boş = uygulamanın varsayılanları. Sahip her şeyi yapabilir.
   perms TEXT NOT NULL DEFAULT '',
-  -- Çalışanın erişebildiği şubeler: JSON ["ana", ...]; boş = yalnızca "ana". Sahip hepsine erişir.
+  -- Çalışanın erişebildiği mağazalar: JSON ["ana", ...]; boş = yalnızca "ana". Sahip hepsine erişir.
   branches TEXT NOT NULL DEFAULT '',
   created INTEGER NOT NULL,
   fails INTEGER NOT NULL DEFAULT 0,
@@ -49,7 +49,7 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
 
--- Her mağazanın değişiklik sayacı: her kayıt değişikliği bir sonraki numarayı alır
+-- Her işletmenin değişiklik sayacı: her kayıt değişikliği bir sonraki numarayı alır
 CREATE TABLE IF NOT EXISTS meta (
   shop_id TEXT PRIMARY KEY,
   seq INTEGER NOT NULL DEFAULT 0

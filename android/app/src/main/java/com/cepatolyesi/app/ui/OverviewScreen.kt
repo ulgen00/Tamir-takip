@@ -45,8 +45,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Şube seçicideki "Tüm şubeler": bütün işletmenin seçilen aydaki gelir-gideri, şube şube durum,
- * bütün kasa hareketleri, birleşik stok ve stok giriş-çıkışları (sunucudan; yalnızca mağaza sahibi).
+ * Mağaza seçicideki "Tüm mağazalar": bütün işletmenin seçilen aydaki gelir-gideri, mağaza mağaza durum,
+ * bütün kasa hareketleri, birleşik stok ve stok giriş-çıkışları (sunucudan; yalnızca işletme sahibi).
  */
 @Composable
 fun OverviewScreen(vm: AppViewModel) {
@@ -71,7 +71,7 @@ fun OverviewScreen(vm: AppViewModel) {
             IconButton(onClick = { vm.showOverview = false }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Geri", tint = c.acc) }
             Column(Modifier.weight(1f)) {
                 Text("Bütün işletme", color = c.acc, fontWeight = FontWeight.Bold, fontSize = 21.sp)
-                Text("${vm.shopTitle} · tüm şubeler (${a.branches.size})", style = mutStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("${vm.shopTitle} · tüm mağazalar (${a.branches.size})", style = mutStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             IconButton(onClick = { reload++ }) { Icon(Icons.Filled.Refresh, "Yenile", tint = c.mut) }
         }
@@ -102,7 +102,7 @@ fun OverviewScreen(vm: AppViewModel) {
             }
             item {
                 AppCard {
-                    Text("Şubeler", fontWeight = FontWeight.Bold)
+                    Text("Mağazalar", fontWeight = FontWeight.Bold)
                     d.branches.forEachIndexed { i, b ->
                         if (i > 0) HorizontalDivider(Modifier.padding(vertical = 6.dp), color = c.line)
                         val net = b.income - b.expense

@@ -306,7 +306,7 @@ fun StockSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                         onClose()
                     }) { Text(if (old == null) "Stoğa ekle" else "Kaydet", fontWeight = FontWeight.Bold) }
                     if (old != null && old.kind == STOCK_SALE && kind == STOCK_SALE && !selling && old.qty > 0 && vm.can(com.cepatolyesi.app.Perm.STOCK_SELL)) OutlinedButton(onClick = { selling = true }) { Text("Sat") }
-                    if (old != null && vm.account?.isOwner == true && vm.multiBranch && old.qty > 0) OutlinedButton(onClick = { sending = true }) { Text("Şubeye gönder") }
+                    if (old != null && vm.account?.isOwner == true && vm.multiBranch && old.qty > 0) OutlinedButton(onClick = { sending = true }) { Text("Mağazaya gönder") }
                     if (old != null && vm.can(com.cepatolyesi.app.Perm.STOCK_DELETE)) OutlinedButton(onClick = {
                         ask = Triple("${old.name} stoktan silinsin mi? Kasa kayıtları silinmez.", { ask = null; st.deleteStock(old.id); onClose() }, { ask = null })
                     }) { Text("Sil", color = c.out) }
@@ -345,7 +345,7 @@ private fun StockHistory(vm: AppViewModel, id: String) {
     }
 }
 
-/** Stoktaki ürünü başka şubeye gönderme (mağaza sahibi) */
+/** Stoktaki ürünü başka mağazaya gönderme (işletme sahibi) */
 @Composable
 private fun TransferDialog(vm: AppViewModel, item: StockItem, onClose: () -> Unit, onDone: (String) -> Unit) {
     val c = LocalColors.current
@@ -357,26 +357,26 @@ private fun TransferDialog(vm: AppViewModel, item: StockItem, onClose: () -> Uni
     var busy by remember { mutableStateOf(false) }
     androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Column(Modifier.padding(16.dp).widthIn(max = 460.dp).fillMaxWidth().background(c.surf, androidx.compose.foundation.shape.RoundedCornerShape(20.dp)).padding(18.dp)) {
-            Text("Şubeye gönder", style = MaterialTheme.typography.titleLarge)
-            Text("${item.name} · ${vm.branchName} şubesinde ${item.qty} adet", style = mutStyle)
-            Label("Gönderilecek şube")
+            Text("Mağazaya gönder", style = MaterialTheme.typography.titleLarge)
+            Text("${item.name} · ${vm.branchName} mağazasında ${item.qty} adet", style = mutStyle)
+            Label("Gönderilecek mağaza")
             @OptIn(ExperimentalLayoutApi::class)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { others.forEach { b -> FChip(b.name, to == b.id) { to = b.id } } }
             Label("Adet")
             OutlinedTextField(qty, { qty = it.filter(Char::isDigit).take(4) }, singleLine = true, colors = fieldColors(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-            Text("Karşı şubede aynı adlı ürün varsa adedi artar, yoksa yeni ürün açılır. İki şubenin stok geçmişine yazılır.", style = mutStyle, modifier = Modifier.padding(top = 6.dp))
+            Text("Karşı mağazada aynı adlı ürün varsa adedi artar, yoksa yeni ürün açılır. İki mağazanın stok geçmişine yazılır.", style = mutStyle, modifier = Modifier.padding(top = 6.dp))
             if (error.isNotEmpty()) Text(error, color = c.out, modifier = Modifier.padding(top = 8.dp))
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onClose) { Text("Vazgeç") }
                 TextButton(enabled = !busy, onClick = {
                     val n = qty.toIntOrNull() ?: 0
-                    error = when { to.isEmpty() -> "Şube seçin."; n <= 0 -> "Adedi yazın."; n > item.qty -> "Bu şubede ${item.qty} adet var."; else -> "" }
+                    error = when { to.isEmpty() -> "Mağaza seçin."; n <= 0 -> "Adedi yazın."; n > item.qty -> "Bu mağazada ${item.qty} adet var."; else -> "" }
                     if (error.isNotEmpty()) return@TextButton
                     busy = true
                     scope.launch {
                         val e = vm.transferStock(item.id, to, n)
                         busy = false
-                        if (e != null) error = e else onDone("$n adet ${item.name} “${others.first { it.id == to }.name}” şubesine gönderildi.")
+                        if (e != null) error = e else onDone("$n adet ${item.name} “${others.first { it.id == to }.name}” mağazasına gönderildi.")
                     }
                 }) { Text(if (busy) "Gönderiliyor…" else "Gönder") }
             }

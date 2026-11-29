@@ -242,7 +242,7 @@ private fun SyncButton(vm: AppViewModel) {
     IconButton(onClick = { scope.launch { vm.syncNow() } }) { Icon(icon, label, tint = tint) }
 }
 
-/** Birden çok şubesi olan kullanıcı için şube seçici (başlığın altında) */
+/** Birden çok mağazası olan kullanıcı için mağaza seçici (başlığın altında) */
 @Composable
 private fun BranchPicker(vm: AppViewModel) {
     val c = LocalColors.current
@@ -250,14 +250,14 @@ private fun BranchPicker(vm: AppViewModel) {
     var open by androidx.compose.runtime.remember { mutableStateOf(false) }
     var busy by androidx.compose.runtime.remember { mutableStateOf(false) }
     Box {
-        Row(Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = "Şube seç") { open = true }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (busy) "Şube açılıyor…" else vm.branchName, fontSize = 14.sp, color = c.mut, maxLines = 1)
+        Row(Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = "Mağaza seç") { open = true }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (busy) "Mağaza açılıyor…" else vm.branchName, fontSize = 14.sp, color = c.mut, maxLines = 1)
             Icon(Icons.Filled.ArrowDropDown, null, tint = c.mut)
         }
         androidx.compose.material3.DropdownMenu(open, { open = false }) {
-            // Mağaza sahibi bütün işletmeyi tek ekranda görür
+            // İşletme sahibi bütün işletmeyi tek ekranda görür
             if (vm.account?.isOwner == true) {
-                androidx.compose.material3.DropdownMenuItem(text = { Text("Tüm şubeler", fontWeight = FontWeight.Bold, color = c.acc) },
+                androidx.compose.material3.DropdownMenuItem(text = { Text("Tüm mağazalar", fontWeight = FontWeight.Bold, color = c.acc) },
                     leadingIcon = { Icon(Icons.Filled.Store, null, tint = c.acc) },
                     onClick = { open = false; vm.showOverview = true })
                 androidx.compose.material3.HorizontalDivider(color = c.line)

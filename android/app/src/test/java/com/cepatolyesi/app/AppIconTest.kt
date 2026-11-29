@@ -50,7 +50,7 @@ class AppIconTest {
         // Ana ekrana kısayol: yazılan ad ve seçili simge
         val sm = rule.activity.getSystemService(ShortcutManager::class.java)
         shadowOf(sm).setIsRequestPinShortcutSupported(true)
-        rule.onAllNodes(hasText("Ulgen Telekom") and hasSetTextAction())[1].performScrollTo().performTextReplacement("Ulgen Servis")   // [0] mağaza adı
+        rule.onAllNodes(hasText("Ulgen Telekom") and hasSetTextAction())[1].performScrollTo().performTextReplacement("Ulgen Servis")   // [0] işletme adı
         rule.onNodeWithText("Ana ekrana ekle").performScrollTo().performClick(); rule.waitForIdle()
         assertTrue(rule.onAllNodes(hasText("“Ulgen Servis” simgesi ana ekrana eklenir", substring = true)).fetchSemanticsNodes().isNotEmpty())
         rule.onNodeWithText("Tamam").performClick()

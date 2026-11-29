@@ -64,10 +64,10 @@ Bu klasörde mağaza için gereken her şey var. Uygulama tarafında yapılması
 > • Wi-Fi etiket yazıcısıyla cihaza ve satılık telefona etiket basma
 > • Kendi etiket tasarımınızı yapın (QR, barkod, IMEI, şifre, fiyat…)
 >
-> ÇALIŞANLAR VE ŞUBELER
-> • Mağaza hesabı açın, çalışanlarınızı e-postayla davet edin
+> ÇALIŞANLAR VE MAĞAZALAR
+> • İşletme hesabı açın, çalışanlarınızı e-postayla davet edin
 > • Her çalışanın yetkilerini ayrı ayrı belirleyin
-> • Birden fazla şube, şubeler arası stok transferi ve toplu özet
+> • Birden fazla mağaza, mağazalar arası stok transferi ve tüm mağazaların özeti
 > • İnternet yokken de çalışır; bağlantı gelince eşitlenir
 >
 > BARKOD VE IMEI
@@ -84,7 +84,7 @@ Bu klasörde mağaza için gereken her şey var. Uygulama tarafında yapılması
 **Gizlilik politikası:** yukarıdaki adres.
 
 **Uygulama erişimi:** "Tüm veya bazı işlevler kısıtlı" → *Talimat ekle*:
-Google'ın inceleyicisi için bir mağaza hesabı açıp e-postasını ve şifresini buraya yazın (e-posta doğrulaması yapılmış olsun). Örnek: `inceleme@...` / şifre. Açıklama: "Uygulama mağaza hesabıyla açılır. Bu hesapla girildiğinde bütün sekmeler kullanılabilir."
+Google'ın inceleyicisi için bir işletme hesabı açıp e-postasını ve şifresini buraya yazın (e-posta doğrulaması yapılmış olsun). Örnek: `inceleme@...` / şifre. Açıklama: "Uygulama mağaza hesabıyla açılır. Bu hesapla girildiğinde bütün sekmeler kullanılabilir."
 
 **Reklamlar:** Hayır, reklam yok.
 

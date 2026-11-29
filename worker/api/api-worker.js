@@ -1,10 +1,10 @@
 // Tamirix online sistem sunucusu (Cloudflare Worker + D1)
 //
-// Mağaza sahibi uygulamadan e-postayla kaydolur, e-postasına gelen kodla doğrular. Çalışanları e-postayla davet eder;
+// İşletme sahibi uygulamadan e-postayla kaydolur, e-postasına gelen kodla doğrular. Çalışanları e-postayla davet eder;
 // çalışan e-postasına gelen davet koduyla kendi şifresini belirler. Herkes e-posta ve şifreyle girer.
 // Şifre unutulursa e-postaya gelen kodla yenilenir. Mailler Brevo ile gönderilir (BREVO_KEY gizli anahtar, MAIL_FROM gönderici).
 // Kayıtlar (tamir, kasa, alım-satım, stok...) kayıt kayıt eşitlenir: istemci değişenleri gönderir, sunucu her
-// değişikliğe mağaza içinde artan bir numara (seq) verir, istemci "şu numaradan sonrasını ver" diye çeker.
+// değişikliğe işletme içinde artan bir numara (seq) verir, istemci "şu numaradan sonrasını ver" diye çeker.
 // Aynı kayıt iki yerden değişirse sunucuya son ulaşan geçerli olur.
 
 const ITER = 100000;                       // PBKDF2 tur sayısı (Workers'ın izin verdiği en yüksek değer)
@@ -59,7 +59,7 @@ function mailText(purpose, code, shopName) {
   const shop = shopName || "Tamirix";
   if (purpose === "invite") return {
     subject: `${shop} sizi Tamirix'e davet etti`,
-    lines: [`${shop} mağazası sizi Tamirix uygulamasına çalışan olarak ekledi.`,
+    lines: [`${shop} işletmesi sizi Tamirix uygulamasına çalışan olarak ekledi.`,
       `Uygulamada giriş ekranındaki "Şifremi unuttum / Davet kodum var" bağlantısına dokunun, bu e-posta adresini ve aşağıdaki kodu yazıp kendi şifrenizi belirleyin.`,
       `Kod 7 gün geçerlidir.`],
   };
@@ -135,7 +135,7 @@ async function startSession(env, user, device) {
 function permsOf(t) { try { const o = JSON.parse(t || "{}"); return o && typeof o === "object" && !Array.isArray(o) ? o : {}; } catch { return {}; } }
 
 const BRANCH_RE = /^[a-z0-9]{3,24}$/;
-/** Kullanıcının erişebildiği şubeler [{id, name}]: sahip hepsi; çalışan kendi listesi (boşsa yalnızca "ana") */
+/** Kullanıcının erişebildiği mağazalar [{id, name}]: sahip hepsi; çalışan kendi listesi (boşsa yalnızca "ana") */
 async function branchesFor(env, shopId, role, branchesText) {
   const all = (await env.DB.prepare("SELECT id, name FROM branches WHERE shop_id = ? ORDER BY (id = 'ana') DESC, created").bind(shopId).all()).results;
   if (role === "owner") return all;
@@ -168,17 +168,17 @@ async function auth(req, env) {
   return s;
 }
 
-/** Kayıt: mağaza ve doğrulanmamış sahip hesabı açılır, e-postaya kod gider. Giriş kod doğrulanınca olur. */
+/** Kayıt: işletme ve doğrulanmamış sahip hesabı açılır, e-postaya kod gider. Giriş kod doğrulanınca olur. */
 async function register(req, env) {
   const b = await body(req); if (!b) return fail("Geçersiz istek.");
   const shopName = String(b.shopName ?? "").trim().slice(0, 60);
   const email = cleanEmail(b.email);
-  if (!shopName) return fail("Mağaza adını yazın.");
+  if (!shopName) return fail("İşletme adını yazın.");
   if (!EMAIL_RE.test(email) || email.length > 120) return fail("Geçerli bir e-posta adresi yazın.");
   const pe = checkPassword(b.password); if (pe) return fail(pe);
   const old = await env.DB.prepare("SELECT id, shop_id, role, verified FROM users WHERE email = ?").bind(email).first();
   if (old && old.verified) return fail("Bu e-postayla zaten bir hesap var. Giriş yapın ya da şifrenizi yenileyin.", 409);
-  if (old && old.role !== "owner") return fail("Bu e-posta bir mağazaya çalışan olarak davet edilmiş. Giriş ekranında “Davet kodum var” ile şifrenizi belirleyin.", 409);
+  if (old && old.role !== "owner") return fail("Bu e-posta bir işletmeye çalışan olarak davet edilmiş. Giriş ekranında “Davet kodum var” ile şifrenizi belirleyin.", 409);
   if (old) {
     // Doğrulanmamış eski kayıt (ör. yanlış yazılmış ya da yarım kalmış): yerine yenisi açılır
     await env.DB.batch([
@@ -302,25 +302,25 @@ async function listUsers(env, s) {
 
 /** Sahip, çalışanın yetkilerini değiştirir: { perms: { anahtar: true/false } } */
 async function setPerms(req, env, s, id) {
-  if (s.role !== "owner") return fail("Bu işlemi yalnızca mağaza sahibi yapabilir.", 403);
+  if (s.role !== "owner") return fail("Bu işlemi yalnızca işletme sahibi yapabilir.", 403);
   const b = await body(req); if (!b || !b.perms || typeof b.perms !== "object" || Array.isArray(b.perms)) return fail("Geçersiz istek.");
   const keys = Object.keys(b.perms);
   if (keys.length > 60 || keys.some((k) => !/^[a-z_]{2,30}$/.test(k) || typeof b.perms[k] !== "boolean")) return fail("Geçersiz yetki.");
   const u = await env.DB.prepare("SELECT id, role FROM users WHERE id = ? AND shop_id = ?").bind(id, s.shop_id).first();
   if (!u) return fail("Kullanıcı bulunamadı.", 404);
-  if (u.role === "owner") return fail("Mağaza sahibinin yetkileri değiştirilemez.");
+  if (u.role === "owner") return fail("İşletme sahibinin yetkileri değiştirilemez.");
   await env.DB.prepare("UPDATE users SET perms = ? WHERE id = ?").bind(JSON.stringify(b.perms), id).run();
   return json({ ok: true, perms: b.perms });
 }
 
 /** Çalışan daveti: hesap şifresiz açılır, e-postasına davet kodu gider */
 async function addUser(req, env, s) {
-  if (s.role !== "owner") return fail("Bu işlemi yalnızca mağaza sahibi yapabilir.", 403);
+  if (s.role !== "owner") return fail("Bu işlemi yalnızca işletme sahibi yapabilir.", 403);
   const b = await body(req); if (!b) return fail("Geçersiz istek.");
   const email = cleanEmail(b.email);
   if (!EMAIL_RE.test(email) || email.length > 120) return fail("Geçerli bir e-posta adresi yazın.");
   if (await env.DB.prepare("SELECT 1 FROM users WHERE email = ?").bind(email).first()) return fail("Bu e-postayla zaten bir hesap var.", 409);
-  // İsteğe bağlı: katıldığı andan geçerli yetkiler ve şubeler
+  // İsteğe bağlı: katıldığı andan geçerli yetkiler ve mağazalar
   let perms = {};
   if (b.perms !== undefined) {
     if (!b.perms || typeof b.perms !== "object" || Array.isArray(b.perms)) return fail("Geçersiz yetki.");
@@ -330,10 +330,10 @@ async function addUser(req, env, s) {
   }
   let branches = [];
   if (b.branches !== undefined) {
-    if (!Array.isArray(b.branches) || b.branches.some((x) => typeof x !== "string" || !BRANCH_RE.test(x))) return fail("Geçersiz şube.");
+    if (!Array.isArray(b.branches) || b.branches.some((x) => typeof x !== "string" || !BRANCH_RE.test(x))) return fail("Geçersiz mağaza.");
     const all = (await env.DB.prepare("SELECT id FROM branches WHERE shop_id = ?").bind(s.shop_id).all()).results.map((x) => x.id);
     branches = [...new Set(b.branches)].filter((x) => all.includes(x));
-    if (!branches.length) return fail("En az bir şube seçin.");
+    if (!branches.length) return fail("En az bir mağaza seçin.");
   }
   const id = newId(), name = String(b.name ?? "").trim().slice(0, 60);
   await env.DB.prepare("INSERT INTO users (id, shop_id, email, name, role, verified, perms, branches, created) VALUES (?, ?, ?, ?, 'staff', 0, ?, ?, ?)")
@@ -345,7 +345,7 @@ async function addUser(req, env, s) {
 
 /** Daveti tekrar gönder (şifresini henüz belirlememiş çalışan) */
 async function reinvite(env, s, id) {
-  if (s.role !== "owner") return fail("Bu işlemi yalnızca mağaza sahibi yapabilir.", 403);
+  if (s.role !== "owner") return fail("Bu işlemi yalnızca işletme sahibi yapabilir.", 403);
   const u = await env.DB.prepare("SELECT * FROM users WHERE id = ? AND shop_id = ?").bind(id, s.shop_id).first();
   if (!u) return fail("Kullanıcı bulunamadı.", 404);
   if (u.hash) return fail("Bu kişi şifresini belirlemiş; şifresini unuttuysa giriş ekranından yenileyebilir.");
@@ -354,7 +354,7 @@ async function reinvite(env, s, id) {
 }
 
 async function deleteUser(env, s, id) {
-  if (s.role !== "owner") return fail("Bu işlemi yalnızca mağaza sahibi yapabilir.", 403);
+  if (s.role !== "owner") return fail("Bu işlemi yalnızca işletme sahibi yapabilir.", 403);
   if (id === s.user_id) return fail("Kendi hesabınızı silemezsiniz.");
   const u = await env.DB.prepare("SELECT id, email FROM users WHERE id = ? AND shop_id = ?").bind(id, s.shop_id).first();
   if (!u) return fail("Kullanıcı bulunamadı.", 404);
@@ -366,7 +366,7 @@ async function deleteUser(env, s, id) {
   return json({ ok: true });
 }
 
-/** Kayıtları yazar: rows [{b: şube, c: koleksiyon, i: kimlik, d: JSON metni ya da null}]. Sayaç ve kayıtlar tek işlemde. */
+/** Kayıtları yazar: rows [{b: mağaza, c: koleksiyon, i: kimlik, d: JSON metni ya da null}]. Sayaç ve kayıtlar tek işlemde. */
 async function writeRows(env, shopId, who, rows) {
   if (!rows.length) return;
   const n = rows.length;
@@ -383,15 +383,15 @@ async function writeRows(env, shopId, who, rows) {
   ]);
 }
 
-// ---- Şubeler ----
-const ownerOnly = (s) => s.role !== "owner" ? fail("Bu işlemi yalnızca mağaza sahibi yapabilir.", 403) : null;
+// ---- Mağazalar ----
+const ownerOnly = (s) => s.role !== "owner" ? fail("Bu işlemi yalnızca işletme sahibi yapabilir.", 403) : null;
 async function listBranches(env, s) { return json({ branches: await branchesFor(env, s.shop_id, s.role, s.branches) }); }
 async function addBranch(req, env, s) {
   const no = ownerOnly(s); if (no) return no;
   const b = await body(req); const name = String(b?.name ?? "").trim().slice(0, 40);
-  if (!name) return fail("Şube adını yazın.");
+  if (!name) return fail("Mağaza adını yazın.");
   const count = (await env.DB.prepare("SELECT count(*) n FROM branches WHERE shop_id = ?").bind(s.shop_id).first()).n;
-  if (count >= 50) return fail("En fazla 50 şube açılabilir.");
+  if (count >= 50) return fail("En fazla 50 mağaza açılabilir.");
   const id = newId();
   await env.DB.prepare("INSERT INTO branches (shop_id, id, name, created) VALUES (?, ?, ?, ?)").bind(s.shop_id, id, name, now()).run();
   return json({ branch: { id, name } });
@@ -399,17 +399,17 @@ async function addBranch(req, env, s) {
 async function renameBranch(req, env, s, id) {
   const no = ownerOnly(s); if (no) return no;
   const b = await body(req); const name = String(b?.name ?? "").trim().slice(0, 40);
-  if (!name) return fail("Şube adını yazın.");
+  if (!name) return fail("Mağaza adını yazın.");
   const r = await env.DB.prepare("UPDATE branches SET name = ? WHERE shop_id = ? AND id = ?").bind(name, s.shop_id, id).run();
-  if (!r.meta?.changes && !r.changes) return fail("Şube bulunamadı.", 404);
+  if (!r.meta?.changes && !r.changes) return fail("Mağaza bulunamadı.", 404);
   return json({ ok: true });
 }
 async function deleteBranch(env, s, id) {
   const no = ownerOnly(s); if (no) return no;
-  if (id === "ana") return fail("Merkez şube silinemez; adını değiştirebilirsiniz.");
-  if (!await env.DB.prepare("SELECT 1 FROM branches WHERE shop_id = ? AND id = ?").bind(s.shop_id, id).first()) return fail("Şube bulunamadı.", 404);
+  if (id === "ana") return fail("Merkez mağaza silinemez; adını değiştirebilirsiniz.");
+  if (!await env.DB.prepare("SELECT 1 FROM branches WHERE shop_id = ? AND id = ?").bind(s.shop_id, id).first()) return fail("Mağaza bulunamadı.", 404);
   const left = (await env.DB.prepare("SELECT count(*) n FROM records WHERE shop_id = ? AND branch = ? AND deleted = 0").bind(s.shop_id, id).first()).n;
-  if (left > 0) return fail(`Bu şubede ${left} kayıt var. Şubeyi silmek için önce kayıtlarını silin.`);
+  if (left > 0) return fail(`Bu mağazada ${left} kayıt var. Mağazayı silmek için önce kayıtlarını silin.`);
   await env.DB.batch([
     env.DB.prepare("DELETE FROM records WHERE shop_id = ? AND branch = ?").bind(s.shop_id, id),
     env.DB.prepare("DELETE FROM branches WHERE shop_id = ? AND id = ?").bind(s.shop_id, id),
@@ -419,18 +419,18 @@ async function deleteBranch(env, s, id) {
 async function setUserBranches(req, env, s, id) {
   const no = ownerOnly(s); if (no) return no;
   const b = await body(req);
-  if (!b || !Array.isArray(b.branches) || !b.branches.length || b.branches.some((x) => typeof x !== "string" || !BRANCH_RE.test(x))) return fail("En az bir şube seçin.");
+  if (!b || !Array.isArray(b.branches) || !b.branches.length || b.branches.some((x) => typeof x !== "string" || !BRANCH_RE.test(x))) return fail("En az bir mağaza seçin.");
   const all = (await env.DB.prepare("SELECT id FROM branches WHERE shop_id = ?").bind(s.shop_id).all()).results.map((x) => x.id);
   const list = [...new Set(b.branches)].filter((x) => all.includes(x));
-  if (!list.length) return fail("En az bir şube seçin.");
+  if (!list.length) return fail("En az bir mağaza seçin.");
   const u = await env.DB.prepare("SELECT id, role FROM users WHERE id = ? AND shop_id = ?").bind(id, s.shop_id).first();
   if (!u) return fail("Kullanıcı bulunamadı.", 404);
-  if (u.role === "owner") return fail("Mağaza sahibi bütün şubelere erişir.");
+  if (u.role === "owner") return fail("İşletme sahibi bütün mağazalara erişir.");
   await env.DB.prepare("UPDATE users SET branches = ? WHERE id = ?").bind(JSON.stringify(list), id).run();
   return json({ ok: true, branches: list });
 }
 
-/** Tüm şubeler toplu özet (ay): gelir, gider, açık tamir sayısı */
+/** Tüm mağazalar toplu özet (ay): gelir, gider, açık tamir sayısı */
 async function summary(url, env, s) {
   const no = ownerOnly(s); if (no) return no;
   const month = url.searchParams.get("month") || "";
@@ -450,8 +450,8 @@ async function summary(url, env, s) {
 }
 
 /**
- * Bütün işletme (yalnızca sahip): seçilen ayın şube şube gelir-gideri, kategoriler, bütün kasa hareketleri,
- * şubelerin stoğu (aynı adlı ürünler birleşik) ve stok giriş-çıkışları.
+ * Bütün işletme (yalnızca sahip): seçilen ayın mağaza mağaza gelir-gideri, kategoriler, bütün kasa hareketleri,
+ * mağazaların stoğu (aynı adlı ürünler birleşik) ve stok giriş-çıkışları.
  */
 async function overview(url, env, s) {
   const no = ownerOnly(s); if (no) return no;
@@ -500,20 +500,20 @@ async function overview(url, env, s) {
   });
 }
 
-/** Şubeler arası stok transferi: kaynak şubeden düşer, hedefte aynı adlı ürüne eklenir (yoksa açılır); iki şubenin geçmişine yazılır */
+/** Mağazalar arası stok transferi: kaynak mağazadan düşer, hedefte aynı adlı ürüne eklenir (yoksa açılır); iki mağazanın geçmişine yazılır */
 async function transfer(req, env, s) {
   const no = ownerOnly(s); if (no) return no;
   const b = await body(req); if (!b) return fail("Geçersiz istek.");
   const qty = Number(b.qty);
   if (!Number.isInteger(qty) || qty <= 0) return fail("Adedi yazın.");
-  if (b.from === b.to) return fail("Aynı şubeye gönderilemez.");
+  if (b.from === b.to) return fail("Aynı mağazaya gönderilemez.");
   const br = await branchesFor(env, s.shop_id, s.role, "");
   const from = br.find((x) => x.id === b.from), to = br.find((x) => x.id === b.to);
-  if (!from || !to) return fail("Şube bulunamadı.", 404);
+  if (!from || !to) return fail("Mağaza bulunamadı.", 404);
   const src = await env.DB.prepare("SELECT data FROM records WHERE shop_id = ? AND branch = ? AND coll = 'stock' AND id = ? AND deleted = 0").bind(s.shop_id, from.id, String(b.id ?? "")).first();
   if (!src) return fail("Ürün bulunamadı. Önce eşitleyin.", 404);
   const item = JSON.parse(src.data);
-  if ((item.qty ?? 0) < qty) return fail(`${from.name} şubesinde ${item.qty ?? 0} adet var.`);
+  if ((item.qty ?? 0) < qty) return fail(`${from.name} mağazasında ${item.qty ?? 0} adet var.`);
   const tgt = await env.DB.prepare(
     `SELECT data FROM records WHERE shop_id = ? AND branch = ? AND coll = 'stock' AND deleted = 0
      AND lower(json_extract(data, '$.name')) = lower(?) AND json_extract(data, '$.kind') = ? LIMIT 1`).bind(s.shop_id, to.id, item.name, item.kind).first();
@@ -525,14 +525,14 @@ async function transfer(req, env, s) {
   await writeRows(env, s.shop_id, s.email, [
     { b: from.id, c: "stock", i: item.id, d: JSON.stringify(item) },
     { b: to.id, c: "stock", i: dest.id, d: JSON.stringify(dest) },
-    ...[mv(item.id, -qty, `${to.name} şubesine gönderildi`)].map((m) => ({ b: from.id, c: "stockLog", i: m.id, d: JSON.stringify(m) })),
-    ...[mv(dest.id, qty, `${from.name} şubesinden geldi`)].map((m) => ({ b: to.id, c: "stockLog", i: m.id, d: JSON.stringify(m) })),
+    ...[mv(item.id, -qty, `${to.name} mağazasına gönderildi`)].map((m) => ({ b: from.id, c: "stockLog", i: m.id, d: JSON.stringify(m) })),
+    ...[mv(dest.id, qty, `${from.name} mağazasından geldi`)].map((m) => ({ b: to.id, c: "stockLog", i: m.id, d: JSON.stringify(m) })),
   ]);
   return json({ ok: true, from: { id: from.id, qty: item.qty }, to: { id: to.id, itemId: dest.id, qty: dest.qty } });
 }
 
 // ---- Hesap silme (Google Play şartı: uygulama içinden ve web sayfasından) ----
-/** Sahip silerse mağazanın bütün verisi (çalışan hesapları, şubeler, kayıtlar, fotoğraflar) silinir; çalışan yalnızca kendi hesabını siler */
+/** Sahip silerse işletmenin bütün verisi (çalışan hesapları, mağazalar, kayıtlar, fotoğraflar) silinir; çalışan yalnızca kendi hesabını siler */
 async function deleteAccountData(env, u) {
   if (u.role === "owner") {
     const emails = (await env.DB.prepare("SELECT email FROM users WHERE shop_id = ?").bind(u.shop_id).all()).results.map((x) => x.email);
@@ -553,7 +553,7 @@ async function deleteAccountData(env, u) {
       env.DB.prepare("DELETE FROM users WHERE id = ?").bind(u.id),
     ]);
   }
-  return u.role === "owner" ? "Hesabınız ve mağazanın bütün kayıtları silindi." : "Hesabınız silindi.";
+  return u.role === "owner" ? "Hesabınız ve işletmenin bütün kayıtları silindi." : "Hesabınız silindi.";
 }
 /** Şifreyi doğrular (hatalı denemeler girişle aynı kilide sayılır); hata metni ya da null */
 async function checkUserPassword(env, u, password) {
@@ -593,7 +593,7 @@ function deletePage() {
 <p>Hesabınızı uygulamadan da silebilirsiniz: <b>Ayarlar › Hesap › Hesabı sil</b>. Uygulamaya ulaşamıyorsanız bu sayfayı kullanın.</p>
 <div class="kart"><form id="f"><label for="e">E-posta</label><input id="e" type="email" autocomplete="username" required>
 <label for="p">Şifre</label><input id="p" type="password" autocomplete="current-password" required>
-<p class="not">Mağaza sahibi hesabı silinirse mağazanın <b>bütün kayıtları</b> (tamir, alım-satım, stok, kasa, fotoğraflar, şubeler) ve çalışan hesapları da kalıcı olarak silinir. Çalışan hesabı silinirse yalnızca o kişinin hesabı silinir; mağazanın kayıtları kalır. Bu işlem geri alınamaz.</p>
+<p class="not">İşletme sahibi hesabı silinirse işletmenin <b>bütün kayıtları</b> (tamir, alım-satım, stok, kasa, fotoğraflar, mağazalar) ve çalışan hesapları da kalıcı olarak silinir. Çalışan hesabı silinirse yalnızca o kişinin hesabı silinir; işletmenin kayıtları kalır. Bu işlem geri alınamaz.</p>
 <button type="submit">Hesabımı kalıcı olarak sil</button><div id="sonuc" role="status"></div></form></div>
 <p class="not">Şifrenizi unuttuysanız uygulamada “Şifremi unuttum” ile yenileyip sonra silebilirsiniz. Ayrıntılar: <a href="/gizlilik">Gizlilik politikası</a></p>
 <script>document.getElementById('f').onsubmit=async(ev)=>{ev.preventDefault();const o=document.getElementById('sonuc');
@@ -605,20 +605,20 @@ const j=await r.json();o.style.color=r.ok?'#2E7D32':'#B3261E';o.textContent=r.ok
 function privacyPage(env) {
   const mail = env.MAIL_FROM || "";
   return page("Gizlilik politikası", `<h1>Tamirix gizlilik politikası</h1><p class="not">Son güncelleme: 29 Kasım 2026</p>
-<p>Tamirix, telefon tamir ve alım-satım mağazalarının kayıtlarını tutmaları için hazırlanmış bir uygulamadır. Bu sayfa hangi bilgilerin toplandığını, nerede saklandığını ve nasıl silindiğini anlatır.</p>
+<p>Tamirix, telefon tamir ve alım-satım işletmelerinin kayıtlarını tutmaları için hazırlanmış bir uygulamadır. Bu sayfa hangi bilgilerin toplandığını, nerede saklandığını ve nasıl silindiğini anlatır.</p>
 <h2>Toplanan bilgiler</h2><ul>
-<li><b>Hesap bilgileri:</b> e-posta adresi, ad, mağaza ve şube adları. Şifreler açık olarak saklanmaz; geri döndürülemez biçimde (PBKDF2) saklanır.</li>
-<li><b>Mağazanın girdiği kayıtlar:</b> müşteri adı ve telefon numarası, cihaz modeli, IMEI, arıza, ekran kilidi (PIN, şifre ya da desen; yalnızca mağaza girerse), ücret, ön ödeme, garanti, stok, alım-satım (satan kişinin TC kimlik numarası dahil, girilirse), kasa kayıtları ve cihaz fotoğrafları. Bu bilgileri mağaza girer; mağaza, müşterilerine karşı bu bilgilerden sorumludur.</li>
+<li><b>Hesap bilgileri:</b> e-posta adresi, ad, işletme ve mağaza adları. Şifreler açık olarak saklanmaz; geri döndürülemez biçimde (PBKDF2) saklanır.</li>
+<li><b>İşletmenin girdiği kayıtlar:</b> müşteri adı ve telefon numarası, cihaz modeli, IMEI, arıza, ekran kilidi (PIN, şifre ya da desen; yalnızca işletme girerse), ücret, ön ödeme, garanti, stok, alım-satım (satan kişinin TC kimlik numarası dahil, girilirse), kasa kayıtları ve cihaz fotoğrafları. Bu bilgileri işletme girer; işletme, müşterilerine karşı bu bilgilerden sorumludur.</li>
 <li><b>Teknik bilgiler:</b> oturum anahtarının özeti, giriş yapılan cihazın modeli, kaydı kimin değiştirdiği ve zamanı.</li></ul>
-<h2>Kullanım amacı</h2><p>Bilgiler yalnızca uygulamanın çalışması için kullanılır: kayıtların mağazanın telefonları arasında eşitlenmesi, giriş ve e-posta doğrulama, şifre yenileme ve çalışan daveti. Reklam gösterilmez; bilgiler satılmaz, pazarlama için kullanılmaz ve üçüncü kişilerle paylaşılmaz.</p>
+<h2>Kullanım amacı</h2><p>Bilgiler yalnızca uygulamanın çalışması için kullanılır: kayıtların işletmenin telefonları arasında eşitlenmesi, giriş ve e-posta doğrulama, şifre yenileme ve çalışan daveti. Reklam gösterilmez; bilgiler satılmaz, pazarlama için kullanılmaz ve üçüncü kişilerle paylaşılmaz.</p>
 <h2>Saklama ve hizmet sağlayıcılar</h2><ul>
 <li>Kayıtlar <b>Cloudflare</b> sunucularında (Workers ve D1 veritabanı) saklanır; sunucular Türkiye dışında olabilir. Uygulama ile sunucu arasındaki bütün bağlantılar şifrelidir (HTTPS).</li>
 <li>Doğrulama, şifre yenileme ve davet e-postaları <b>Brevo</b> üzerinden gönderilir; Brevo'ya yalnızca alıcı e-posta adresi ve kod iletilir.</li>
 <li>IMEI ile kayıt durumu sorgulandığında IMEI, herkese açık e-Devlet sorgu sayfasına sunucumuz üzerinden iletilir; sonuç sunucuda saklanmaz. <b>Tamirix, T.C. devleti, e-Devlet Kapısı ya da herhangi bir kamu kurumuyla bağlantılı değildir.</b></li>
 <li>Barkod okuma telefonun içinde yapılır (Google ML Kit); kamera görüntüsü gönderilmez.</li>
-<li>Kayıtların bir kopyası, çevrimdışı çalışabilmek için mağazanın telefonlarında da tutulur.</li></ul>
-<h2>Saklama süresi ve silme</h2><p>Kayıtlar, mağaza silene ya da hesap silinene kadar saklanır. Hesabınızı uygulamada <b>Ayarlar › Hesap › Hesabı sil</b> ile ya da <a href="/hesap-sil">hesap silme sayfasından</a> silebilirsiniz. Mağaza sahibi hesabı silindiğinde mağazanın bütün kayıtları, fotoğrafları ve çalışan hesapları hemen silinir; teknik yedeklerden en geç 30 gün içinde kalkar.</p>
-<h2>Haklarınız</h2><p>6698 sayılı Kişisel Verilerin Korunması Kanunu kapsamında bilgilerinize erişme, düzeltilmesini ve silinmesini isteme hakkınız vardır. Mağazanın kayıtlarındaki müşteri bilgileri için önce ilgili mağazaya başvurun.</p>
+<li>Kayıtların bir kopyası, çevrimdışı çalışabilmek için işletmenin telefonlarında da tutulur.</li></ul>
+<h2>Saklama süresi ve silme</h2><p>Kayıtlar, işletme silene ya da hesap silinene kadar saklanır. Hesabınızı uygulamada <b>Ayarlar › Hesap › Hesabı sil</b> ile ya da <a href="/hesap-sil">hesap silme sayfasından</a> silebilirsiniz. İşletme sahibi hesabı silindiğinde işletmenin bütün kayıtları, fotoğrafları ve çalışan hesapları hemen silinir; teknik yedeklerden en geç 30 gün içinde kalkar.</p>
+<h2>Haklarınız</h2><p>6698 sayılı Kişisel Verilerin Korunması Kanunu kapsamında bilgilerinize erişme, düzeltilmesini ve silinmesini isteme hakkınız vardır. İşletmenin kayıtlarındaki müşteri bilgileri için önce ilgili işletmeye başvurun.</p>
 <h2>Çocuklar</h2><p>Uygulama işletmeler için hazırlanmıştır; çocuklara yönelik değildir.</p>
 <h2>İletişim</h2><p>${mail ? `Sorularınız için: <a href="mailto:${esc(mail)}">${esc(mail)}</a>` : "Sorularınız için uygulamadaki iletişim bilgilerini kullanın."}</p>`);
 }
@@ -660,14 +660,14 @@ async function sync(req, env, s) {
   }
   const branch = typeof b.branch === "string" && b.branch ? b.branch : "ana";
   const mine = await branchesFor(env, s.shop_id, s.role, s.branches);
-  if (!mine.some((x) => x.id === branch)) return fail("Bu şubeye erişiminiz yok.", 403);
+  if (!mine.some((x) => x.id === branch)) return fail("Bu mağazaya erişiminiz yok.", 403);
   await writeRows(env, s.shop_id, s.email, rows.map((r) => ({ ...r, b: branch })));
   const r = await env.DB.prepare("SELECT coll AS c, id AS i, data AS d, deleted, seq AS s FROM records WHERE shop_id = ? AND branch = ? AND seq > ? ORDER BY seq LIMIT ?")
     .bind(s.shop_id, branch, since, PULL_LIMIT + 1).all();
   const list = r.results.slice(0, PULL_LIMIT).map((x) => ({ c: x.c, i: x.i, d: x.deleted ? null : x.d, s: x.s }));
   const more = r.results.length > PULL_LIMIT;
   const seq = list.length ? list[list.length - 1].s : since;
-  // Yetkiler ve şubeler değişmiş olabilir: her eşitlemede güncel hali gider
+  // Yetkiler ve mağazalar değişmiş olabilir: her eşitlemede güncel hali gider
   return json({ seq, changes: list, more, me: { role: s.role, perms: permsOf(s.perms), branches: mine } });
 }
 

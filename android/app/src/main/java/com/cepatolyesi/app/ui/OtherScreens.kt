@@ -227,7 +227,7 @@ fun SummaryScreen(vm: AppViewModel, padding: PaddingValues) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = pad(padding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item { Text("Özet", style = MaterialTheme.typography.titleLarge) }
         item { MonthBar(vm.month) { vm.month = it } }
-        // Mağaza sahibi: bütün şubelerin bu ayki toplamı (sunucudan)
+        // İşletme sahibi: bütün mağazaların bu ayki toplamı (sunucudan)
         if (vm.account?.isOwner == true && vm.multiBranch) item { AllBranchesCard(vm) }
         item {
             AppCard {
@@ -315,7 +315,7 @@ fun SettingsScreen(vm: AppViewModel, padding: PaddingValues) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(pad(padding)), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Ayarlar", style = MaterialTheme.typography.titleLarge)
         AccountSection(vm) { t -> ask = Triple(t, { ask = null }, null) }
-        Text("Mağaza adı", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
+        Text("İşletme adı", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
         Text("Sol üstte ve etiketlerde görünür. Boş bırakılırsa “$DEFAULT_SHOP” yazar.", style = mutStyle)
         OutlinedTextField(vm.shopName, { vm.updateShopName(it.take(40)) }, Modifier.fillMaxWidth(), singleLine = true, colors = fieldColors(),
             placeholder = { Text(DEFAULT_SHOP) }, keyboardOptions = KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Words))
@@ -647,7 +647,7 @@ private fun AllBranchesCard(vm: AppViewModel) {
         catch (e: com.cepatolyesi.app.ApiError) { error = e.message ?: "" }
     }
     AppCard {
-        Text("Tüm şubeler", fontWeight = FontWeight.Bold)
+        Text("Tüm mağazalar", fontWeight = FontWeight.Bold)
         if (error.isNotEmpty()) Text(error, color = c.out)
         val l = list
         if (l == null && error.isEmpty()) Text("Yükleniyor…", style = mutStyle)
