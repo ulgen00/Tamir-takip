@@ -14,7 +14,7 @@ import androidx.core.graphics.drawable.IconCompat
  * kısayolda kullanılır.
  */
 object AppIcons {
-    val NAMES = listOf("Klasik", "Telefon", "Anahtar", "Dişli", "Tamirci", "Şarj", "Çip", "Kalkan")
+    val NAMES = listOf("Klasik", "Telefon", "Mikroskop", "Havya", "Cımbız", "Şarj", "Çip", "Kalkan")
     val COUNT = NAMES.size
 
     private fun component(ctx: Context, n: Int) = ComponentName(ctx.packageName, "com.cepatolyesi.app.Simge$n")

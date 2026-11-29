@@ -214,8 +214,7 @@ class LoginTest {
         fields()[n - 1].performTextReplacement("gizli123")
         shot("118-hesap-sil")
         rule.onNodeWithText("Kalıcı olarak sil").performClick()
-        rule.waitUntil(30_000) { vm.account == null }
-        assertTrue(vm.store.repairs.isEmpty())
+        rule.waitUntil(30_000) { vm.account == null && vm.store.repairs.isEmpty() }   // hesap kapandı, telefondaki kayıtlar temizlendi
         rule.waitUntil(30_000) { has("Hesabınız ve mağazanın bütün kayıtları silindi.") }
         // Sunucuda da yok: aynı bilgilerle girilemez
         assertTrue(runCatching { Api(TestServer.base).login(owner.email, "gizli123", "B") }.isFailure)

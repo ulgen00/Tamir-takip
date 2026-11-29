@@ -39,7 +39,7 @@ class AppIconTest {
         assertEquals(0, AppIcons.current(rule.activity))
         rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Ayarlar").performClick()
         rule.onNodeWithText("Uygulama ayarları").performScrollTo().performClick(); rule.waitForIdle()
-        rule.onNode(hasContentDescription("Tamirci")).performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNode(hasContentDescription("Cımbız")).performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithText("Tamam").performClick()
         assertEquals(4, AppIcons.current(rule.activity))
         assertEquals(PackageManager.COMPONENT_ENABLED_STATE_ENABLED, state(4))
