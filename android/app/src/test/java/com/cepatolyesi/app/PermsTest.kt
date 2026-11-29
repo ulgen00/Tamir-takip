@@ -49,7 +49,7 @@ class PermsTest {
     }
 
     @Test fun ownerSetsStaffUses() {
-        val owner = TestServer.owner("Yetki Dükkan")
+        val owner = TestServer.owner("Yetki Mağaza")
         val staffEmail = TestServer.email("usta")
         TestServer.staff(owner, staffEmail)
         rule.runOnUiThread {

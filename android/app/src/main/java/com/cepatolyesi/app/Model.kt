@@ -82,7 +82,7 @@ fun lockText(type: String, v: String): String = when {
 }
 
 /**
- * Alım-satım: dükkana alınan (ikinci el) telefon. Satılınca sold=true ve satış bilgileri dolar.
+ * Alım-satım: mağazaya alınan (ikinci el) telefon. Satılınca sold=true ve satış bilgileri dolar.
  * sellerId: satıcının TC kimlik numarası (isteğe bağlı). warranty: satışta verilen garanti (ay).
  */
 data class Phone(
@@ -121,7 +121,7 @@ class Store(var file: File?) {
     val stock = mutableStateListOf<StockItem>()
     /** Stok geçmişi */
     val stockLog = mutableStateListOf<StockMove>()
-    /** IMEI'nin ilk 8 hanesi -> bu dükkanda kaydedilen model adı */
+    /** IMEI'nin ilk 8 hanesi -> bu mağazada kaydedilen model adı */
     val tac = mutableStateMapOf<String, String>()
 
     /** Dosyadan okur; dosya yoksa boş başlar (şube değişince önceki şubenin kayıtları kalmasın) */

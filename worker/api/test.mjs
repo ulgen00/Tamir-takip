@@ -103,14 +103,14 @@ assert.deepEqual(r.body.changes.map((x) => [x.i, x.d && JSON.parse(x.d).name, x.
 assert.equal(env.DB.db.prepare("SELECT updated_by FROM records WHERE id = 'r1'").get().updated_by, "usta@ornek.com");
 ok("eşitleme, değişiklik ve silme");
 
-// Başka dükkan göremez
+// Başka mağaza göremez
 await call("POST", "/api/register", { shopName: "Öteki", email: "oteki@ornek.com", password: "123456" });
 const other = (await call("POST", "/api/verify", { email: "oteki@ornek.com", code: lastCode("oteki@ornek.com", "verify") })).body.token;
 r = await call("POST", "/api/sync", { since: 0, changes: [{ c: "repairs", i: "r1", d: "{\"x\":1}" }] }, other);
 assert.equal(r.body.changes.length, 1); assert.equal(r.body.seq, 1);
 assert.equal(JSON.parse((await call("POST", "/api/sync", { since: 0 }, owner)).body.changes.find((x) => x.i === "r1").d).name, "Ali Veli");
 assert.equal((await call("DELETE", `/api/users/${ustaId}`, null, other)).status, 404);
-ok("dükkanlar birbirini görmez");
+ok("mağazalar birbirini görmez");
 
 // Geçersiz eşitleme istekleri, parça parça çekme
 assert.equal((await call("POST", "/api/sync", { since: 0, changes: [{ c: "kotu", i: "x", d: "{}" }] }, owner)).status, 400);
@@ -243,7 +243,7 @@ if (process.env.ESKI_SEMA) {
   ok("eski veritabanının taşınması");
 }
 
-// Fotoğraflar: yükle, indir, başka dükkan göremez, sil
+// Fotoğraflar: yükle, indir, başka mağaza göremez, sil
 {
   const tok = (await call("POST", "/api/login", { email: "zincir@ornek.com", password: "123456" })).body.token;
   const img = Buffer.from("sahte-jpeg-" + "x".repeat(5000)).toString("base64");
@@ -259,7 +259,7 @@ if (process.env.ESKI_SEMA) {
   ok("fotoğraflar");
 }
 
-// Hesap silme: çalışan kendi hesabını, sahip bütün dükkanı; web formu; sayfalar
+// Hesap silme: çalışan kendi hesabını, sahip bütün mağazayı; web formu; sayfalar
 {
   const reg = async (email, shop) => { await call("POST", "/api/register", { shopName: shop, email, password: "123456" }); return (await call("POST", "/api/verify", { email, code: lastCode(email, "verify") })).body.token; };
   const t = await reg("sil@ornek.com", "Silinecek");
@@ -272,11 +272,11 @@ if (process.env.ESKI_SEMA) {
   r = await call("POST", "/api/account/delete", { password: "123456" }, st);
   assert.equal(r.status, 200); assert.equal(r.body.message, "Hesabınız silindi.");
   assert.equal((await call("GET", "/api/me", null, st)).status, 401);
-  assert.equal((await call("POST", "/api/sync", { since: 0 }, t)).body.changes.length, 1);   // dükkan kayıtları duruyor
-  // Sahip: web formundan; dükkanın her şeyi silinir
+  assert.equal((await call("POST", "/api/sync", { since: 0 }, t)).body.changes.length, 1);   // mağaza kayıtları duruyor
+  // Sahip: web formundan; mağazanın her şeyi silinir
   assert.equal((await call("POST", "/api/account/delete-web", { email: "sil@ornek.com", password: "x" })).status, 401);
   r = await call("POST", "/api/account/delete-web", { email: "SIL@ornek.com", password: "123456" });
-  assert.equal(r.status, 200); assert.equal(r.body.message, "Hesabınız ve dükkanın bütün kayıtları silindi.");
+  assert.equal(r.status, 200); assert.equal(r.body.message, "Hesabınız ve mağazanın bütün kayıtları silindi.");
   const db = env.DB.db;
   for (const [tbl, w] of [["shops", "name = 'Silinecek'"], ["users", "email LIKE 'sil%@ornek.com'"], ["photos", "id = 'silfoto1'"], ["records", "shop_id NOT IN (SELECT id FROM shops)"], ["branches", "shop_id NOT IN (SELECT id FROM shops)"]])
     assert.equal(db.prepare(`SELECT count(*) n FROM ${tbl} WHERE ${w}`).get().n, 0, tbl);

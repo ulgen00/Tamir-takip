@@ -147,7 +147,7 @@ class FeaturesTest {
     }
 
     @Test fun photos() {
-        val owner = TestServer.owner("Foto Dükkan")
+        val owner = TestServer.owner("Foto Mağaza")
         val api = Api(TestServer.base)
         val ps = PhotoStore(File(rule.activity.filesDir, "a").apply { mkdirs() }, rule.activity.getSharedPreferences("foto-a", 0))
         val bmp = Bitmap.createBitmap(3000, 2000, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.rgb(120, 80, 40)) }

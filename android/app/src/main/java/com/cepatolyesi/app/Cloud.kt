@@ -85,7 +85,7 @@ class Api(private val base: String) {
     fun me(token: String) = account(call("GET", "/api/me", null, token), token)
     fun logout(token: String) { call("POST", "/api/logout", null, token) }
     fun changePassword(token: String, old: String, new: String) { call("POST", "/api/password", JSONObject().put("old", old).put("new", new), token) }
-    /** Hesabı kalıcı olarak siler (sahipse bütün dükkanı); sunucunun mesajını döner */
+    /** Hesabı kalıcı olarak siler (sahipse bütün mağazayı); sunucunun mesajını döner */
     fun deleteAccount(token: String, password: String): String =
         call("POST", "/api/account/delete", JSONObject().put("password", password), token).optString("message", "Hesabınız silindi.")
     fun users(token: String): List<TeamUser> = call("GET", "/api/users", null, token).getJSONArray("users").let { a ->
@@ -163,7 +163,7 @@ class SyncEngine(private val store: Store, private val stateFile: File, private 
         val tmp = File(stateFile.parentFile, stateFile.name + ".tmp"); tmp.writeText(o.toString()); tmp.renameTo(stateFile)
     }
 
-    /** Bu telefondaki eşitleme bilgisi başka bir dükkana aitse (ya da hiç yoksa) sıfırdan başlar */
+    /** Bu telefondaki eşitleme bilgisi başka bir mağazaya aitse (ya da hiç yoksa) sıfırdan başlar */
     fun bind(shop: String) { if (shop != shopId) { shopId = shop; since = 0; base.clear(); persist() } }
     fun boundShop() = shopId
     /** Çıkışta: eşitleme bilgisini siler */

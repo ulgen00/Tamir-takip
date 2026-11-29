@@ -54,13 +54,13 @@ data class LabelTemplate(val items: List<LabelItem>) {
     companion object {
         /** Kayıttan doldurulabilen alanlar: (etiket, yer tutucu) */
         val FIELDS = listOf(
-            "Dükkan" to "{dukkan}", "Müşteri" to "{ad}", "Telefon" to "{telefon}", "Model" to "{model}", "Arıza" to "{ariza}", "IMEI" to "{imei}",
+            "Mağaza" to "{dukkan}", "Müşteri" to "{ad}", "Telefon" to "{telefon}", "Model" to "{model}", "Arıza" to "{ariza}", "IMEI" to "{imei}",
             "Tarih" to "{tarih}", "Kayıt no" to "{kayitno}", "Ücret" to "{ucret}", "Durum" to "{durum}", "Toptancı" to "{toptanci}",
             "Kilit" to "{sifre}", "Ön ödeme" to "{kapora}", "Kalan" to "{kalan}", "Garanti" to "{garanti}",
         )
         /** Satış etiketi alanları */
         val SALE_FIELDS = listOf(
-            "Dükkan" to "{dukkan}", "Model" to "{model}", "Özellikler" to "{ozellik}", "Kondisyon" to "{kondisyon}", "IMEI" to "{imei}",
+            "Mağaza" to "{dukkan}", "Model" to "{model}", "Özellikler" to "{ozellik}", "Kondisyon" to "{kondisyon}", "IMEI" to "{imei}",
             "Fiyat" to "{fiyat}", "Garanti" to "{garanti}", "e-Devlet" to "{edevlet}", "Tarih" to "{tarih}", "Kayıt no" to "{kayitno}", "Alan kişi" to "{alan}",
         )
         fun fields(k: LabelKind) = if (k == LabelKind.SALE) SALE_FIELDS else FIELDS
@@ -145,7 +145,7 @@ data class LabelTemplate(val items: List<LabelItem>) {
         fun defaultFor(k: LabelKind, w: Int, h: Int) = if (k == LabelKind.SALE) defaultSale(w, h) else default(w, h)
 
         /** {alan} yer tutucularını kayıttaki bilgiyle doldurur */
-        /** shop: Ayarlar'daki dükkan adı */
+        /** shop: Ayarlar'daki mağaza adı */
         fun fill(text: String, r: Repair, shop: String = DEFAULT_SHOP): String = fill(text, repairData(r, shop))
         /** Yazıdaki alanların hepsi boşsa ("IMEI {imei}" gibi) yazı hiç basılmaz */
         fun fill(text: String, d: LabelData): String {

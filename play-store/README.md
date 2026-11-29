@@ -36,11 +36,11 @@ Bu klasörde mağaza için gereken her şey var. Uygulama tarafında yapılması
 
 **Kısa açıklama (en fazla 80 karakter):**
 
-> Telefon tamircisi ve alım-satım dükkanı için tamir, stok, kasa ve etiket defteri
+> Telefon tamircisi ve alım-satım mağazası için tamir, stok, kasa ve etiket defteri
 
 **Tam açıklama:**
 
-> Tamirix, telefon tamir ve ikinci el alım-satım dükkanları için hazırlanmış bir iş defteridir. Tamire gelen cihazlar, alınıp satılan telefonlar, parça stoğu ve kasa tek uygulamada; dükkandaki bütün telefonlarda aynı anda güncel.
+> Tamirix, telefon tamir ve ikinci el alım-satım mağazaları için hazırlanmış bir iş defteridir. Tamire gelen cihazlar, alınıp satılan telefonlar, parça stoğu ve kasa tek uygulamada; mağazadaki bütün telefonlarda aynı anda güncel.
 >
 > TAMİR TAKİBİ
 > • Müşteri, cihaz, arıza, ücret ve ön ödeme kaydı; rehberden müşteri seçme
@@ -65,7 +65,7 @@ Bu klasörde mağaza için gereken her şey var. Uygulama tarafında yapılması
 > • Kendi etiket tasarımınızı yapın (QR, barkod, IMEI, şifre, fiyat…)
 >
 > ÇALIŞANLAR VE ŞUBELER
-> • Dükkan hesabı açın, çalışanlarınızı e-postayla davet edin
+> • Mağaza hesabı açın, çalışanlarınızı e-postayla davet edin
 > • Her çalışanın yetkilerini ayrı ayrı belirleyin
 > • Birden fazla şube, şubeler arası stok transferi ve toplu özet
 > • İnternet yokken de çalışır; bağlantı gelince eşitlenir
@@ -84,11 +84,11 @@ Bu klasörde mağaza için gereken her şey var. Uygulama tarafında yapılması
 **Gizlilik politikası:** yukarıdaki adres.
 
 **Uygulama erişimi:** "Tüm veya bazı işlevler kısıtlı" → *Talimat ekle*:
-Google'ın inceleyicisi için bir dükkan hesabı açıp e-postasını ve şifresini buraya yazın (e-posta doğrulaması yapılmış olsun). Örnek: `inceleme@...` / şifre. Açıklama: "Uygulama dükkan hesabıyla açılır. Bu hesapla girildiğinde bütün sekmeler kullanılabilir."
+Google'ın inceleyicisi için bir mağaza hesabı açıp e-postasını ve şifresini buraya yazın (e-posta doğrulaması yapılmış olsun). Örnek: `inceleme@...` / şifre. Açıklama: "Uygulama mağaza hesabıyla açılır. Bu hesapla girildiğinde bütün sekmeler kullanılabilir."
 
 **Reklamlar:** Hayır, reklam yok.
 
-**İçerik derecelendirmesi:** Anketi doldurun → Kategori: *Yardımcı program, üretkenlik, iletişim veya diğer*. Şiddet, cinsellik, kumar vb. sorulara **Hayır**. Kullanıcılar arası etkileşim: **Hayır** (yalnızca dükkan içi kayıt). Sonuç: 3+ / Herkes.
+**İçerik derecelendirmesi:** Anketi doldurun → Kategori: *Yardımcı program, üretkenlik, iletişim veya diğer*. Şiddet, cinsellik, kumar vb. sorulara **Hayır**. Kullanıcılar arası etkileşim: **Hayır** (yalnızca mağaza içi kayıt). Sonuç: 3+ / Herkes.
 
 **Hedef kitle:** 18 yaş ve üzeri. "Çocukların ilgisini çekebilir mi" → Hayır.
 
@@ -123,7 +123,7 @@ Konum, kişiler listesi (rehberden yalnızca seçilen kişi okunur, liste gönde
 
 2023'ten sonra açılan **kişisel** geliştirici hesaplarında üretime çıkmadan önce:
 1. *Test › Kapalı test* bölümünde bir test kanalı oluşturun, AAB dosyasını yükleyin.
-2. Test edenler listesine **en az 12 kişinin** Gmail adresini ekleyin (çalışanlar, tanıdık dükkanlar).
+2. Test edenler listesine **en az 12 kişinin** Gmail adresini ekleyin (çalışanlar, tanıdık mağazalar).
 3. Katılım bağlantısını bu kişilere gönderin; hepsi testi kabul edip uygulamayı Play'den kursun.
 4. Bu kişilerin **14 gün boyunca** kesintisiz testte kalması gerekir. Arada uygulamayı açıp kullanmaları iyi olur.
 5. 14 gün dolunca *Kontrol paneli › Üretime erişim başvurusu*ndaki soruları cevaplayın; onaydan sonra üretim sürümünü yayınlayın.

@@ -46,7 +46,7 @@ import kotlinx.coroutines.launch
 /** Giriş ekranının bölümleri */
 private enum class LoginMode { LOGIN, REGISTER, RESET }
 
-/** Giriş / dükkan hesabı oluşturma / e-posta doğrulama / şifremi unuttum ve davet kodu */
+/** Giriş / mağaza hesabı oluşturma / e-posta doğrulama / şifremi unuttum ve davet kodu */
 @Composable
 fun LoginScreen(vm: AppViewModel) {
     val c = LocalColors.current
@@ -99,7 +99,7 @@ fun LoginScreen(vm: AppViewModel) {
                 // Şifremi unuttum / davet kodu
                 mode == LoginMode.RESET -> {
                     Text("Şifre belirle", fontWeight = FontWeight.Bold, fontSize = 20.sp, modifier = Modifier.padding(top = 10.dp))
-                    Text("Şifrenizi unuttuysanız e-postanızı yazıp kod isteyin. Dükkan sahibi sizi davet ettiyse davet e-postasındaki kodu yazın.",
+                    Text("Şifrenizi unuttuysanız e-postanızı yazıp kod isteyin. Mağaza sahibi sizi davet ettiyse davet e-postasındaki kodu yazın.",
                         style = mutStyle, modifier = Modifier.padding(top = 4.dp))
                     EmailField(email) { email = it }
                     OutlinedButton(onClick = { run({ if (!emailOk(email)) "Geçerli bir e-posta adresi yazın." else "" }) { info = vm.requestReset(email.trim()); null } },
@@ -124,14 +124,14 @@ fun LoginScreen(vm: AppViewModel) {
                 }
                 else -> {
                     val registering = mode == LoginMode.REGISTER
-                    Text(if (registering) "Dükkan hesabı oluşturun. E-postanıza gelen kodla doğrulayacaksınız; çalışanlarınızı sonra Ayarlar’dan davet edersiniz."
+                    Text(if (registering) "Mağaza hesabı oluşturun. E-postanıza gelen kodla doğrulayacaksınız; çalışanlarınızı sonra Ayarlar’dan davet edersiniz."
                         else "E-posta adresiniz ve şifrenizle giriş yapın.", style = mutStyle, modifier = Modifier.padding(top = 6.dp, bottom = 12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         FChip("Giriş", !registering) { mode = LoginMode.LOGIN; error = "" }
                         FChip("Hesap oluştur", registering) { mode = LoginMode.REGISTER; error = "" }
                     }
                     if (registering) {
-                        Label("Dükkan adı", true)
+                        Label("Mağaza adı", true)
                         OutlinedTextField(shop, { shop = it.take(60) }, Modifier.fillMaxWidth(), singleLine = true, colors = fieldColors(),
                             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next))
                         Label("Adınız")
@@ -145,7 +145,7 @@ fun LoginScreen(vm: AppViewModel) {
                     Button(onClick = {
                         run({
                             when {
-                                registering && shop.isBlank() -> "Dükkan adını yazın."
+                                registering && shop.isBlank() -> "Mağaza adını yazın."
                                 !emailOk(email) -> "Geçerli bir e-posta adresi yazın."
                                 pass.isEmpty() -> "Şifreyi yazın."
                                 registering && pass.length < 6 -> "Şifre en az 6 karakter olmalı."
@@ -156,7 +156,7 @@ fun LoginScreen(vm: AppViewModel) {
                     }, enabled = !busy, modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
                         Text(if (busy) "Bekleyin…" else if (registering) "Hesabı oluştur" else "Giriş yap", fontWeight = FontWeight.Bold)
                     }
-                    if (registering) Text("Bu telefonda daha önce girilmiş kayıtlar yeni dükkan hesabına yüklenir.", style = mutStyle, modifier = Modifier.padding(top = 12.dp))
+                    if (registering) Text("Bu telefonda daha önce girilmiş kayıtlar yeni mağaza hesabına yüklenir.", style = mutStyle, modifier = Modifier.padding(top = 12.dp))
                     else TextButton(onClick = { mode = LoginMode.RESET; error = ""; info = "" }, modifier = Modifier.padding(top = 6.dp)) { Text("Şifremi unuttum / Davet kodum var") }
                 }
             }
@@ -166,13 +166,13 @@ fun LoginScreen(vm: AppViewModel) {
         }
     }
 
-    // Telefonda başka kayıt varken var olan bir dükkana girildi: ne yapılsın?
+    // Telefonda başka kayıt varken var olan bir mağazaya girildi: ne yapılsın?
     vm.needsChoice?.let { a ->
         val n = vm.store.repairs.size + vm.store.phones.size + vm.store.tx.size + vm.store.stock.size
         AlertDialog(onDismissRequest = { vm.cancelChoice() },
             title = { Text("Telefondaki kayıtlar") },
-            text = { Text("Bu telefonda daha önce girilmiş $n kayıt var. “${a.shopName}” dükkanına eklensin mi, yoksa bu telefondan silinip dükkanın kayıtları mı indirilsin?") },
-            confirmButton = { TextButton(onClick = { scope.launch { vm.finishLogin(a, keepLocal = true) } }) { Text("Dükkana ekle") } },
+            text = { Text("Bu telefonda daha önce girilmiş $n kayıt var. “${a.shopName}” mağazasına eklensin mi, yoksa bu telefondan silinip mağazanın kayıtları mı indirilsin?") },
+            confirmButton = { TextButton(onClick = { scope.launch { vm.finishLogin(a, keepLocal = true) } }) { Text("Mağazaya ekle") } },
             dismissButton = { TextButton(onClick = { scope.launch { vm.finishLogin(a, keepLocal = false) } }) { Text("Telefondan sil", color = c.out) } },
             containerColor = c.surf)
     }

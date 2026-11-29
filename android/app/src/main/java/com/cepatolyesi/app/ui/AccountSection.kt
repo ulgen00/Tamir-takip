@@ -45,7 +45,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Ayarlar > Hesap: kim girdi, eşitleme durumu, şifre, çalışanlar (dükkan sahibi), çıkış */
+/** Ayarlar > Hesap: kim girdi, eşitleme durumu, şifre, çalışanlar (mağaza sahibi), çıkış */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AccountSection(vm: AppViewModel, say: (String) -> Unit) {
@@ -70,8 +70,8 @@ fun AccountSection(vm: AppViewModel, say: (String) -> Unit) {
 
     ExpandRow("Hesap", "${a.email} · ${a.shopName}", Icons.Filled.AccountCircle, "hesap") {
         LaunchedEffect(a.token) { if (a.isOwner) loadTeam() }
-        Text(listOf(a.name, a.email).filter { it.isNotBlank() }.distinct().joinToString(" · ") + " — " + if (a.isOwner) "Dükkan sahibi" else "Çalışan", fontWeight = FontWeight.Bold)
-        Text("Dükkan: ${a.shopName}", style = mutStyle)
+        Text(listOf(a.name, a.email).filter { it.isNotBlank() }.distinct().joinToString(" · ") + " — " + if (a.isOwner) "Mağaza sahibi" else "Çalışan", fontWeight = FontWeight.Bold)
+        Text("Mağaza: ${a.shopName}", style = mutStyle)
         val status = when {
             vm.syncBusy -> "Eşitleniyor…"
             vm.syncError.isNotEmpty() -> "Eşitlenemedi: ${vm.syncError}"
@@ -89,7 +89,7 @@ fun AccountSection(vm: AppViewModel, say: (String) -> Unit) {
         if (!a.isOwner) {
             val mine = com.cepatolyesi.app.Perm.resolve(a.perms)
             Text("Yetkileriniz", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp))
-            Text("Dükkan sahibi değiştirebilir; değişiklik bir sonraki eşitlemede gelir.", style = mutStyle)
+            Text("Mağaza sahibi değiştirebilir; değişiklik bir sonraki eşitlemede gelir.", style = mutStyle)
             com.cepatolyesi.app.Perm.entries.forEach { p ->
                 Text((if (p in mine) "✓ " else "✗ ") + p.title, color = if (p in mine) c.inc else c.mut, modifier = Modifier.padding(top = 2.dp))
             }
@@ -116,12 +116,12 @@ fun AccountSection(vm: AppViewModel, say: (String) -> Unit) {
         }
         if (a.isOwner) {
             Text("Çalışanlar", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp))
-            Text("Davet ettiğiniz kişinin e-postasına kod gider; uygulamada “Davet kodum var” ile kendi şifresini belirler, dükkanın kayıtlarını görür ve ekler.", style = mutStyle)
+            Text("Davet ettiğiniz kişinin e-postasına kod gider; uygulamada “Davet kodum var” ile kendi şifresini belirler, mağazanın kayıtlarını görür ve ekler.", style = mutStyle)
             if (teamError.isNotEmpty()) Text(teamError, color = c.out)
             team?.forEach { u ->
                 Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
                     Text(u.name.ifBlank { u.email }, fontWeight = FontWeight.Bold)
-                    Text(u.email + " · " + (if (u.role == "owner") "Dükkan sahibi" else if (u.verified) "Çalışan" else "Davet bekliyor") + if (u.id == a.userId) " (siz)" else "", style = mutStyle)
+                    Text(u.email + " · " + (if (u.role == "owner") "Mağaza sahibi" else if (u.verified) "Çalışan" else "Davet bekliyor") + if (u.id == a.userId) " (siz)" else "", style = mutStyle)
                     if (u.role != "owner") {
                         val n = com.cepatolyesi.app.Perm.resolve(u.perms).size
                         Text("$n / ${com.cepatolyesi.app.Perm.entries.size} yetki açık" + if (a.branches.size > 1) " · " + a.branches.filter { it.id in u.branches }.joinToString(", ") { it.name } else "", style = mutStyle)
@@ -163,8 +163,8 @@ fun AccountSection(vm: AppViewModel, say: (String) -> Unit) {
             }
         }
         "hesap-sil" -> FormDialog("Hesabı sil", listOf("Şifreniz" to true), "Kalıcı olarak sil", { dialog = null },
-            note = if (a.isOwner) "Dükkan sahibisiniz: dükkanın bütün kayıtları (tamir, alım-satım, stok, kasa, fotoğraflar, şubeler) ve çalışan hesapları da kalıcı olarak silinir. Bu işlem geri alınamaz. Önce Ayarlar › Yedeği kaydet ile yedek almak isteyebilirsiniz."
-                else "Yalnızca sizin hesabınız silinir; dükkanın kayıtları kalır. Bu işlem geri alınamaz.") { v ->
+            note = if (a.isOwner) "Mağaza sahibisiniz: mağazanın bütün kayıtları (tamir, alım-satım, stok, kasa, fotoğraflar, şubeler) ve çalışan hesapları da kalıcı olarak silinir. Bu işlem geri alınamaz. Önce Ayarlar › Yedeği kaydet ile yedek almak isteyebilirsiniz."
+                else "Yalnızca sizin hesabınız silinir; mağazanın kayıtları kalır. Bu işlem geri alınamaz.") { v ->
             if (v[0].isEmpty()) "Şifrenizi yazın." else vm.deleteAccount(v[0]).also { if (it == null) dialog = null }
         }
         "ekle" -> InviteDialog(a.branches, vm.branch, { dialog = null }) { name, email, perms, branches ->

@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS shops (
   created INTEGER NOT NULL
 );
 
--- Şubeler: her dükkanın en az bir şubesi vardır ("ana", adı "Merkez"). Kayıtlar şubeye göre ayrıdır.
+-- Şubeler: her mağazanın en az bir şubesi vardır ("ana", adı "Merkez"). Kayıtlar şubeye göre ayrıdır.
 CREATE TABLE IF NOT EXISTS branches (
   shop_id TEXT NOT NULL,
   id TEXT NOT NULL,
@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS branches (
   PRIMARY KEY (shop_id, id)
 );
 
--- Kullanıcılar: dükkan sahibi (owner) ve çalışanlar (staff). E-postayla girilir; e-posta kodla doğrulanır.
+-- Kullanıcılar: mağaza sahibi (owner) ve çalışanlar (staff). E-postayla girilir; e-posta kodla doğrulanır.
 -- Şifre PBKDF2-SHA256 ile saklanır. Davet edilen çalışanın şifresi, davet kodunu girene kadar boştur.
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
@@ -49,7 +49,7 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
 
--- Her dükkanın değişiklik sayacı: her kayıt değişikliği bir sonraki numarayı alır
+-- Her mağazanın değişiklik sayacı: her kayıt değişikliği bir sonraki numarayı alır
 CREATE TABLE IF NOT EXISTS meta (
   shop_id TEXT PRIMARY KEY,
   seq INTEGER NOT NULL DEFAULT 0

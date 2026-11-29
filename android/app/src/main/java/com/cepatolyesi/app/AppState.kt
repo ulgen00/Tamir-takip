@@ -130,7 +130,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         null
     } catch (e: ApiError) { e.message }
 
-    /** Doğrulama kodu: yeni dükkan açılmış olur; telefondaki kayıtlar dükkana yüklenir */
+    /** Doğrulama kodu: yeni mağaza açılmış olur; telefondaki kayıtlar mağazaya yüklenir */
     suspend fun verify(code: String): String? = try {
         val email = pendingVerify ?: return "Önce kayıt olun."
         val a = withContext(kotlinx.coroutines.Dispatchers.IO) { api.verify(email, code, device) }
@@ -157,7 +157,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         enter(a); null
     } catch (e: ApiError) { e.message }
 
-    /** Giriş: telefonda başka bir dükkana ait olmayan kayıt varsa ne yapılacağı sorulur (needsChoice) */
+    /** Giriş: telefonda başka bir mağazaya ait olmayan kayıt varsa ne yapılacağı sorulur (needsChoice) */
     var needsChoice by mutableStateOf<Account?>(null); private set
     suspend fun login(email: String, password: String): String? = try {
         val a = withContext(kotlinx.coroutines.Dispatchers.IO) { api.login(email, password, device) }
@@ -169,18 +169,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun enter(a: Account) {
         if (sync.boundShop() == a.shopId || store.isEmptyData()) finishLogin(a, keepLocal = true) else needsChoice = a
     }
-    /** keepLocal: telefondaki kayıtlar dükkana eklenir; değilse silinir ve dükkanınkiler indirilir */
+    /** keepLocal: telefondaki kayıtlar mağazaya eklenir; değilse silinir ve mağazanınkiler indirilir */
     suspend fun finishLogin(a: Account, keepLocal: Boolean) {
         needsChoice = null
         val target = a.branches.firstOrNull { it.id == branch }?.id ?: a.branches.firstOrNull()?.id ?: "ana"
         if (sync.boundShop() != a.shopId) {
             sync.reset()
             if (!keepLocal) store.fromJson("{}")
-            // Başka dükkanın şube dosyaları kalmasın; telefondaki kayıtlar (eklenecekse) ilk erişilen şubeye gider
+            // Başka mağazanın şube dosyaları kalmasın; telefondaki kayıtlar (eklenecekse) ilk erişilen şubeye gider
             clearBranchFiles(alsoMain = branch != "ana")
             if (target != branch) { val keep = store.toJson(); useBranch(target); if (keepLocal) store.fromJson(keep) }
             sync.reset(); sync.bind(a.shopId)
-            updateShopName(a.shopName)   // başka dükkana geçildi: sol üstte o dükkanın adı
+            updateShopName(a.shopName)   // başka mağazaya geçildi: sol üstte o mağazanın adı
         } else {
             if (target != branch) useBranch(target)
             if (shopName == DEFAULT_SHOP) updateShopName(a.shopName)
@@ -220,7 +220,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // ---- Şubeler ----
     val branchName: String get() = account?.branches?.firstOrNull { it.id == branch }?.name ?: ""
     val multiBranch: Boolean get() = (account?.branches?.size ?: 0) > 1
-    /** Etikete basılan dükkan adı: birden çok şube varsa "Dükkan - Şube" */
+    /** Etikete basılan mağaza adı: birden çok şube varsa "Mağaza - Şube" */
     val labelShop: String get() = if (multiBranch && branchName.isNotEmpty()) "$shopTitle - $branchName" else shopTitle
 
     /** Şube dosyalarına geçer (eşitlemeden); kayıtlar o şubenin dosyasından okunur */
@@ -230,7 +230,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         store.file = storeFile(b); store.load()
         sync = SyncEngine(store, syncFile(b), branch = b)
     }
-    /** Merkez dışındaki şube dosyalarını siler (çıkışta ya da başka dükkana girişte) */
+    /** Merkez dışındaki şube dosyalarını siler (çıkışta ya da başka mağazaya girişte) */
     private fun clearBranchFiles(alsoMain: Boolean = false) {
         if (alsoMain && branch != "ana") { storeFile("ana").delete(); syncFile("ana").delete() }
         dir.listFiles()?.filter { Regex("^(tamir-defteri|esitleme)-[a-z0-9]+\\.json$").matches(it.name) }?.forEach { it.delete() }
@@ -285,7 +285,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         prefs.edit().putString("palet", id).putFloat("palet_ton", hue).apply()
     }
 
-    /** Sol üstte ve etiketlerde görünen dükkan adı (Ayarlar'dan değiştirilir) */
+    /** Sol üstte ve etiketlerde görünen mağaza adı (Ayarlar'dan değiştirilir) */
     var shopName by mutableStateOf(prefs.getString("dukkan", DEFAULT_SHOP) ?: DEFAULT_SHOP)
         private set
     fun updateShopName(n: String) { shopName = n; prefs.edit().putString("dukkan", n).apply() }
@@ -354,7 +354,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
 /**
  * IMEI kutusunun arkasındaki mantık (web sürümündeki fillTac + edvQuery):
- * 8 hane olunca marka/model aranır (önce dükkanın kendi kayıtları, sonra uygulama içindeki veritabanı),
+ * 8 hane olunca marka/model aranır (önce mağazanın kendi kayıtları, sonra uygulama içindeki veritabanı),
  * 15 hane ve geçerli olunca e-Devlet kaydı sorgulanır.
  *
  * solo=true: IMEI Sorgula sayfası (model alanı yok, model mesajda gösterilir).

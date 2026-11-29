@@ -53,13 +53,13 @@ kesin kayıt değildir.
 
 ## Online sistem (e-posta ve şifreyle giriş)
 
-Android uygulaması 4.0'dan itibaren online çalışır: dükkanın kayıtları (tamir, alım-satım, stok, stok geçmişi, kasa)
-sunucuda tutulur, dükkan sahibi ve çalışanları kendi e-posta adresi ve şifresiyle girer, hepsi aynı kayıtları görür.
+Android uygulaması 4.0'dan itibaren online çalışır: mağazanın kayıtları (tamir, alım-satım, stok, stok geçmişi, kasa)
+sunucuda tutulur, mağaza sahibi ve çalışanları kendi e-posta adresi ve şifresiyle girer, hepsi aynı kayıtları görür.
 
-- **Hesap oluşturma:** ilk ekranda "Hesap oluştur" ile dükkan adı, e-posta ve şifre yazılır; e-postaya gelen 6 haneli
+- **Hesap oluşturma:** ilk ekranda "Hesap oluştur" ile mağaza adı, e-posta ve şifre yazılır; e-postaya gelen 6 haneli
   kod girilince hesap açılır (doğrulanmadan giriş yapılamaz; girişte kod ekranı yeniden gelir). Telefonda daha önce
-  girilmiş kayıtlar yeni dükkan hesabına yüklenir.
-- **Çalışanlar:** dükkan sahibi Ayarlar > Hesap > "Çalışan davet et" ile e-posta yazar ve aynı pencerede çalışanın
+  girilmiş kayıtlar yeni mağaza hesabına yüklenir.
+- **Çalışanlar:** mağaza sahibi Ayarlar > Hesap > "Çalışan davet et" ile e-posta yazar ve aynı pencerede çalışanın
   katıldığı andan geçerli yetkilerini (ve birden çok şube varsa şubelerini) seçer; çalışana davet kodu gider
   (7 gün geçerli). Çalışan giriş ekranında "Şifremi unuttum / Davet kodum var" ile kodu girip kendi şifresini belirler.
   Sahip daveti tekrar gönderebilir ya da çalışanı silebilir.
@@ -70,19 +70,19 @@ sunucuda tutulur, dükkan sahibi ve çalışanları kendi e-posta adresi ve şif
   Varsayılan: günlük işler açık; fiyat düzeltme, silme, kasa ve yedek yükleme kapalı. Yetki değişikliği çalışanın
   telefonuna bir sonraki eşitlemede gelir; çalışan kendi yetkilerini Ayarlar > Hesap'ta görür. Yetkiler uygulamada
   uygulanır (düğme/alan gizlenir ya da kilitlenir); sunucu kayıtları alan bazında denetlemez.
-- **Şubeler:** her şubenin tamir, alım-satım, stok ve kasa kayıtları ayrıdır (her dükkanın "Merkez" şubesi vardır).
+- **Şubeler:** her şubenin tamir, alım-satım, stok ve kasa kayıtları ayrıdır (her mağazanın "Merkez" şubesi vardır).
   Sahip Ayarlar > Hesap > Şubeler'den şube ekler, adını değiştirir, kaydı olmayan şubeyi siler; çalışan satırındaki
   "Şubeler" ile çalışanın hangi şubeleri göreceğini seçer (varsayılan Merkez). Birden çok şubesi olan kişi üst çubukta
-  dükkan adının altındaki şube adından şube değiştirir; her şubenin kayıtları telefonda ayrı dosyada tutulur.
+  mağaza adının altındaki şube adından şube değiştirir; her şubenin kayıtları telefonda ayrı dosyada tutulur.
   Sahip için Özet'te "Tüm şubeler" (ay içindeki gelir, gider, net ve açık iş, şube şube ve toplam; sunucudan) ve
   stok kaleminde "Şubeye gönder" (karşı şubede aynı adlı ürüne eklenir ya da yeni ürün açılır; iki şubenin stok
-  geçmişine yazılır). Birden çok şube varsa etiketlerde dükkan adı "Dükkan - Şube" olarak basılır.
+  geçmişine yazılır). Birden çok şube varsa etiketlerde mağaza adı "Mağaza - Şube" olarak basılır.
 - **Şifremi unuttum:** aynı ekrandan e-postaya kod istenir, kodla yeni şifre belirlenir (diğer oturumlar kapanır).
 - **Çevrimdışı:** kayıtlar telefonda da durur; internet yokken eklenen/değiştirilen kayıtlar birikir, bağlantı gelince
   gönderilir. Uygulama öndeyken dakikada bir, ayrıca her değişiklikten kısa süre sonra eşitlenir. Sağ üstteki bulut
   simgesi durumu gösterir (dokununca hemen eşitler).
 - **Aynı kayıt iki telefonda aynı anda değişirse** sunucuya son ulaşan geçerli olur.
-- Var olan bir dükkana, telefonda başka kayıtlar varken girilirse "Dükkana ekle / Telefondan sil" diye sorulur.
+- Var olan bir mağazaya, telefonda başka kayıtlar varken girilirse "Mağazaya ekle / Telefondan sil" diye sorulur.
 - Çıkışta telefondaki kayıtlar silinir (tekrar girince sunucudan iner); gönderilemeyen değişiklik varsa uyarır.
 
 Sunucu: `worker/api/` (Cloudflare Worker + D1 veritabanı), adres `https://cep-atolyesi-api.hvt8b9y5zt.workers.dev`.
@@ -110,12 +110,12 @@ Settings > Variables and Secrets):
 
 ## Android uygulaması (APK)
 
-`android/` klasöründe Kotlin + Jetpack Compose ile yazılmış **yerel** Android uygulaması var (sürüm 5.2, Android 16 hedefli). Google Play için hazırlanan dosyalar ve adım adım yükleme rehberi `play-store/` klasöründe.
+`android/` klasöründe Kotlin + Jetpack Compose ile yazılmış **yerel** Android uygulaması var (sürüm 5.3, Android 16 hedefli). Google Play için hazırlanan dosyalar ve adım adım yükleme rehberi `play-store/` klasöründe.
 Siteye bağlı değildir; internetsiz çalışır (internet yalnızca e-Devlet IMEI sorgusu için gerekir).
 Geliştirmeye bu uygulama üzerinden devam ediliyor; iPhone için web sürümü (`index.html`) kullanılmaya devam ediyor.
 
 - Hazır APK: `apk/tamirix.apk` (Pages açıksa: `https://ulgen00.github.io/Tamir-takip/apk/tamirix.apk`)
-- Sayfalar: Tamir, Alım-Satım, Stok, Kasa, Özet, IMEI Sorgula, Ayarlar. Dükkan adı (sol üst ve etiketteki {dukkan}) Ayarlar’dan değişir. Soldan menü ya da alt çubuk (Ayarlar'dan), güneş/ay ile tema.
+- Sayfalar: Tamir, Alım-Satım, Stok, Kasa, Özet, IMEI Sorgula, Ayarlar. Mağaza adı (sol üst ve etiketteki {dukkan}) Ayarlar’dan değişir. Soldan menü ya da alt çubuk (Ayarlar'dan), güneş/ay ile tema.
 - Alım-Satım: ikinci el telefon alışı (model, IMEI ile model ve e-Devlet kaydı, özellikler, kondisyon, alış fiyatı,
   satan kişi, telefonu, TC kimlik no) Kasa'ya "Telefon alışı" gideri olarak yazılır; satış (fiyat, alan kişi, garanti)
   "Telefon satışı" geliri olarak yazılır ve kâr hesaplanır; satış geri alınabilir. e-Devlet kaydı sorunluysa uyarır.
@@ -159,7 +159,7 @@ Geliştirmeye bu uygulama üzerinden devam ediliyor; iPhone için web sürümü 
   kategorileri de gizlenir; kayıtlar silinmez.
 - Renk paleti (Ayarlar): Kahve, Okyanus, Orman, Lavanta, Bordo, Gece ya da kaydırıcıyla özel ton; açık ve koyu temada.
   Yazı ve vurgu renkleri her tonda okunabilir kontrasta (WCAG) ayarlanır (`ui/Theme.kt`).
-- IMEI: yazınca/yapıştırınca marka/model (önce dükkanın kendi kayıtları, sonra uygulama içindeki `tac/`
+- IMEI: yazınca/yapıştırınca marka/model (önce mağazanın kendi kayıtları, sonra uygulama içindeki `tac/`
   veritabanı), 15 hane olunca e-Devlet kaydı (Worker üzerinden, `X-Cep-Atolyesi: android` başlığıyla).
 - Barkod: CameraX + Google ML Kit (model uygulamanın içinde), kamera ve galeriden fotoğraf.
 - Kayıtlar telefonda tek bir JSON dosyasında; biçim web sürümüyle aynı. Ayarlar > Yedekleme ile dışa/içe aktarılır.
@@ -171,7 +171,7 @@ Geliştirmeye bu uygulama üzerinden devam ediliyor; iPhone için web sürümü 
   açılışta iptal edilir. Telefona yedek dosyası kaydetme (Ayarlar > Yedekleme) duruyor.
 - Etiket yazdırma: ağdaki termal etiket yazıcısına (ham TCP 9100; TSPL, ZPL ya da EPL dili Ayarlar'dan seçilir) cihaz formundaki
   "Etiket yazdır" düğmesiyle ya da yeni kayıtta otomatik. Etiket (varsayılan 60x30 mm) uygulamada resim olarak çizilir
-  (Türkçe karakterler için) ve BITMAP komutuyla gönderilir: dükkan adı, tarih, müşteri, telefon, model, arıza,
+  (Türkçe karakterler için) ve BITMAP komutuyla gönderilir: mağaza adı, tarih, müşteri, telefon, model, arıza,
   kayıt no ve barkodu. Yazıcı IP'si, boyut, 180° çevirme ve ters renk Ayarlar'da (`Label.kt`).
 - Yazıcı dili: Xprinter/Gprinter çoğunlukla TSPL, Zebra ZPL, bazı HPRT modelleri EPL/ZPL. Ayarlar'daki "TSPL/ZPL/EPL dene"
   düğmeleri yazıcının kendi yazı tipiyle dilin adını basan basit bir etiket gönderir; çıkan dil seçilir.

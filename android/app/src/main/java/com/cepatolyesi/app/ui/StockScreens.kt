@@ -345,7 +345,7 @@ private fun StockHistory(vm: AppViewModel, id: String) {
     }
 }
 
-/** Stoktaki ürünü başka şubeye gönderme (dükkan sahibi) */
+/** Stoktaki ürünü başka şubeye gönderme (mağaza sahibi) */
 @Composable
 private fun TransferDialog(vm: AppViewModel, item: StockItem, onClose: () -> Unit, onDone: (String) -> Unit) {
     val c = LocalColors.current

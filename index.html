@@ -320,7 +320,7 @@ try{matchMedia("(prefers-color-scheme: dark)").addEventListener("change",applyTh
 function setTheme(k){theme=k;try{localStorage.setItem("tamir-tema",theme)}catch(e){}applyTheme()}
 applyTheme();
 // ---- IMEI -> marka/model otomatik doldurma ----
-// IMEI'nin ilk 8 hanesi (TAC) cihaz modelini belirtir. Sıra: 1) bu dükkanda daha önce
+// IMEI'nin ilk 8 hanesi (TAC) cihaz modelini belirtir. Sıra: 1) bu mağazada daha önce
 // kaydedilen modeller (db.tac), 2) tac/ klasöründeki çevrimdışı veritabanı (~275 bin TAC).
 const TAC_SRC=["tac/","https://cdn.jsdelivr.net/gh/ulgen00/Tamir-takip@main/tac/"];
 let tacIdx=null,tacBase=null,autoModel="";const tacShards={};
