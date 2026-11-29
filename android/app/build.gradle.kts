@@ -32,7 +32,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.cepatolyesi.app"
+        applicationId = "com.tamirix.app"
         minSdk = 26
         targetSdk = 36
         versionCode = 33

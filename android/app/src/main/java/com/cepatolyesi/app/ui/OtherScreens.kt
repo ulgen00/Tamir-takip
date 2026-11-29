@@ -305,7 +305,7 @@ fun SettingsScreen(vm: AppViewModel, padding: PaddingValues) {
         val text = runCatching { ctx.contentResolver.openInputStream(uri)!!.bufferedReader().use { it.readText() } }.getOrNull()
         val probe = com.cepatolyesi.app.Store(null)
         val valid = text != null && runCatching { probe.fromJson(text) }.isSuccess
-        ask = if (!valid) Triple("Bu dosya bir Cep Atölyesi yedeği değil.", { ask = null }, null)
+        ask = if (!valid) Triple("Bu dosya bir Tamirix yedeği değil.", { ask = null }, null)
         else Triple("Yedekte ${probe.repairs.size} cihaz ve ${probe.tx.size} kasa kaydı var. Telefondaki kayıtların yerine konsun mu? Şu anki kayıtlar silinir.", {
             ask = null; vm.store.fromJson(text!!); vm.store.save()
         }, { ask = null })
@@ -345,7 +345,7 @@ fun SettingsScreen(vm: AppViewModel, padding: PaddingValues) {
             if (vm.can(com.cepatolyesi.app.Perm.BACKUP_RESTORE)) OutlinedButton(onClick = { import.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }) { Text("Yedekten yükle") }
         }
         Text("Hakkında", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp))
-        Text("Cep Atölyesi T.C. devleti, e-Devlet Kapısı ya da herhangi bir kamu kurumuyla bağlantılı değildir. IMEI kayıt durumu, e-Devlet’in herkese açık sorgusundan alınır.", style = mutStyle)
+        Text("Tamirix T.C. devleti, e-Devlet Kapısı ya da herhangi bir kamu kurumuyla bağlantılı değildir. IMEI kayıt durumu, e-Devlet’in herkese açık sorgusundan alınır.", style = mutStyle)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val open = { url: String -> runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) } }
             TextButton(onClick = { open(com.cepatolyesi.app.PRIVACY_URL) }) { Text("Gizlilik politikası") }
@@ -592,7 +592,7 @@ private fun AppIconSection(vm: AppViewModel, inline: Boolean = false, say: (Stri
             }
         }
         Text("Ana ekranda görünecek ad", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp))
-        Text("Android, uygulama menüsündeki adın uygulamadan değiştirilmesine izin vermez; orada “Cep Atölyesi” yazar. Yazdığınız ad ve seçtiğiniz simgeyle ana ekrana kısayol eklenir.", style = mutStyle)
+        Text("Android, uygulama menüsündeki adın uygulamadan değiştirilmesine izin vermez; orada “Tamirix” yazar. Yazdığınız ad ve seçtiğiniz simgeyle ana ekrana kısayol eklenir.", style = mutStyle)
         OutlinedTextField(name, { name = it.take(30) }, Modifier.fillMaxWidth().padding(top = 6.dp), singleLine = true, colors = fieldColors(),
             keyboardOptions = KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Words))
         Button(onClick = {

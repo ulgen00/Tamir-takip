@@ -116,7 +116,7 @@ private fun SmallBtn(text: String, icon: ImageVector, onClick: () -> Unit) {
 /** Google Play kuralı: devlet bilgisi gösteren uygulama devletle bağlantılı olmadığını ve kaynağı açıkça yazmalı */
 @Composable
 fun EdvDisclaimer() {
-    Text("Bilgi, e-Devlet Kapısı’nın herkese açık IMEI sorgusundan (turkiye.gov.tr) alınır. Cep Atölyesi T.C. devleti ya da herhangi bir kamu kurumuyla bağlantılı değildir.",
+    Text("Bilgi, e-Devlet Kapısı’nın herkese açık IMEI sorgusundan (turkiye.gov.tr) alınır. Tamirix T.C. devleti ya da herhangi bir kamu kurumuyla bağlantılı değildir.",
         style = mutStyle, fontSize = 12.sp, lineHeight = 16.sp)
 }
 

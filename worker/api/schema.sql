@@ -1,4 +1,4 @@
--- Cep Atölyesi online sistem veritabanı (Cloudflare D1 / SQLite)
+-- Tamirix online sistem veritabanı (Cloudflare D1 / SQLite)
 
 CREATE TABLE IF NOT EXISTS shops (
   id TEXT PRIMARY KEY,

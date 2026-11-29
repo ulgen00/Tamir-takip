@@ -53,8 +53,8 @@ class FeaturesTest {
         assertEquals("905321234567", WhatsApp.number("5321234567"))
         assertNull(WhatsApp.number("12345"))
         val r = repair("ab12cd34", "Ali Veli").copy(deposit = 500.0)
-        val m = WhatsApp.messages(r, "Cep Atölyesi").toMap()
-        assertEquals("Merhaba Ali, iPhone 13 cihazınız hazır. Ödenecek tutar: 1.000 ₺ (ön ödeme düşüldü). Teslim almak için bekliyoruz. Kayıt no: AB12CD34 – Cep Atölyesi".replace("AB12CD34", LabelPrinter.jobNo(r.id)), m["Cihazınız hazır"])
+        val m = WhatsApp.messages(r, "Tamirix").toMap()
+        assertEquals("Merhaba Ali, iPhone 13 cihazınız hazır. Ödenecek tutar: 1.000 ₺ (ön ödeme düşüldü). Teslim almak için bekliyoruz. Kayıt no: AB12CD34 – Tamirix".replace("AB12CD34", LabelPrinter.jobNo(r.id)), m["Cihazınız hazır"])
         assertTrue(m["Teslim alındı"]!!.contains("Alınan ön ödeme: 500 ₺"))
         assertTrue(m["Fiyat teklifi"]!!.contains("tamir ücreti 1.500 ₺"))
     }

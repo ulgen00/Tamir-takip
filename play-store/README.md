@@ -1,9 +1,9 @@
-# Google Play'e yükleme rehberi – Cep Atölyesi
+# Google Play'e yükleme rehberi – Tamirix
 
 Bu klasörde mağaza için gereken her şey var. Uygulama tarafında yapılması gerekenler tamam:
 
 - **Hedef sürüm:** Android 16 (API 36) – Google Play'in istediği en yeni sürüm.
-- **Yükleme dosyası:** `cep-atolyesi.aab` (Android App Bundle, imzalı). Play Console'a bu dosya yüklenir, APK değil.
+- **Yükleme dosyası:** `tamirix.aab` (Android App Bundle, imzalı). Play Console'a bu dosya yüklenir, APK değil.
 - **Hesap silme:** Uygulamada *Ayarlar › Hesap › Hesabı sil*; web'de https://cep-atolyesi-api.hvt8b9y5zt.workers.dev/hesap-sil
 - **Gizlilik politikası:** https://cep-atolyesi-api.hvt8b9y5zt.workers.dev/gizlilik
 - **e-Devlet açıklaması:** IMEI sonucunun altında, Ayarlar › Hakkında'da ve gizlilik politikasında "T.C. devleti ile bağlantılı değildir, bilgi e-Devlet'in herkese açık sorgusundan alınır" yazıyor.
@@ -26,7 +26,8 @@ Bu klasörde mağaza için gereken her şey var. Uygulama tarafında yapılması
 ## 2. Uygulamayı oluşturma
 
 *Tüm uygulamalar › Uygulama oluştur*
-- Uygulama adı: **Cep Atölyesi**
+- Uygulama adı (Play'de görünen başlık, en fazla 30 karakter): **Tamirix: Tamir, Stok ve Kasa**
+- Paket adı (uygulama kimliği): `com.tamirix.app` — ilk yüklemeden sonra değiştirilemez
 - Varsayılan dil: **Türkçe – tr-TR**
 - Uygulama mı oyun mu: **Uygulama**
 - Ücretsiz mi ücretli mi: **Ücretsiz**
@@ -39,7 +40,7 @@ Bu klasörde mağaza için gereken her şey var. Uygulama tarafında yapılması
 
 **Tam açıklama:**
 
-> Cep Atölyesi, telefon tamir ve ikinci el alım-satım dükkanları için hazırlanmış bir iş defteridir. Tamire gelen cihazlar, alınıp satılan telefonlar, parça stoğu ve kasa tek uygulamada; dükkandaki bütün telefonlarda aynı anda güncel.
+> Tamirix, telefon tamir ve ikinci el alım-satım dükkanları için hazırlanmış bir iş defteridir. Tamire gelen cihazlar, alınıp satılan telefonlar, parça stoğu ve kasa tek uygulamada; dükkandaki bütün telefonlarda aynı anda güncel.
 >
 > TAMİR TAKİBİ
 > • Müşteri, cihaz, arıza, ücret ve ön ödeme kaydı; rehberden müşteri seçme
@@ -72,7 +73,7 @@ Bu klasörde mağaza için gereken her şey var. Uygulama tarafında yapılması
 > BARKOD VE IMEI
 > • Kutudaki barkodu kamerayla ya da ekran görüntüsünden okuyun
 >
-> Not: Cep Atölyesi T.C. devleti, e-Devlet Kapısı ya da herhangi bir kamu kurumuyla bağlantılı değildir. IMEI kayıt durumu, e-Devlet Kapısı'nın (turkiye.gov.tr) herkese açık IMEI sorgusundan alınır ve resmî belge yerine geçmez.
+> Not: Tamirix T.C. devleti, e-Devlet Kapısı ya da herhangi bir kamu kurumuyla bağlantılı değildir. IMEI kayıt durumu, e-Devlet Kapısı'nın (turkiye.gov.tr) herkese açık IMEI sorgusundan alınır ve resmî belge yerine geçmez.
 
 - Uygulama kategorisi: **İş** (Business)
 - E-posta: destek için kullanacağınız e-posta
@@ -121,7 +122,7 @@ Konum, kişiler listesi (rehberden yalnızca seçilen kişi okunur, liste gönde
 ## 5. Kapalı test (yeni kişisel hesaplar için zorunlu)
 
 2023'ten sonra açılan **kişisel** geliştirici hesaplarında üretime çıkmadan önce:
-1. *Test › Kapalı test* bölümünde bir test kanalı oluşturun, `cep-atolyesi.aab` yükleyin.
+1. *Test › Kapalı test* bölümünde bir test kanalı oluşturun, `tamirix.aab` yükleyin.
 2. Test edenler listesine **en az 12 kişinin** Gmail adresini ekleyin (çalışanlar, tanıdık dükkanlar).
 3. Katılım bağlantısını bu kişilere gönderin; hepsi testi kabul edip uygulamayı Play'den kursun.
 4. Bu kişilerin **14 gün boyunca** kesintisiz testte kalması gerekir. Arada uygulamayı açıp kullanmaları iyi olur.

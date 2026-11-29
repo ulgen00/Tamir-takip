@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cep Atölyesi uygulama simgelerini üretir (kahverengi zemin, krem telefon + anahtar).
+"""Tamirix uygulama simgelerini üretir (kahverengi zemin, krem telefon + anahtar).
 Kullanım: python3 tools/make_icons.py   (android/ klasöründen)"""
 import math, os
 from PIL import Image, ImageDraw
