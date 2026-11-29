@@ -3,7 +3,7 @@
 Bu klasörde mağaza için gereken her şey var. Uygulama tarafında yapılması gerekenler tamam:
 
 - **Hedef sürüm:** Android 16 (API 36) – Google Play'in istediği en yeni sürüm.
-- **Yükleme dosyası:** `tamirix.aab` (Android App Bundle, imzalı). Play Console'a bu dosya yüklenir, APK değil.
+- **Yükleme dosyası (AAB):** Geliştirme bitince, yayından hemen önce imzalı olarak üretilecek (`gradle bundleRelease`). Play Console'a APK değil bu dosya yüklenir.
 - **Hesap silme:** Uygulamada *Ayarlar › Hesap › Hesabı sil*; web'de https://cep-atolyesi-api.hvt8b9y5zt.workers.dev/hesap-sil
 - **Gizlilik politikası:** https://cep-atolyesi-api.hvt8b9y5zt.workers.dev/gizlilik
 - **e-Devlet açıklaması:** IMEI sonucunun altında, Ayarlar › Hakkında'da ve gizlilik politikasında "T.C. devleti ile bağlantılı değildir, bilgi e-Devlet'in herkese açık sorgusundan alınır" yazıyor.
@@ -122,7 +122,7 @@ Konum, kişiler listesi (rehberden yalnızca seçilen kişi okunur, liste gönde
 ## 5. Kapalı test (yeni kişisel hesaplar için zorunlu)
 
 2023'ten sonra açılan **kişisel** geliştirici hesaplarında üretime çıkmadan önce:
-1. *Test › Kapalı test* bölümünde bir test kanalı oluşturun, `tamirix.aab` yükleyin.
+1. *Test › Kapalı test* bölümünde bir test kanalı oluşturun, AAB dosyasını yükleyin.
 2. Test edenler listesine **en az 12 kişinin** Gmail adresini ekleyin (çalışanlar, tanıdık dükkanlar).
 3. Katılım bağlantısını bu kişilere gönderin; hepsi testi kabul edip uygulamayı Play'den kursun.
 4. Bu kişilerin **14 gün boyunca** kesintisiz testte kalması gerekir. Arada uygulamayı açıp kullanmaları iyi olur.
