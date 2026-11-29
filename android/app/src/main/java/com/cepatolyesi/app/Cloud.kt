@@ -96,6 +96,11 @@ class Api(private val base: String) {
     }
     fun reinvite(token: String, id: String) { call("POST", "/api/users/$id/invite", null, token) }
     fun deleteUser(token: String, id: String) { call("DELETE", "/api/users/$id", null, token) }
+    // ---- Fotoğraflar (base64 JPEG) ----
+    fun putPhoto(token: String, id: String, base64: String) { call("PUT", "/api/photos/$id", JSONObject().put("data", base64), token) }
+    fun getPhoto(token: String, id: String): String = call("GET", "/api/photos/$id", null, token).getString("data")
+    fun deletePhoto(token: String, id: String) { call("DELETE", "/api/photos/$id", null, token) }
+
     // ---- Şubeler ----
     fun branches(token: String) = branchesOf(call("GET", "/api/branches", null, token).getJSONArray("branches"))
     fun addBranch(token: String, name: String) = call("POST", "/api/branches", JSONObject().put("name", name), token).getJSONObject("branch").let { Branch(it.getString("id"), it.getString("name")) }

@@ -29,6 +29,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun syncFile(b: String) = File(dir, if (b == "ana") "esitleme.json" else "esitleme-$b.json")
     val store = Store(storeFile(branch)).also { it.load() }
     init { store.onChange = { scheduleSync() } }
+    /** Cihaz fotoğrafları (telefonda dosya; eşitlemede sunucuya) */
+    val photos = PhotoStore(dir, prefs)
     val tacDb = TacDb(app)
 
     var theme by mutableStateOf(runCatching { ThemeMode.valueOf(prefs.getString("tema", "AUTO")!!) }.getOrDefault(ThemeMode.AUTO))
@@ -85,6 +87,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 sync.bind(a.shopId)
                 sync.run(api, a.token)
+                // Bekleyen fotoğraflar (hata olursa sonraki eşitlemede yeniden denenir)
+                runCatching { withContext(kotlinx.coroutines.Dispatchers.IO) { photos.upload(api, a.token) } }
                 // Sahip yetkileri değiştirdiyse burada güncellenir
                 sync.lastMe?.let { me -> account?.let { cur ->
                     if (cur.role != me.role || cur.perms != me.perms || cur.branches != me.branches) saveAccount(cur.copy(role = me.role, perms = me.perms, branches = me.branches))

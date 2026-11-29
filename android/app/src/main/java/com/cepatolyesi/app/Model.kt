@@ -43,7 +43,25 @@ data class Repair(
     val lockType: String = "", val lock: String = "",
     /** Stoktan takılan parçalar (boşsa parça toptancıdan alınmıştır) */
     val parts: List<UsedPart> = emptyList(),
-)
+    /** Durumun son değiştiği gün (bekleyen iş uyarıları için); boşsa kayıt günü */
+    val stDate: String = "",
+    /** Alınan ön ödeme; kasaya hemen gelir yazılır, teslimde kalanı tahsil edilir */
+    val deposit: Double = 0.0,
+    /** Tamir garantisi (ay) ve teslim günü */
+    val warranty: Int = 0, val doneDate: String = "",
+    /** Kaydı açan kişi (e-posta/ad; raporlarda çalışana göre iş sayısı) */
+    val by: String = "",
+    /** Cihaz fotoğraflarının kimlikleri */
+    val photos: List<String> = emptyList(),
+) {
+    val stSince get() = stDate.ifEmpty { date }
+    val left get() = (price - deposit).coerceAtLeast(0.0)
+    /** Garantinin bittiği gün (garanti yoksa null) */
+    val warrantyUntil: String? get() = if (warranty > 0 && doneDate.isNotEmpty()) runCatching { LocalDate.parse(doneDate).plusMonths(warranty.toLong()).toString() }.getOrNull() else null
+}
+
+/** Ön ödemenin kasa kaydı: her tamir için tek kayıt */
+fun depositTxId(repairId: String) = "kapora-$repairId"
 
 /** Tamirde stoktan kullanılan parça: hangi stok kalemi, kaç adet, birim alış fiyatı */
 data class UsedPart(val stockId: String, val name: String, val qty: Int, val cost: Double)
@@ -190,16 +208,40 @@ class Store(var file: File?) {
         tac.clear(); tc?.keys()?.forEach { k -> tac[k] = tc.optString(k) }
     }
 
-    fun upsertRepair(r: Repair) {
-        val i = repairs.indexOfFirst { it.id == r.id }
+    fun upsertRepair(r0: Repair) {
+        val i = repairs.indexOfFirst { it.id == r0.id }
+        // Durum değiştiyse (ya da yeni kayıtsa) durum günü bugün
+        val r = if (i < 0 || repairs[i].st != r0.st) r0.copy(stDate = today()) else r0.copy(stDate = r0.stDate.ifEmpty { repairs[i].stDate })
         applyParts(if (i >= 0) repairs[i].parts else emptyList(), r)
+        syncDeposit(r)
         if (i >= 0) repairs[i] = r else repairs.add(r)
         if (r.imei.length >= 8 && r.model.isNotBlank()) tac[r.imei.take(8)] = r.model
         save()
     }
+    /** Ön ödemenin kasa kaydını tamirle aynı tutar (yoksa siler) */
+    private fun syncDeposit(r: Repair) {
+        val id = depositTxId(r.id); val k = tx.indexOfFirst { it.id == id }
+        if (r.deposit > 0) {
+            val t = Tx(id, "in", r.deposit, "Tamir", if (k >= 0) tx[k].date else today(), "Ön ödeme: " + r.model + " - " + r.name, r.id)
+            if (k >= 0) { if (tx[k] != t) tx[k] = t } else tx.add(t)
+        } else if (k >= 0) tx.removeAt(k)
+    }
+    /** Aynı cihazın (IMEI ya da telefon + model) garantisi süren önceki tamiri */
+    fun warrantyFor(r: Repair, on: String = today()): Repair? = repairs.filter { p ->
+        p.id != r.id && p.st == ST_DELIVERED && (p.warrantyUntil ?: "") >= on &&
+            ((r.imei.length >= 14 && p.imei == r.imei) ||
+                (r.phone.filter(Char::isDigit).takeLast(10).let { d -> d.length == 10 && p.phone.filter(Char::isDigit).takeLast(10) == d } && r.model.isNotBlank() && p.model.equals(r.model.trim(), true)))
+    }.maxByOrNull { it.doneDate }
+    /** Aynı telefon numarasıyla önceki kayıtlar (yeniden eskiye) */
+    fun historyFor(phone: String, exceptId: String?): List<Repair> {
+        val d = phone.filter(Char::isDigit).takeLast(10)
+        if (d.length < 10) return emptyList()
+        return repairs.filter { it.id != exceptId && it.phone.filter(Char::isDigit).takeLast(10) == d }.sortedByDescending { it.date }
+    }
+
     /** Silinen cihaza takılı parçalar stoğa döner */
     fun deleteRepair(id: String) {
-        repairs.firstOrNull { it.id == id }?.let { applyParts(it.parts, it.copy(parts = emptyList()), "Cihaz kaydı silindi, stoğa döndü") }
+        repairs.firstOrNull { it.id == id }?.let { applyParts(it.parts, it.copy(parts = emptyList()), "Cihaz kaydı silindi, stoğa döndü"); syncDeposit(it.copy(deposit = 0.0)) }
         repairs.removeAll { it.id == id }; save()
     }
 
@@ -291,11 +333,13 @@ class Store(var file: File?) {
 
     /** Teslim: durumu "Teslim edildi" yapar; ücreti gelir, parça maliyetini gider olarak kasaya yazar. */
     fun deliver(r: Repair) {
-        val d = r.copy(st = ST_DELIVERED)
+        val d = r.copy(st = ST_DELIVERED, stDate = today(), doneDate = today())
         val i = repairs.indexOfFirst { it.id == r.id }
         applyParts(if (i >= 0) repairs[i].parts else emptyList(), d)
+        syncDeposit(d)
         if (i >= 0) repairs[i] = d else repairs.add(d)
-        if (r.price > 0) tx.add(Tx(uid(), "in", r.price, "Tamir", today(), r.model + " - " + r.name, r.id))
+        // Ön ödeme alındıysa teslimde yalnızca kalanı tahsil edilir
+        if (d.left > 0) tx.add(Tx(uid(), "in", d.left, "Tamir", today(), r.model + " - " + r.name + if (d.deposit > 0) " (kalan)" else "", r.id))
         // Stoktan takılan parçanın gideri stoğa eklenirken yazılır; burada yalnızca toptancıdan alınan parça gider olur
         if (r.cost > 0 && r.parts.isEmpty()) tx.add(Tx(uid(), "out", r.cost, "Parça", today(), r.model + if (r.sup.isNotBlank()) " - " + r.sup else "", r.id))
         save()
@@ -306,6 +350,12 @@ class Store(var file: File?) {
             put("id", id); put("date", date); put("name", name); put("phone", phone); put("model", model)
             put("issue", issue); put("imei", imei); put("sup", sup); put("price", price); put("cost", cost); put("st", st)
             if (lockType.isNotEmpty()) { put("lockType", lockType); put("lock", lock) }
+            if (stDate.isNotEmpty()) put("stDate", stDate)
+            if (deposit > 0) put("deposit", deposit)
+            if (warranty > 0) put("warranty", warranty)
+            if (doneDate.isNotEmpty()) put("doneDate", doneDate)
+            if (by.isNotEmpty()) put("by", by)
+            if (photos.isNotEmpty()) put("photos", JSONArray(photos))
             if (parts.isNotEmpty()) put("parts", JSONArray().apply { parts.forEach { u -> put(JSONObject().put("id", u.stockId).put("name", u.name).put("qty", u.qty).put("cost", u.cost)) } })
             edv?.let { e -> put("edv", JSONObject().apply {
                 put("imei", e.imei); put("durum", e.durum); put("sinif", e.sinif); put("kaynak", e.kaynak); put("tarih", e.tarih); put("model", e.model)
@@ -351,6 +401,9 @@ class Store(var file: File?) {
             cost = o.optDouble("cost", 0.0).let { if (it.isNaN()) 0.0 else it },
             st = o.optInt("st", 0).coerceIn(0, STATUSES.lastIndex),
             lockType = o.optString("lockType").takeIf { t -> LOCK_TYPES.any { it.first == t } } ?: "", lock = o.optString("lock"),
+            stDate = o.optString("stDate"), deposit = o.optDouble("deposit", 0.0).let { if (it.isNaN()) 0.0 else it },
+            warranty = o.optInt("warranty"), doneDate = o.optString("doneDate"), by = o.optString("by"),
+            photos = o.optJSONArray("photos")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
             parts = o.optJSONArray("parts")?.let { a -> (0 until a.length()).map { k -> a.getJSONObject(k).let { u ->
                 UsedPart(u.optString("id"), u.optString("name"), u.optInt("qty", 1), u.optDouble("cost", 0.0).let { c -> if (c.isNaN()) 0.0 else c })
             } }.filter { it.stockId.isNotEmpty() && it.qty > 0 } } ?: emptyList(),

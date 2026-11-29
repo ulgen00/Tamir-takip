@@ -93,7 +93,7 @@ adreslere de aynı yanıtı verir.
 
 - `schema.sql` tablolar, `api-worker.js` sunucu, `test.mjs` testler (`node --no-warnings worker/api/test.mjs`),
   `dev-server.mjs` sunucuyu bilgisayarda bellekteki veritabanıyla çalıştırır (mail göndermez; Android testleri bunu kullanır).
-- Yükleme: D1 veritabanı `cep-atolyesi` (şema `schema.sql`; var olan veritabanında sırayla `migrate-0002-yetkiler.sql`, `migrate-0003-subeler.sql`), Worker `cep-atolyesi-api`, D1 bağlantı adı `DB`.
+- Yükleme: D1 veritabanı `cep-atolyesi` (şema `schema.sql`; var olan veritabanında sırayla `migrate-0002-yetkiler.sql`, `migrate-0003-subeler.sql`, `migrate-0004-fotograflar.sql`), Worker `cep-atolyesi-api`, D1 bağlantı adı `DB`.
 
 ### Mail gönderimi (Brevo) kurulumu
 
@@ -110,7 +110,7 @@ Settings > Variables and Secrets):
 
 ## Android uygulaması (APK)
 
-`android/` klasöründe Kotlin + Jetpack Compose ile yazılmış **yerel** Android uygulaması var (sürüm 4.9).
+`android/` klasöründe Kotlin + Jetpack Compose ile yazılmış **yerel** Android uygulaması var (sürüm 5.1).
 Siteye bağlı değildir; internetsiz çalışır (internet yalnızca e-Devlet IMEI sorgusu için gerekir).
 Geliştirmeye bu uygulama üzerinden devam ediliyor; iPhone için web sürümü (`index.html`) kullanılmaya devam ediyor.
 
@@ -123,6 +123,22 @@ Geliştirmeye bu uygulama üzerinden devam ediliyor; iPhone için web sürümü 
 - Ekran kilidi (cihaz formu): Yok / PIN / Şifre / Desen. Desen 3×3 alanda parmakla çizilir ya da noktalara sırayla
   dokunularak girilir (1-9 olarak saklanır). Kartta görünür; hazır etikette sağda basılır: desen küçük 3×3 çizim
   (başlangıç noktası halkalı), PIN/şifre yazı olarak. Tasarımda "+ Kilit" öğesi ve `{sifre}` alanı var (`ui/LockInput.kt`).
+- **WhatsApp:** cihaz formunda "WhatsApp" düğmesi hazır mesajları açar (Teslim alındı, Fiyat teklifi, Cihazınız hazır;
+  wa.me bağlantısı, ücret/hesap gerekmez). Durum "Hazır"a geçince "Müşteriye WhatsApp ile haber verilsin mi?" sorulur
+  (`WhatsApp.kt`).
+- **Müşteri geçmişi:** telefon numarası yazılınca aynı numarayla önceki kayıtlar görünür; ad boşsa kendiliğinden dolar.
+- **Ön ödeme:** cihaz formunda "Ön ödeme"; kasaya hemen "Ön ödeme: …" geliri olarak yazılır (tek kayıt, tutar değişince
+  güncellenir, cihaz silinince silinir); teslimde yalnızca kalan tahsil edilir. Kartta "Ön ödeme · Kalan".
+- **Garanti:** "Garanti (ay)"; teslim günü kaydedilir, kartta bitiş günü görünür. Aynı cihaz (IMEI ya da telefon + model)
+  garanti içinde yeniden gelince formda uyarı çıkar. Etikette `{kapora}`, `{kalan}`, `{garanti}` alanları.
+- **Bekleyen iş uyarıları:** Tamir ekranının üstünde "N cihaz hazır, 7 günden uzun süredir teslim alınmadı" ve
+  "N cihaz 3 günden uzun süredir parça bekliyor" (dokununca yalnızca onlar listelenir); kartta "N gündür hazır".
+  Durumun değiştiği gün kayıtta tutulur (`stDate`).
+- **Raporlar (Özet):** son 6 ayın gelir-gider sütun grafiği, ayın en çok gelen arızaları ve modelleri, çalışanlara göre
+  cihaz kaydı (kaydı açan kişi `by`).
+- **Cihaz fotoğrafları:** cihaz formunda "Fotoğraf çek" (kamera) ve "Galeriden" (birden çok); uzun kenarı 1280 piksel
+  JPEG olarak telefonda saklanır, eşitlemede sunucuya yüklenir (internet yokken bekler), başka telefonda açılınca
+  indirilir. Büyütüp bakma ve silme. Sunucuda `photos` tablosu (D1, fotoğraf başına en fazla ~1 MB).
 - Stoktan parça (cihaz formu): "Parça toptancıdan alındı" anahtarı açıkken toptancı kutusu, kapalıyken stoktaki
   tamir parçalarından seçim (adet −/+). Parça maliyeti seçilenlerden hesaplanır; kaydedince stoktan düşer, cihazdan
   çıkarılınca ya da kayıt silinince stoğa döner. Stoktan takılan parçanın gideri teslimde tekrar yazılmaz (alışta

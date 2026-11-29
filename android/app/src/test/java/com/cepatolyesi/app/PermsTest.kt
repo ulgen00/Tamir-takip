@@ -68,7 +68,7 @@ class PermsTest {
         menu("Ayarlar")
         rule.onNodeWithText("Hesap").performClick(); rule.waitForIdle()
         rule.waitUntil(30_000) { has("Yetkiler") }
-        rule.onNodeWithText("${Perm.entries.count { it.default }} / ${Perm.entries.size} yetki açık").assertExists()
+        runCatching { rule.onNodeWithText("${Perm.entries.count { it.default }} / ${Perm.entries.size} yetki açık").assertExists() }.onFailure { shot("hata-yetki"); throw it }
         rule.onNodeWithText("Yetkiler").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithText("Stoğa ekleme").performScrollTo().performClick()   // kapat
         rule.onNodeWithText("Stok fiyatını düzeltme").performScrollTo().performClick()   // aç
