@@ -173,4 +173,29 @@ class FeaturesTest {
         rule.onNodeWithText("Kaydet").performScrollTo().performClick(); rule.waitForIdle()
         assertTrue(vm.store.repairs.single().photos.isEmpty())
     }
+
+    @Test fun featureToggles() {
+        start { upsertRepair(repair("f1", "Ali").copy(deposit = 500.0, warranty = 3, st = 3, doneDate = today())) }
+        assertTrue(rule.onAllNodes(hasText("Garanti:", substring = true)).fetchSemanticsNodes().isNotEmpty())   // teslim edilmiş, garantili
+        // Ayarlar › Uygulama ayarları › Açılıp kapanabilen özellikler: üçünü de kapat
+        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Ayarlar").performClick()
+        rule.onNodeWithText("Uygulama ayarları").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Açılıp kapanabilen özellikler").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Fotoğraf, Ön ödeme, Garanti açık").assertExists()
+        for (t in listOf("Cihaz fotoğrafları", "Ön ödeme", "Garanti")) rule.onNodeWithText(t).performScrollTo().performClick()
+        rule.onNodeWithText("Hepsi kapalı").performScrollTo()
+        shot("150-ozellikler")
+        assertTrue(!vm.featPhotos && !vm.featDeposit && !vm.featWarranty)
+        // Tamir formunda ve listede görünmez; kayıtlı bilgi silinmez
+        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Tamir").performClick(); rule.waitForIdle()
+        assertTrue(rule.onAllNodes(hasText("Garanti:", substring = true)).fetchSemanticsNodes().isEmpty())
+        rule.onNodeWithContentDescription("Yeni kayıt ekle").performClick(); rule.waitForIdle()
+        for (t in listOf("Ön ödeme (₺)", "Garanti (ay)", "Fotoğraf çek", "Galeriden")) assertTrue(t, !has(t))
+        shot("151-ozellikler-kapali-form")
+        assertEquals(500.0, vm.store.repairs.single().deposit, 0.0)
+        // Tekrar aç: form alanları geri gelir
+        rule.runOnUiThread { vm.updateFeatPhotos(true); vm.updateFeatDeposit(true); vm.updateFeatWarranty(true) }
+        rule.waitForIdle()
+        assertTrue(has("Ön ödeme (₺)") && has("Garanti (ay)"))
+    }
 }

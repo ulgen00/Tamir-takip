@@ -110,7 +110,7 @@ Settings > Variables and Secrets):
 
 ## Android uygulaması (APK)
 
-`android/` klasöründe Kotlin + Jetpack Compose ile yazılmış **yerel** Android uygulaması var (sürüm 5.3, Android 16 hedefli). Google Play için hazırlanan dosyalar ve adım adım yükleme rehberi `play-store/` klasöründe.
+`android/` klasöründe Kotlin + Jetpack Compose ile yazılmış **yerel** Android uygulaması var (sürüm 5.4, Android 16 hedefli). Google Play için hazırlanan dosyalar ve adım adım yükleme rehberi `play-store/` klasöründe.
 Siteye bağlı değildir; internetsiz çalışır (internet yalnızca e-Devlet IMEI sorgusu için gerekir).
 Geliştirmeye bu uygulama üzerinden devam ediliyor; iPhone için web sürümü (`index.html`) kullanılmaya devam ediyor.
 

@@ -106,7 +106,7 @@ fun RepairsScreen(vm: AppViewModel, padding: PaddingValues, onOpen: (String?) ->
         if (list.isEmpty()) item {
             Text("Henüz cihaz yok. Sağ alttaki + ile ilk cihazı kaydedin.", style = mutStyle, modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
-        items(list, key = { it.id }) { r -> RepairCard(r) { onOpen(r.id) } }
+        items(list, key = { it.id }) { r -> RepairCard(r, vm.featDeposit, vm.featWarranty) { onOpen(r.id) } }
     }
 }
 
@@ -136,7 +136,7 @@ private fun AlertCard(text: String, on: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun RepairCard(r: Repair, onClick: () -> Unit) {
+private fun RepairCard(r: Repair, showDeposit: Boolean, showWarranty: Boolean, onClick: () -> Unit) {
     AppCard(onClick = onClick) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(r.model, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); StatusPill(r.st)
@@ -148,8 +148,8 @@ private fun RepairCard(r: Repair, onClick: () -> Unit) {
             val late = (r.st == 2 && d >= READY_DAYS) || (r.st == 4 && d >= PARTS_DAYS)
             Text(if (r.st == 2) "$d gündür hazır" else "$d gündür parça bekliyor", style = mutStyle, color = if (late) LocalColors.current.st[4].first else LocalColors.current.mut)
         }
-        if (r.deposit > 0 && com.cepatolyesi.app.isOpen(r.st)) Text("Ön ödeme ${money(r.deposit)} · Kalan ${money(r.left)}", style = mutStyle)
-        r.warrantyUntil?.let { u -> if (r.st == 3) Text("Garanti: ${dfmt(u)} tarihine kadar", style = mutStyle) }
+        if (showDeposit && r.deposit > 0 && com.cepatolyesi.app.isOpen(r.st)) Text("Ön ödeme ${money(r.deposit)} · Kalan ${money(r.left)}", style = mutStyle)
+        if (showWarranty) r.warrantyUntil?.let { u -> if (r.st == 3) Text("Garanti: ${dfmt(u)} tarihine kadar", style = mutStyle) }
         if (r.parts.isNotEmpty()) Text("Parça: " + r.parts.joinToString(", ") { if (it.qty > 1) "${it.name} ×${it.qty}" else it.name }, style = mutStyle)
         if (r.imei.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
             Text("IMEI ${r.imei}", style = mutStyle); r.edv?.let { Spacer(Modifier.padding(start = 6.dp)); EdvPill(it) }
@@ -260,7 +260,7 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
             ImeiBlock(imei)
             // Aynı cihazın garantisi süren önceki tamiri
             val wr = st.warrantyFor(Repair(recId, today(), name, phone.text, model, "", imei.imei, "", 0.0, 0.0, 0, null))
-            if (wr != null) Text("Garanti kapsamında olabilir: ${dfmt(wr.doneDate)} tarihinde teslim edilen “${wr.issue.lineSequence().firstOrNull().orEmpty().ifBlank { wr.model }}” (${wr.warranty} ay garanti, ${dfmt(wr.warrantyUntil!!)} tarihine kadar).",
+            if (wr != null && vm.featWarranty) Text("Garanti kapsamında olabilir: ${dfmt(wr.doneDate)} tarihinde teslim edilen “${wr.issue.lineSequence().firstOrNull().orEmpty().ifBlank { wr.model }}” (${wr.warranty} ay garanti, ${dfmt(wr.warrantyUntil!!)} tarihine kadar).",
                 color = LocalColors.current.out, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
             Label("Ekran kilidi")
             LockField(lockType, { lockType = it }, lockPin, { lockPin = it }, lockPass, { lockPass = it }, lockPat, { lockPat = it })
@@ -277,17 +277,17 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                     OutlinedTextField(cost, { cost = it }, enabled = canPrice, singleLine = true, colors = fieldColors(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(Modifier.weight(1f)) {
+            if (vm.featDeposit || vm.featWarranty) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (vm.featDeposit) Column(Modifier.weight(1f)) {
                     Label("Ön ödeme (₺)")
                     OutlinedTextField(deposit, { deposit = it }, enabled = canPrice, singleLine = true, colors = fieldColors(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                 }
-                Column(Modifier.weight(1f)) {
+                if (vm.featWarranty) Column(Modifier.weight(1f)) {
                     Label("Garanti (ay)")
                     OutlinedTextField(warranty, { warranty = it.filter(Char::isDigit).take(2) }, singleLine = true, colors = fieldColors(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                 }
             }
-            parseAmount(deposit).takeIf { it > 0 }?.let { d ->
+            if (vm.featDeposit) parseAmount(deposit).takeIf { it > 0 }?.let { d ->
                 Text("Ön ödeme kasaya hemen gelir olarak yazılır; teslimde kalan ${money((parseAmount(price) - d).coerceAtLeast(0.0))} tahsil edilir.", style = mutStyle)
             }
             if (!canPrice) Text("Kayıtlı cihazın ücretini değiştirme yetkiniz yok.", style = mutStyle)
@@ -300,7 +300,7 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
             }
             Label("Durum")
             StatusField(status) { status = it }
-            PhotoStrip(vm, photos, canEdit) { photos = it }
+            if (vm.featPhotos) PhotoStrip(vm, photos, canEdit) { photos = it }
 
             if (!canEdit) Text("Cihaz kaydı değiştirme yetkiniz yok; yalnızca görüntüleyebilirsiniz.", color = LocalColors.current.out, modifier = Modifier.padding(top = 12.dp))
             FlowRow(Modifier.padding(top = 16.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

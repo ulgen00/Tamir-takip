@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.filled.ToggleOn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -319,7 +320,7 @@ fun SettingsScreen(vm: AppViewModel, padding: PaddingValues) {
         OutlinedTextField(vm.shopName, { vm.updateShopName(it.take(40)) }, Modifier.fillMaxWidth(), singleLine = true, colors = fieldColors(),
             placeholder = { Text(DEFAULT_SHOP) }, keyboardOptions = KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Words))
         // Görünüm ayarları tek satırda: renk paleti, sekmelerin yeri, uygulama simgesi
-        ExpandRow("Uygulama ayarları", "Renk paleti, sekmelerin yeri, uygulama simgesi", Icons.Filled.Tune, "uygulama") {
+        ExpandRow("Uygulama ayarları", "Renk paleti, sekmelerin yeri, uygulama simgesi, özellikler", Icons.Filled.Tune, "uygulama") {
             PaletteSection(vm, inline = true)
             Text("Sekmelerin yeri", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -327,6 +328,7 @@ fun SettingsScreen(vm: AppViewModel, padding: PaddingValues) {
                 Option("Alt çubuk", "Sekmeler ekranın altında, her zaman görünür.", vm.nav == NavMode.BOTTOM) { vm.updateNav(NavMode.BOTTOM) }
             }
             AppIconSection(vm, inline = true) { t -> ask = Triple(t, { ask = null }, null) }
+            FeatureSection(vm)
         }
 
         Text("Bölümler", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
@@ -380,6 +382,27 @@ private fun PaletteSection(vm: AppViewModel, inline: Boolean = false) {
 }
 
 /** Dokununca açılıp kapanan ayar satırı; kapalıyken başlık ve o anki ayarın özeti görünür */
+/** Açılıp kapanabilen özellikler: tamir kaydında fotoğraf, ön ödeme ve garanti */
+@Composable
+private fun FeatureSection(vm: AppViewModel) {
+    val on = listOf(vm.featPhotos to "Fotoğraf", vm.featDeposit to "Ön ödeme", vm.featWarranty to "Garanti").filter { it.first }.map { it.second }
+    ExpandRow("Açılıp kapanabilen özellikler", if (on.isEmpty()) "Hepsi kapalı" else on.joinToString(", ") + " açık", Icons.Filled.ToggleOn, "ozellikler") {
+        Text("Kapattığınız özellik tamir kaydında ve listede görünmez. Daha önce girilmiş bilgiler silinmez; tekrar açınca geri gelir.", style = mutStyle)
+        FeatureSwitch("Cihaz fotoğrafları", "Tamir kaydına fotoğraf çekme ve galeriden ekleme", vm.featPhotos) { vm.updateFeatPhotos(it) }
+        FeatureSwitch("Ön ödeme", "Tamir alınırken peşin alınan tutar; teslimde kalanı tahsil edilir", vm.featDeposit) { vm.updateFeatDeposit(it) }
+        FeatureSwitch("Garanti", "Teslimde verilen garanti süresi ve garanti uyarıları", vm.featWarranty) { vm.updateFeatWarranty(it) }
+    }
+}
+
+@Composable
+private fun FeatureSwitch(title: String, desc: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().toggleable(checked, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = onChange).padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) { Text(title, fontWeight = FontWeight.Bold); Text(desc, style = mutStyle) }
+        androidx.compose.material3.Switch(checked, null)
+    }
+}
+
 @Composable
 fun ExpandRow(title: String, summary: String, icon: androidx.compose.ui.graphics.vector.ImageVector, key: String, content: @Composable () -> Unit) {
     val c = LocalColors.current

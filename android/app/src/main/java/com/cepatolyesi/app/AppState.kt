@@ -40,6 +40,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var mode by mutableStateOf(runCatching { ShopMode.valueOf(prefs.getString("bolumler", "BOTH")!!) }.getOrDefault(ShopMode.BOTH))
         private set
     fun updateMode(m: ShopMode) { mode = m; prefs.edit().putString("bolumler", m.name).apply() }
+    /** Açılıp kapanabilen tamir özellikleri (kapalıyken formda ve listede görünmez; kayıtlı bilgiler silinmez) */
+    var featPhotos by mutableStateOf(prefs.getBoolean("ozellik_foto", true)); private set
+    var featDeposit by mutableStateOf(prefs.getBoolean("ozellik_onodeme", true)); private set
+    var featWarranty by mutableStateOf(prefs.getBoolean("ozellik_garanti", true)); private set
+    fun updateFeatPhotos(on: Boolean) { featPhotos = on; prefs.edit().putBoolean("ozellik_foto", on).apply() }
+    fun updateFeatDeposit(on: Boolean) { featDeposit = on; prefs.edit().putBoolean("ozellik_onodeme", on).apply() }
+    fun updateFeatWarranty(on: Boolean) { featWarranty = on; prefs.edit().putBoolean("ozellik_garanti", on).apply() }
     // ---- Online hesap ve eşitleme ----
     /** Testlerde giriş ekranını atlamak için (build.gradle: cep.girisSiz=1) */
     var loginRequired by mutableStateOf(System.getProperty("cep.girisSiz") != "1")
