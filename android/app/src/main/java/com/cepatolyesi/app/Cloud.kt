@@ -12,6 +12,8 @@ import kotlin.coroutines.CoroutineContext
 
 /** Online sistemin adresi (Cloudflare Worker + D1, worker/api) */
 const val API_BASE = "https://cep-atolyesi-api.hvt8b9y5zt.workers.dev"
+const val PRIVACY_URL = "$API_BASE/gizlilik"
+const val DELETE_ACCOUNT_URL = "$API_BASE/hesap-sil"
 
 /** Giriş yapmış kullanıcı */
 data class Account(
@@ -83,6 +85,9 @@ class Api(private val base: String) {
     fun me(token: String) = account(call("GET", "/api/me", null, token), token)
     fun logout(token: String) { call("POST", "/api/logout", null, token) }
     fun changePassword(token: String, old: String, new: String) { call("POST", "/api/password", JSONObject().put("old", old).put("new", new), token) }
+    /** Hesabı kalıcı olarak siler (sahipse bütün dükkanı); sunucunun mesajını döner */
+    fun deleteAccount(token: String, password: String): String =
+        call("POST", "/api/account/delete", JSONObject().put("password", password), token).optString("message", "Hesabınız silindi.")
     fun users(token: String): List<TeamUser> = call("GET", "/api/users", null, token).getJSONArray("users").let { a ->
         (0 until a.length()).map { a.getJSONObject(it).let { u -> TeamUser(u.getString("id"), u.getString("email"), u.optString("name"), u.getString("role"), u.optBoolean("verified"), permsOf(u.optJSONObject("perms")),
             u.optJSONArray("branches")?.let { b -> (0 until b.length()).map { b.getString(it) } } ?: emptyList()) } }

@@ -339,12 +339,19 @@ fun SettingsScreen(vm: AppViewModel, padding: PaddingValues) {
 
 
         Text("Yedekleme", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
-        Text("Kayıtlar yalnızca bu telefonda durur. Telefon değiştirirken ya da kaybolmaya karşı yedek alın. Yedek dosyası web sürümüyle de uyumludur.", style = mutStyle)
+        Text("Kayıtlar sunucuda saklanır ve telefonlar arasında eşitlenir. İsterseniz ayrıca bir yedek dosyası alabilirsiniz.", style = mutStyle)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { export.launch("cep-atolyesi-yedek-${today()}.json") }) { Text("Yedeği kaydet") }
             if (vm.can(com.cepatolyesi.app.Perm.BACKUP_RESTORE)) OutlinedButton(onClick = { import.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }) { Text("Yedekten yükle") }
         }
-        Text("Sürüm ${BuildConfigInfo.versionName(ctx)}", style = mutStyle, modifier = Modifier.padding(top = 16.dp))
+        Text("Hakkında", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp))
+        Text("Cep Atölyesi T.C. devleti, e-Devlet Kapısı ya da herhangi bir kamu kurumuyla bağlantılı değildir. IMEI kayıt durumu, e-Devlet’in herkese açık sorgusundan alınır.", style = mutStyle)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val open = { url: String -> runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) } }
+            TextButton(onClick = { open(com.cepatolyesi.app.PRIVACY_URL) }) { Text("Gizlilik politikası") }
+            TextButton(onClick = { open(com.cepatolyesi.app.DELETE_ACCOUNT_URL) }) { Text("Hesap silme") }
+        }
+        Text("Sürüm ${BuildConfigInfo.versionName(ctx)}", style = mutStyle)
     }
     ask?.let { (t, yes, no) -> AskDialog(t, yes, no) }
 }

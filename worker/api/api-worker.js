@@ -480,6 +480,98 @@ async function transfer(req, env, s) {
   return json({ ok: true, from: { id: from.id, qty: item.qty }, to: { id: to.id, itemId: dest.id, qty: dest.qty } });
 }
 
+// ---- Hesap silme (Google Play şartı: uygulama içinden ve web sayfasından) ----
+/** Sahip silerse dükkanın bütün verisi (çalışan hesapları, şubeler, kayıtlar, fotoğraflar) silinir; çalışan yalnızca kendi hesabını siler */
+async function deleteAccountData(env, u) {
+  if (u.role === "owner") {
+    const emails = (await env.DB.prepare("SELECT email FROM users WHERE shop_id = ?").bind(u.shop_id).all()).results.map((x) => x.email);
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM sessions WHERE shop_id = ?").bind(u.shop_id),
+      env.DB.prepare("DELETE FROM records WHERE shop_id = ?").bind(u.shop_id),
+      env.DB.prepare("DELETE FROM photos WHERE shop_id = ?").bind(u.shop_id),
+      env.DB.prepare("DELETE FROM branches WHERE shop_id = ?").bind(u.shop_id),
+      env.DB.prepare("DELETE FROM meta WHERE shop_id = ?").bind(u.shop_id),
+      env.DB.prepare("DELETE FROM codes WHERE email IN (SELECT value FROM json_each(?))").bind(JSON.stringify(emails)),
+      env.DB.prepare("DELETE FROM users WHERE shop_id = ?").bind(u.shop_id),
+      env.DB.prepare("DELETE FROM shops WHERE id = ?").bind(u.shop_id),
+    ]);
+  } else {
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(u.id),
+      env.DB.prepare("DELETE FROM codes WHERE email = ?").bind(u.email),
+      env.DB.prepare("DELETE FROM users WHERE id = ?").bind(u.id),
+    ]);
+  }
+  return u.role === "owner" ? "Hesabınız ve dükkanın bütün kayıtları silindi." : "Hesabınız silindi.";
+}
+/** Şifreyi doğrular (hatalı denemeler girişle aynı kilide sayılır); hata metni ya da null */
+async function checkUserPassword(env, u, password) {
+  if (!u || !u.hash) return "E-posta ya da şifre hatalı.";
+  if (u.locked_until > now()) return "Çok fazla hatalı deneme. Birkaç dakika sonra tekrar deneyin.";
+  if (sameStr(await pbkdf2(String(password ?? ""), u.salt, u.iter), u.hash)) return null;
+  const fails = u.fails + 1;
+  await env.DB.prepare("UPDATE users SET fails = ?, locked_until = ? WHERE id = ?").bind(fails >= 10 ? 0 : fails, fails >= 10 ? now() + 15 * 60000 : 0, u.id).run();
+  return "E-posta ya da şifre hatalı.";
+}
+async function deleteAccount(req, env, s) {
+  const b = await body(req);
+  const u = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(s.user_id).first();
+  const e = await checkUserPassword(env, u, b?.password); if (e) return fail(e === "E-posta ya da şifre hatalı." ? "Şifre hatalı." : e, 401);
+  return json({ ok: true, message: await deleteAccountData(env, u) });
+}
+async function deleteAccountWeb(req, env) {
+  const b = await body(req); if (!b) return fail("Geçersiz istek.");
+  const u = await env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(cleanEmail(b.email)).first();
+  const e = await checkUserPassword(env, u, b.password); if (e) return fail(e, 401);
+  return json({ ok: true, message: await deleteAccountData(env, u) });
+}
+
+// ---- Web sayfaları: gizlilik politikası ve hesap silme ----
+const page = (title, inner) => new Response(`<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${title} – Cep Atölyesi</title><style>
+body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#F3EBDD;color:#2b211b;margin:0;line-height:1.6}
+main{max-width:720px;margin:0 auto;padding:24px 18px 48px}h1{color:#7A4A2A;font-size:26px}h2{font-size:18px;margin-top:28px}
+.kart{background:#FBF6EE;border:1px solid #E2D6C4;border-radius:14px;padding:18px}label{display:block;margin-top:12px;font-weight:600}
+input{width:100%;box-sizing:border-box;padding:12px;border:1px solid #CDBFA9;border-radius:10px;font-size:16px;background:#fff}
+button{margin-top:16px;background:#B3261E;color:#fff;border:0;border-radius:24px;padding:12px 20px;font-size:16px;font-weight:700}
+.not{color:#6b5b50;font-size:14px}#sonuc{margin-top:14px;font-weight:700}a{color:#7A4A2A}
+</style></head><body><main>${inner}</main></body></html>`, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+
+function deletePage() {
+  return page("Hesap silme", `<h1>Cep Atölyesi hesabını silme</h1>
+<p>Hesabınızı uygulamadan da silebilirsiniz: <b>Ayarlar › Hesap › Hesabı sil</b>. Uygulamaya ulaşamıyorsanız bu sayfayı kullanın.</p>
+<div class="kart"><form id="f"><label for="e">E-posta</label><input id="e" type="email" autocomplete="username" required>
+<label for="p">Şifre</label><input id="p" type="password" autocomplete="current-password" required>
+<p class="not">Dükkan sahibi hesabı silinirse dükkanın <b>bütün kayıtları</b> (tamir, alım-satım, stok, kasa, fotoğraflar, şubeler) ve çalışan hesapları da kalıcı olarak silinir. Çalışan hesabı silinirse yalnızca o kişinin hesabı silinir; dükkanın kayıtları kalır. Bu işlem geri alınamaz.</p>
+<button type="submit">Hesabımı kalıcı olarak sil</button><div id="sonuc" role="status"></div></form></div>
+<p class="not">Şifrenizi unuttuysanız uygulamada “Şifremi unuttum” ile yenileyip sonra silebilirsiniz. Ayrıntılar: <a href="/gizlilik">Gizlilik politikası</a></p>
+<script>document.getElementById('f').onsubmit=async(ev)=>{ev.preventDefault();const o=document.getElementById('sonuc');
+if(!confirm('Hesap kalıcı olarak silinsin mi? Bu işlem geri alınamaz.'))return;o.textContent='Siliniyor…';
+try{const r=await fetch('/api/account/delete-web',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:document.getElementById('e').value,password:document.getElementById('p').value})});
+const j=await r.json();o.style.color=r.ok?'#2E7D32':'#B3261E';o.textContent=r.ok?j.message:(j.error||'Silinemedi.');}catch(e){o.textContent='Bağlantı hatası. Tekrar deneyin.';}};</script>`);
+}
+
+function privacyPage(env) {
+  const mail = env.MAIL_FROM || "";
+  return page("Gizlilik politikası", `<h1>Cep Atölyesi gizlilik politikası</h1><p class="not">Son güncelleme: 29 Kasım 2026</p>
+<p>Cep Atölyesi, telefon tamir ve alım-satım dükkanlarının kayıtlarını tutmaları için hazırlanmış bir uygulamadır. Bu sayfa hangi bilgilerin toplandığını, nerede saklandığını ve nasıl silindiğini anlatır.</p>
+<h2>Toplanan bilgiler</h2><ul>
+<li><b>Hesap bilgileri:</b> e-posta adresi, ad, dükkan ve şube adları. Şifreler açık olarak saklanmaz; geri döndürülemez biçimde (PBKDF2) saklanır.</li>
+<li><b>Dükkanın girdiği kayıtlar:</b> müşteri adı ve telefon numarası, cihaz modeli, IMEI, arıza, ekran kilidi (PIN, şifre ya da desen; yalnızca dükkan girerse), ücret, ön ödeme, garanti, stok, alım-satım (satan kişinin TC kimlik numarası dahil, girilirse), kasa kayıtları ve cihaz fotoğrafları. Bu bilgileri dükkan girer; dükkan, müşterilerine karşı bu bilgilerden sorumludur.</li>
+<li><b>Teknik bilgiler:</b> oturum anahtarının özeti, giriş yapılan cihazın modeli, kaydı kimin değiştirdiği ve zamanı.</li></ul>
+<h2>Kullanım amacı</h2><p>Bilgiler yalnızca uygulamanın çalışması için kullanılır: kayıtların dükkanın telefonları arasında eşitlenmesi, giriş ve e-posta doğrulama, şifre yenileme ve çalışan daveti. Reklam gösterilmez; bilgiler satılmaz, pazarlama için kullanılmaz ve üçüncü kişilerle paylaşılmaz.</p>
+<h2>Saklama ve hizmet sağlayıcılar</h2><ul>
+<li>Kayıtlar <b>Cloudflare</b> sunucularında (Workers ve D1 veritabanı) saklanır; sunucular Türkiye dışında olabilir. Uygulama ile sunucu arasındaki bütün bağlantılar şifrelidir (HTTPS).</li>
+<li>Doğrulama, şifre yenileme ve davet e-postaları <b>Brevo</b> üzerinden gönderilir; Brevo'ya yalnızca alıcı e-posta adresi ve kod iletilir.</li>
+<li>IMEI ile kayıt durumu sorgulandığında IMEI, herkese açık e-Devlet sorgu sayfasına sunucumuz üzerinden iletilir; sonuç sunucuda saklanmaz. <b>Cep Atölyesi, T.C. devleti, e-Devlet Kapısı ya da herhangi bir kamu kurumuyla bağlantılı değildir.</b></li>
+<li>Barkod okuma telefonun içinde yapılır (Google ML Kit); kamera görüntüsü gönderilmez.</li>
+<li>Kayıtların bir kopyası, çevrimdışı çalışabilmek için dükkanın telefonlarında da tutulur.</li></ul>
+<h2>Saklama süresi ve silme</h2><p>Kayıtlar, dükkan silene ya da hesap silinene kadar saklanır. Hesabınızı uygulamada <b>Ayarlar › Hesap › Hesabı sil</b> ile ya da <a href="/hesap-sil">hesap silme sayfasından</a> silebilirsiniz. Dükkan sahibi hesabı silindiğinde dükkanın bütün kayıtları, fotoğrafları ve çalışan hesapları hemen silinir; teknik yedeklerden en geç 30 gün içinde kalkar.</p>
+<h2>Haklarınız</h2><p>6698 sayılı Kişisel Verilerin Korunması Kanunu kapsamında bilgilerinize erişme, düzeltilmesini ve silinmesini isteme hakkınız vardır. Dükkanın kayıtlarındaki müşteri bilgileri için önce ilgili dükkana başvurun.</p>
+<h2>Çocuklar</h2><p>Uygulama işletmeler için hazırlanmıştır; çocuklara yönelik değildir.</p>
+<h2>İletişim</h2><p>${mail ? `Sorularınız için: <a href="mailto:${esc(mail)}">${esc(mail)}</a>` : "Sorularınız için uygulamadaki iletişim bilgilerini kullanın."}</p>`);
+}
+
 // ---- Fotoğraflar ----
 const PHOTO_RE = /^[a-z0-9]{6,40}$/;
 const MAX_PHOTO = 1_400_000;   // base64 karakter (~1 MB JPEG)
@@ -535,6 +627,9 @@ export default {
     const p = url.pathname.replace(/\/+$/, "");
     try {
       if (p === "/api/health") return json({ ok: true });
+      if ((p === "/gizlilik" || p === "/privacy") && req.method === "GET") return privacyPage(env);
+      if ((p === "/hesap-sil" || p === "/delete-account") && req.method === "GET") return deletePage();
+      if (p === "/api/account/delete-web" && req.method === "POST") return await deleteAccountWeb(req, env);
       if (p === "/api/register" && req.method === "POST") return await register(req, env);
       if (p === "/api/login" && req.method === "POST") return await login(req, env);
       if (p === "/api/verify" && req.method === "POST") return await verify(req, env);
@@ -548,6 +643,7 @@ export default {
         return json({ ok: true });
       }
       if (p === "/api/password" && req.method === "POST") return await changePassword(req, env, s);
+      if (p === "/api/account/delete" && req.method === "POST") return await deleteAccount(req, env, s);
       if (p === "/api/users" && req.method === "GET") return await listUsers(env, s);
       if (p === "/api/users" && req.method === "POST") return await addUser(req, env, s);
       let m;

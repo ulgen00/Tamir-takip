@@ -196,12 +196,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val left = runCatching { sync.pending().size }.getOrDefault(0)
         if (left > 0 && !force) return "$left değişiklik henüz sunucuya gönderilemedi. Çıkarsanız bu değişiklikler kaybolur. Yine de çıkılsın mı?"
         runCatching { withContext(kotlinx.coroutines.Dispatchers.IO) { api.logout(a.token) } }
+        clearLocal()
+        return null
+    }
+
+    /** Hesabı sunucudan kalıcı olarak siler ve bu telefondaki kayıtları temizler; hata metni ya da null */
+    suspend fun deleteAccount(password: String): String? {
+        val a = account ?: return null
+        return try {
+            val msg = withContext(kotlinx.coroutines.Dispatchers.IO) { api.deleteAccount(a.token, password) }
+            clearLocal(); loginNotice = msg; null
+        } catch (e: ApiError) { e.message ?: "Hesap silinemedi." }
+    }
+
+    private fun clearLocal() {
         foreground(false)
         saveAccount(null); sync.reset()
         store.fromJson("{}"); store.save()
         clearBranchFiles(alsoMain = true); useBranch("ana"); store.load(); sync.reset()
         syncPending = 0; syncError = ""
-        return null
     }
 
     // ---- Şubeler ----

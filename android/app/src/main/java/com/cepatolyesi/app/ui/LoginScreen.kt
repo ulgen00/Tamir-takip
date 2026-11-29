@@ -160,6 +160,9 @@ fun LoginScreen(vm: AppViewModel) {
                     else TextButton(onClick = { mode = LoginMode.RESET; error = ""; info = "" }, modifier = Modifier.padding(top = 6.dp)) { Text("Şifremi unuttum / Davet kodum var") }
                 }
             }
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            TextButton(onClick = { runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(com.cepatolyesi.app.PRIVACY_URL))) } },
+                modifier = Modifier.padding(top = 18.dp)) { Text("Gizlilik politikası", fontSize = 13.sp) }
         }
     }
 

@@ -9,6 +9,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.lifecycle.viewModelScope
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
@@ -190,5 +191,33 @@ class LoginTest {
         rule.onNodeWithText("Dükkana ekle").performClick()
         rule.waitUntil(30_000) { vm.account != null && vm.store.repairs.size == 2 && vm.sync.pending().isEmpty() && !vm.syncBusy }
         logoutForce()
+    }
+
+    @Test fun deleteAccount() {
+        val owner = TestServer.owner("Silinecek Dükkan")
+        runBlocking {
+            val st = Store(null); val e = SyncEngine(st, File.createTempFile("esit", ".json").also { it.delete() }, EmptyCoroutineContext)
+            e.bind(owner.shopId); st.upsertRepair(repair("d1", "Silinecek Müşteri")); e.run(Api(TestServer.base), owner.token)
+        }
+        start(emptyList())
+        login(owner.email, "gizli123")
+        rule.waitUntil(30_000) { vm.account != null && vm.store.repairs.size == 1 }
+        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Ayarlar").performClick()
+        rule.onNodeWithText("Hesap").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Gizlilik politikası").performScrollTo().assertExists()
+        rule.onNodeWithText("Hesabı sil").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); rule.waitForIdle()
+        rule.onNodeWithText("dükkanın bütün kayıtları", substring = true).assertExists()
+        val n = fields().fetchSemanticsNodes().size
+        fields()[n - 1].performTextInput("yanlis1")
+        rule.onNodeWithText("Kalıcı olarak sil").performClick()
+        rule.waitUntil(30_000) { has("Şifre hatalı.") }
+        fields()[n - 1].performTextReplacement("gizli123")
+        shot("118-hesap-sil")
+        rule.onNodeWithText("Kalıcı olarak sil").performClick()
+        rule.waitUntil(30_000) { vm.account == null }
+        assertTrue(vm.store.repairs.isEmpty())
+        rule.waitUntil(30_000) { has("Hesabınız ve dükkanın bütün kayıtları silindi.") }
+        // Sunucuda da yok: aynı bilgilerle girilemez
+        assertTrue(runCatching { Api(TestServer.base).login(owner.email, "gizli123", "B") }.isFailure)
     }
 }

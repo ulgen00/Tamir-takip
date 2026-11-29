@@ -259,6 +259,37 @@ if (process.env.ESKI_SEMA) {
   ok("fotoğraflar");
 }
 
+// Hesap silme: çalışan kendi hesabını, sahip bütün dükkanı; web formu; sayfalar
+{
+  const reg = async (email, shop) => { await call("POST", "/api/register", { shopName: shop, email, password: "123456" }); return (await call("POST", "/api/verify", { email, code: lastCode(email, "verify") })).body.token; };
+  const t = await reg("sil@ornek.com", "Silinecek");
+  await call("POST", "/api/users", { email: "silusta@ornek.com" }, t);
+  const st = (await call("POST", "/api/reset", { email: "silusta@ornek.com", code: lastCode("silusta@ornek.com", "invite"), password: "123456" })).body.token;
+  await call("POST", "/api/sync", { since: 0, changes: [{ c: "repairs", i: "r1", d: "{}" }] }, t);
+  await call("PUT", "/api/photos/silfoto1", { data: "aGVsbG8=" }, t);
+  // Çalışan: yanlış şifre olmaz; doğru şifreyle yalnızca kendisi silinir
+  assert.equal((await call("POST", "/api/account/delete", { password: "yanlis" }, st)).status, 401);
+  r = await call("POST", "/api/account/delete", { password: "123456" }, st);
+  assert.equal(r.status, 200); assert.equal(r.body.message, "Hesabınız silindi.");
+  assert.equal((await call("GET", "/api/me", null, st)).status, 401);
+  assert.equal((await call("POST", "/api/sync", { since: 0 }, t)).body.changes.length, 1);   // dükkan kayıtları duruyor
+  // Sahip: web formundan; dükkanın her şeyi silinir
+  assert.equal((await call("POST", "/api/account/delete-web", { email: "sil@ornek.com", password: "x" })).status, 401);
+  r = await call("POST", "/api/account/delete-web", { email: "SIL@ornek.com", password: "123456" });
+  assert.equal(r.status, 200); assert.equal(r.body.message, "Hesabınız ve dükkanın bütün kayıtları silindi.");
+  const db = env.DB.db;
+  for (const [tbl, w] of [["shops", "name = 'Silinecek'"], ["users", "email LIKE 'sil%@ornek.com'"], ["photos", "id = 'silfoto1'"], ["records", "shop_id NOT IN (SELECT id FROM shops)"], ["branches", "shop_id NOT IN (SELECT id FROM shops)"]])
+    assert.equal(db.prepare(`SELECT count(*) n FROM ${tbl} WHERE ${w}`).get().n, 0, tbl);
+  assert.equal((await call("POST", "/api/login", { email: "sil@ornek.com", password: "123456" })).status, 401);
+  // Sayfalar
+  for (const path of ["/gizlilik", "/hesap-sil"]) {
+    const res = await worker.fetch(new Request("https://x.test" + path), env);
+    assert.equal(res.status, 200); assert.match(res.headers.get("Content-Type"), /text\/html/);
+    const html = await res.text(); assert.match(html, path === "/gizlilik" ? /bağlantılı değildir/ : /Hesabımı kalıcı olarak sil/);
+  }
+  ok("hesap silme ve web sayfaları");
+}
+
 // Mail gönderilemezse kayıt hata verir (gerçek ortamda anahtar yoksa)
 const env2 = { DB: fakeD1() };
 const r2 = await worker.fetch(new Request("https://x.test/api/register", { method: "POST", body: JSON.stringify({ shopName: "A", email: "a@ornek.com", password: "123456" }) }), env2);

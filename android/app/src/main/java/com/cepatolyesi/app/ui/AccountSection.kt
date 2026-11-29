@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.cepatolyesi.app.ApiError
 import com.cepatolyesi.app.AppViewModel
 import com.cepatolyesi.app.TeamUser
@@ -150,6 +151,7 @@ fun AccountSection(vm: AppViewModel, say: (String) -> Unit) {
                 }
             }, { ask = null })
         }) { Text("Çıkış yap", color = c.out) }
+        TextButton(onClick = { dialog = "hesap-sil" }) { Text("Hesabı sil", color = c.out) }
     }
 
     when (dialog) {
@@ -159,6 +161,11 @@ fun AccountSection(vm: AppViewModel, say: (String) -> Unit) {
                 v[1] != v[2] -> "Yeni şifreler aynı değil."
                 else -> try { withContext(Dispatchers.IO) { vm.api.changePassword(a.token, v[0], v[1]) }; dialog = null; say("Şifre değişti. Diğer telefonlardaki oturumlar kapandı."); null } catch (e: ApiError) { e.message }
             }
+        }
+        "hesap-sil" -> FormDialog("Hesabı sil", listOf("Şifreniz" to true), "Kalıcı olarak sil", { dialog = null },
+            note = if (a.isOwner) "Dükkan sahibisiniz: dükkanın bütün kayıtları (tamir, alım-satım, stok, kasa, fotoğraflar, şubeler) ve çalışan hesapları da kalıcı olarak silinir. Bu işlem geri alınamaz. Önce Ayarlar › Yedeği kaydet ile yedek almak isteyebilirsiniz."
+                else "Yalnızca sizin hesabınız silinir; dükkanın kayıtları kalır. Bu işlem geri alınamaz.") { v ->
+            if (v[0].isEmpty()) "Şifrenizi yazın." else vm.deleteAccount(v[0]).also { if (it == null) dialog = null }
         }
         "ekle" -> InviteDialog(a.branches, vm.branch, { dialog = null }) { name, email, perms, branches ->
             try {
@@ -242,7 +249,7 @@ private fun PermDialog(u: TeamUser, onClose: () -> Unit, onSave: suspend (Set<co
 
 /** Birkaç alanlı küçük form penceresi; onSubmit hata metni döner (null = tamam) */
 @Composable
-private fun FormDialog(title: String, fields: List<Pair<String, Boolean>>, okText: String, onClose: () -> Unit, onSubmit: suspend (List<String>) -> String?) {
+private fun FormDialog(title: String, fields: List<Pair<String, Boolean>>, okText: String, onClose: () -> Unit, note: String = "", onSubmit: suspend (List<String>) -> String?) {
     val c = LocalColors.current
     val scope = rememberCoroutineScope()
     val values = remember { androidx.compose.runtime.mutableStateListOf(*Array(fields.size) { "" }) }
@@ -252,6 +259,7 @@ private fun FormDialog(title: String, fields: List<Pair<String, Boolean>>, okTex
     androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Column(Modifier.padding(24.dp).widthIn(max = 440.dp).fillMaxWidth().background(c.surf, RoundedCornerShape(20.dp)).padding(20.dp)) {
             Text(title, style = androidx.compose.material3.MaterialTheme.typography.titleLarge)
+            if (note.isNotEmpty()) Text(note, color = c.out, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
             fields.forEachIndexed { i, (label, secret) ->
                 if (secret) PasswordField(values[i], { values[i] = it }, label)
                 else {
