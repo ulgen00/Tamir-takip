@@ -56,7 +56,7 @@ data class LabelTemplate(val items: List<LabelItem>) {
         val FIELDS = listOf(
             "Dükkan" to "{dukkan}", "Müşteri" to "{ad}", "Telefon" to "{telefon}", "Model" to "{model}", "Arıza" to "{ariza}", "IMEI" to "{imei}",
             "Tarih" to "{tarih}", "Kayıt no" to "{kayitno}", "Ücret" to "{ucret}", "Durum" to "{durum}", "Toptancı" to "{toptanci}",
-            "Kilit" to "{sifre}", "Kapora" to "{kapora}", "Kalan" to "{kalan}", "Garanti" to "{garanti}",
+            "Kilit" to "{sifre}", "Ön ödeme" to "{kapora}", "Kalan" to "{kalan}", "Garanti" to "{garanti}",
         )
         /** Satış etiketi alanları */
         val SALE_FIELDS = listOf(

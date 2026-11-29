@@ -110,7 +110,7 @@ Settings > Variables and Secrets):
 
 ## Android uygulaması (APK)
 
-`android/` klasöründe Kotlin + Jetpack Compose ile yazılmış **yerel** Android uygulaması var (sürüm 5.0).
+`android/` klasöründe Kotlin + Jetpack Compose ile yazılmış **yerel** Android uygulaması var (sürüm 5.1).
 Siteye bağlı değildir; internetsiz çalışır (internet yalnızca e-Devlet IMEI sorgusu için gerekir).
 Geliştirmeye bu uygulama üzerinden devam ediliyor; iPhone için web sürümü (`index.html`) kullanılmaya devam ediyor.
 
@@ -127,8 +127,8 @@ Geliştirmeye bu uygulama üzerinden devam ediliyor; iPhone için web sürümü 
   wa.me bağlantısı, ücret/hesap gerekmez). Durum "Hazır"a geçince "Müşteriye WhatsApp ile haber verilsin mi?" sorulur
   (`WhatsApp.kt`).
 - **Müşteri geçmişi:** telefon numarası yazılınca aynı numarayla önceki kayıtlar görünür; ad boşsa kendiliğinden dolar.
-- **Kapora:** cihaz formunda "Kapora"; kasaya hemen "Kapora: …" geliri olarak yazılır (tek kayıt, tutar değişince
-  güncellenir, cihaz silinince silinir); teslimde yalnızca kalan tahsil edilir. Kartta "Kapora · Kalan".
+- **Ön ödeme:** cihaz formunda "Ön ödeme"; kasaya hemen "Ön ödeme: …" geliri olarak yazılır (tek kayıt, tutar değişince
+  güncellenir, cihaz silinince silinir); teslimde yalnızca kalan tahsil edilir. Kartta "Ön ödeme · Kalan".
 - **Garanti:** "Garanti (ay)"; teslim günü kaydedilir, kartta bitiş günü görünür. Aynı cihaz (IMEI ya da telefon + model)
   garanti içinde yeniden gelince formda uyarı çıkar. Etikette `{kapora}`, `{kalan}`, `{garanti}` alanları.
 - **Bekleyen iş uyarıları:** Tamir ekranının üstünde "N cihaz hazır, 7 günden uzun süredir teslim alınmadı" ve

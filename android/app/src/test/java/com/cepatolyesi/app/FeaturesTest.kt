@@ -28,7 +28,7 @@ import java.io.File
 import java.time.LocalDate
 import java.time.YearMonth
 
-/** WhatsApp, müşteri geçmişi, kapora, garanti, bekleyen iş uyarıları, raporlar, fotoğraflar */
+/** WhatsApp, müşteri geçmişi, ön ödeme, garanti, bekleyen iş uyarıları, raporlar, fotoğraflar */
 @OptIn(ExperimentalRoborazziApi::class)
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -54,8 +54,8 @@ class FeaturesTest {
         assertNull(WhatsApp.number("12345"))
         val r = repair("ab12cd34", "Ali Veli").copy(deposit = 500.0)
         val m = WhatsApp.messages(r, "Cep Atölyesi").toMap()
-        assertEquals("Merhaba Ali, iPhone 13 cihazınız hazır. Ödenecek tutar: 1.000 ₺ (kapora düşüldü). Teslim almak için bekliyoruz. Kayıt no: AB12CD34 – Cep Atölyesi".replace("AB12CD34", LabelPrinter.jobNo(r.id)), m["Cihazınız hazır"])
-        assertTrue(m["Teslim alındı"]!!.contains("Alınan kapora: 500 ₺"))
+        assertEquals("Merhaba Ali, iPhone 13 cihazınız hazır. Ödenecek tutar: 1.000 ₺ (ön ödeme düşüldü). Teslim almak için bekliyoruz. Kayıt no: AB12CD34 – Cep Atölyesi".replace("AB12CD34", LabelPrinter.jobNo(r.id)), m["Cihazınız hazır"])
+        assertTrue(m["Teslim alındı"]!!.contains("Alınan ön ödeme: 500 ₺"))
         assertTrue(m["Fiyat teklifi"]!!.contains("tamir ücreti 1.500 ₺"))
     }
 
@@ -68,15 +68,15 @@ class FeaturesTest {
         rule.onNodeWithText("Bu numarayla 1 önceki kayıt").assertExists()
         assertTrue(has("Ayşe Yılmaz"))
         field(2).performTextInput("iPhone 13")
-        // Alanlar: 0 ad, 1 telefon, 2 model, 3 IMEI, 4 arıza, 5 ücret, 6 parça maliyeti, 7 kapora, 8 garanti
+        // Alanlar: 0 ad, 1 telefon, 2 model, 3 IMEI, 4 arıza, 5 ücret, 6 parça maliyeti, 7 ön ödeme, 8 garanti
         field(5).performTextInput("2000"); field(7).performTextInput("500"); field(8).performTextInput("3")
-        rule.onNodeWithText("Kapora kasaya hemen gelir olarak yazılır; teslimde kalan 1.500 ₺ tahsil edilir.").performScrollTo().assertExists()
-        shot("150-kapora-gecmis")
+        rule.onNodeWithText("Ön ödeme kasaya hemen gelir olarak yazılır; teslimde kalan 1.500 ₺ tahsil edilir.").performScrollTo().assertExists()
+        shot("150-on-odeme-gecmis")
         rule.onNodeWithText("Kaydet").performScrollTo().performClick(); rule.waitForIdle()
         val r = vm.store.repairs.first { it.id != "h1" }
         assertEquals(500.0, r.deposit, 0.0); assertEquals(3, r.warranty); assertEquals(today(), r.stDate)
         assertEquals(listOf(500.0), vm.store.tx.filter { it.id == depositTxId(r.id) }.map { it.amt })
-        rule.onNodeWithText("Kapora 500 ₺ · Kalan 1.500 ₺").assertExists()
+        rule.onNodeWithText("Ön ödeme 500 ₺ · Kalan 1.500 ₺").assertExists()
         rule.runOnUiThread { vm.store.deleteRepair("h1") }; rule.waitForIdle()   // listede yalnızca yeni kayıt kalsın
 
         // Hazır yapınca WhatsApp sorusu
@@ -99,9 +99,9 @@ class FeaturesTest {
         rule.onNodeWithText("Fiyat teklifi").performClick(); rule.waitForIdle()
         assertTrue(lastIntent()!!.dataString!!.contains("tamir%20%C3%BCcreti%20"))
 
-        // Teslim: kapora düşülür, garanti başlar
+        // Teslim: ön ödeme düşülür, garanti başlar
         rule.onNodeWithText("Teslim et ve tahsil et").performScrollTo().performClick()
-        rule.onNodeWithText("Kapora (500 ₺) düşülerek 1.500 ₺ tahsil edilip kasaya gelir olarak eklensin mi?").assertExists()
+        rule.onNodeWithText("Ön ödeme (500 ₺) düşülerek 1.500 ₺ tahsil edilip kasaya gelir olarak eklensin mi?").assertExists()
         rule.onNodeWithText("Evet").performClick(); rule.waitForIdle()
         val d = vm.store.repairs.first { it.id == id }
         assertEquals(today(), d.doneDate); assertEquals(LocalDate.now().plusMonths(3).toString(), d.warrantyUntil)
@@ -114,7 +114,7 @@ class FeaturesTest {
         shot("152-garanti-uyari")
         rule.onNodeWithContentDescription("Kapat").performClick(); rule.waitForIdle()
 
-        // Silinen tamirin kaporası kasadan da silinir
+        // Silinen tamirin ön ödemesi kasadan da silinir
         rule.runOnUiThread { vm.store.deleteRepair(id) }
         assertTrue(vm.store.tx.none { it.id == depositTxId(id) })
     }

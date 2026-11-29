@@ -148,7 +148,7 @@ private fun RepairCard(r: Repair, onClick: () -> Unit) {
             val late = (r.st == 2 && d >= READY_DAYS) || (r.st == 4 && d >= PARTS_DAYS)
             Text(if (r.st == 2) "$d gündür hazır" else "$d gündür parça bekliyor", style = mutStyle, color = if (late) LocalColors.current.st[4].first else LocalColors.current.mut)
         }
-        if (r.deposit > 0 && com.cepatolyesi.app.isOpen(r.st)) Text("Kapora ${money(r.deposit)} · Kalan ${money(r.left)}", style = mutStyle)
+        if (r.deposit > 0 && com.cepatolyesi.app.isOpen(r.st)) Text("Ön ödeme ${money(r.deposit)} · Kalan ${money(r.left)}", style = mutStyle)
         r.warrantyUntil?.let { u -> if (r.st == 3) Text("Garanti: ${dfmt(u)} tarihine kadar", style = mutStyle) }
         if (r.parts.isNotEmpty()) Text("Parça: " + r.parts.joinToString(", ") { if (it.qty > 1) "${it.name} ×${it.qty}" else it.name }, style = mutStyle)
         if (r.imei.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
@@ -279,7 +279,7 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f)) {
-                    Label("Kapora (₺)")
+                    Label("Ön ödeme (₺)")
                     OutlinedTextField(deposit, { deposit = it }, enabled = canPrice, singleLine = true, colors = fieldColors(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                 }
                 Column(Modifier.weight(1f)) {
@@ -288,7 +288,7 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                 }
             }
             parseAmount(deposit).takeIf { it > 0 }?.let { d ->
-                Text("Kapora kasaya hemen gelir olarak yazılır; teslimde kalan ${money((parseAmount(price) - d).coerceAtLeast(0.0))} tahsil edilir.", style = mutStyle)
+                Text("Ön ödeme kasaya hemen gelir olarak yazılır; teslimde kalan ${money((parseAmount(price) - d).coerceAtLeast(0.0))} tahsil edilir.", style = mutStyle)
             }
             if (!canPrice) Text("Kayıtlı cihazın ücretini değiştirme yetkiniz yok.", style = mutStyle)
             SupplierToggle(fromSup) { fromSup = it; if (!it && parts.isNotEmpty()) cost = amountText(parts.sumOf { p -> p.qty * p.cost }) }
@@ -326,7 +326,7 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                 }
                 if (old != null && com.cepatolyesi.app.isOpen(old.st) && vm.can(com.cepatolyesi.app.Perm.REPAIR_DELIVER)) OutlinedButton(onClick = {
                     val r = build()
-                    ask = Triple(if (r.deposit > 0) "Kapora (${money(r.deposit)}) düşülerek ${money(r.left)} tahsil edilip kasaya gelir olarak eklensin mi?"
+                    ask = Triple(if (r.deposit > 0) "Ön ödeme (${money(r.deposit)}) düşülerek ${money(r.left)} tahsil edilip kasaya gelir olarak eklensin mi?"
                         else "${money(r.price)} tahsil edilip kasaya gelir olarak eklensin mi?", {
                         ask = null; st.deliver(r); onClose()
                     }, { ask = null })

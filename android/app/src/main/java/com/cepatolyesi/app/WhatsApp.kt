@@ -26,10 +26,10 @@ object WhatsApp {
         return listOf(
             "Teslim alındı" to "Merhaba $ad, ${r.model} cihazınızı teslim aldık. Kayıt no: $no." +
                 (if (r.issue.isNotBlank()) " Yapılacak iş: ${r.issue.replace('\n', ' ')}." else "") +
-                (if (r.deposit > 0) " Alınan kapora: ${money(r.deposit)}." else "") + " – $shop",
+                (if (r.deposit > 0) " Alınan ön ödeme: ${money(r.deposit)}." else "") + " – $shop",
             "Fiyat teklifi" to "Merhaba $ad, ${r.model} cihazınızın tamir ücreti $ucret. Onaylıyor musunuz? Kayıt no: $no – $shop",
             "Cihazınız hazır" to "Merhaba $ad, ${r.model} cihazınız hazır. " +
-                (if (r.left > 0) "Ödenecek tutar: ${money(r.left)}${if (r.deposit > 0) " (kapora düşüldü)" else ""}. " else "") +
+                (if (r.left > 0) "Ödenecek tutar: ${money(r.left)}${if (r.deposit > 0) " (ön ödeme düşüldü)" else ""}. " else "") +
                 "Teslim almak için bekliyoruz. Kayıt no: $no – $shop",
         )
     }

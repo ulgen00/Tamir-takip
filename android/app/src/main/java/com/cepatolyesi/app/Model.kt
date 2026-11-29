@@ -45,7 +45,7 @@ data class Repair(
     val parts: List<UsedPart> = emptyList(),
     /** Durumun son değiştiği gün (bekleyen iş uyarıları için); boşsa kayıt günü */
     val stDate: String = "",
-    /** Alınan kapora; kasaya hemen gelir yazılır, teslimde kalanı tahsil edilir */
+    /** Alınan ön ödeme; kasaya hemen gelir yazılır, teslimde kalanı tahsil edilir */
     val deposit: Double = 0.0,
     /** Tamir garantisi (ay) ve teslim günü */
     val warranty: Int = 0, val doneDate: String = "",
@@ -60,7 +60,7 @@ data class Repair(
     val warrantyUntil: String? get() = if (warranty > 0 && doneDate.isNotEmpty()) runCatching { LocalDate.parse(doneDate).plusMonths(warranty.toLong()).toString() }.getOrNull() else null
 }
 
-/** Kaporanın kasa kaydı: her tamir için tek kayıt */
+/** Ön ödemenin kasa kaydı: her tamir için tek kayıt */
 fun depositTxId(repairId: String) = "kapora-$repairId"
 
 /** Tamirde stoktan kullanılan parça: hangi stok kalemi, kaç adet, birim alış fiyatı */
@@ -218,11 +218,11 @@ class Store(var file: File?) {
         if (r.imei.length >= 8 && r.model.isNotBlank()) tac[r.imei.take(8)] = r.model
         save()
     }
-    /** Kaporanın kasa kaydını tamirle aynı tutar (yoksa siler) */
+    /** Ön ödemenin kasa kaydını tamirle aynı tutar (yoksa siler) */
     private fun syncDeposit(r: Repair) {
         val id = depositTxId(r.id); val k = tx.indexOfFirst { it.id == id }
         if (r.deposit > 0) {
-            val t = Tx(id, "in", r.deposit, "Tamir", if (k >= 0) tx[k].date else today(), "Kapora: " + r.model + " - " + r.name, r.id)
+            val t = Tx(id, "in", r.deposit, "Tamir", if (k >= 0) tx[k].date else today(), "Ön ödeme: " + r.model + " - " + r.name, r.id)
             if (k >= 0) { if (tx[k] != t) tx[k] = t } else tx.add(t)
         } else if (k >= 0) tx.removeAt(k)
     }
@@ -338,7 +338,7 @@ class Store(var file: File?) {
         applyParts(if (i >= 0) repairs[i].parts else emptyList(), d)
         syncDeposit(d)
         if (i >= 0) repairs[i] = d else repairs.add(d)
-        // Kapora alındıysa teslimde yalnızca kalanı tahsil edilir
+        // Ön ödeme alındıysa teslimde yalnızca kalanı tahsil edilir
         if (d.left > 0) tx.add(Tx(uid(), "in", d.left, "Tamir", today(), r.model + " - " + r.name + if (d.deposit > 0) " (kalan)" else "", r.id))
         // Stoktan takılan parçanın gideri stoğa eklenirken yazılır; burada yalnızca toptancıdan alınan parça gider olur
         if (r.cost > 0 && r.parts.isEmpty()) tx.add(Tx(uid(), "out", r.cost, "Parça", today(), r.model + if (r.sup.isNotBlank()) " - " + r.sup else "", r.id))
