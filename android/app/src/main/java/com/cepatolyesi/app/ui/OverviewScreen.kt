@@ -64,6 +64,7 @@ fun OverviewScreen(vm: AppViewModel) {
         catch (e: ApiError) { error = e.message ?: "Özet alınamadı." }
     }
     val names = a.branches.associate { it.id to it.name }
+    val order = a.branches.withIndex().associate { (i, b) -> b.id to i }   // mağazalar hep aynı sırada (Merkez önce)
 
     // Alttaki ekrana dokunuş geçmesin
     Column(Modifier.fillMaxSize().background(c.bg).pointerInput(Unit) {}.safeDrawingPadding()) {
@@ -157,7 +158,7 @@ fun OverviewScreen(vm: AppViewModel) {
                                 Column(Modifier.weight(1f)) {
                                     Text(s.name, fontWeight = FontWeight.Bold)
                                     Text((if (s.kind == STOCK_PART) "Tamir parçası" else "Satış ürünü") + " · " + money(s.value), style = mutStyle)
-                                    Text(s.per.joinToString(" · ") { (b, q) -> "${names[b] ?: b} $q" }, style = mutStyle)
+                                    Text(s.per.sortedBy { (b, _) -> order[b] ?: Int.MAX_VALUE }.joinToString(" · ") { (b, q) -> "${names[b] ?: b} $q" }, style = mutStyle)
                                 }
                                 if (s.low) Pill("Az kaldı", c.st[2].first, c.st[2].second)
                                 Text("${s.qty} adet", fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))

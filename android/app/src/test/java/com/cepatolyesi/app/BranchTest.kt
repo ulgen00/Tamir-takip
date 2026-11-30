@@ -38,8 +38,10 @@ class BranchTest {
     private val vm get() = androidx.lifecycle.ViewModelProvider(rule.activity)[AppViewModel::class.java]
     private fun menu(t: String) { rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText(t).performClick(); rule.waitForIdle() }
     /** Uzun listede (LazyColumn) metne kaydırır; ekran dışındaki satırlar çizilmediği için performScrollTo yetmez */
-    private fun lazyTo(t: String, substring: Boolean = false) =
-        rule.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onLast().performScrollToNode(hasText(t, substring = substring))
+    private fun lazyTo(t: String, substring: Boolean = false) {
+        runCatching { rule.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onLast().performScrollToNode(hasText(t, substring = substring)) }
+            .onFailure { shot("hata-kaydir"); throw it }
+    }
     private fun idle() = rule.waitUntil(30_000) { !vm.syncBusy && vm.sync.pending().isEmpty() }
     private fun ui(block: suspend () -> Unit) { rule.runOnUiThread { vm.viewModelScope.launch { block() } } }
     private fun repair(id: String, name: String) = Repair(id, today(), name, "05321234567", "iPhone 13", "Ekran", "", "", 1500.0, 0.0, 0, null)
@@ -165,14 +167,17 @@ class BranchTest {
         shot("148-magaza-ekle")
         // Yavaş internette de (cevaplar 1,5 sn gecikir) liste yenilenmeli; önceden pencere kapanınca yenileme yarıda kalıyordu
         java.net.URL(TestServer.base + "/__yavas?ms=1500").readText()
-        rule.onNodeWithText("Ekle").performClick()
-        runCatching { rule.waitUntil(30_000) { has("“Beşiktaş” mağazası eklendi. Üst çubuktaki mağaza adından geçebilirsiniz; çalışanlara “Mağazalar” ile açın.") } }
-            .onFailure { shot("hata-magaza-ekle"); throw it }
-        java.net.URL(TestServer.base + "/__yavas?ms=0").readText()
+        try {
+            rule.onNodeWithText("Ekle").performClick()
+            runCatching { rule.waitUntil(30_000) { has("“Beşiktaş” mağazası eklendi. Üst çubuktaki mağaza adından geçebilirsiniz; çalışanlara “Mağazalar” ile açın.") } }
+                .onFailure { shot("hata-magaza-ekle"); throw it }
+        } finally { java.net.URL(TestServer.base + "/__yavas?ms=0").readText() }   // diğer testler yavaşlamasın
         rule.onNodeWithText("Tamam").performClick(); rule.waitForIdle()
         assertEquals(listOf("Merkez", "Beşiktaş"), vm.account!!.branches.map { it.name })
         assertTrue(vm.multiBranch)
         rule.onNodeWithText("Beşiktaş").performScrollTo().assertExists()
         shot("149-magaza-eklendi")
+        ui { vm.logout(force = true) }
+        rule.waitUntil(30_000) { vm.account == null }   // sonraki testler çıkış yapılmış uygulamayla başlasın
     }
 }

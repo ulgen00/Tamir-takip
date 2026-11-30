@@ -117,8 +117,7 @@ class LoginTest {
         // Çıkış
         rule.onNodeWithText("Çıkış yap").performScrollTo().performClick()
         rule.onNodeWithText("Evet").performClick()
-        rule.waitUntil(30_000) { vm.account == null }
-        assertTrue(vm.store.repairs.isEmpty())
+        rule.waitUntil(30_000) { vm.account == null && vm.store.repairs.isEmpty() }   // hesap kapandı, telefondaki kayıtlar temizlendi
 
         // Çalışan davet koduyla şifresini belirler ve girer; kayıtlar iner
         rule.onNodeWithText("Şifremi unuttum / Davet kodum var").performClick(); rule.waitForIdle()
