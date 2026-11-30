@@ -71,6 +71,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -293,19 +295,30 @@ private fun BranchPicker(vm: AppViewModel) {
             Text(if (busy) "Mağaza açılıyor…" else vm.branchName, fontSize = 14.sp, color = c.mut, maxLines = 1)
             Icon(Icons.Filled.ArrowDropDown, null, tint = c.mut)
         }
-        androidx.compose.material3.DropdownMenu(open, { open = false }) {
+        // Yumuşak köşeli, ince kenarlı, hafif gölgeli açılır panel; satırlar da yuvarlak vurgulu
+        val itemShape = RoundedCornerShape(14.dp)
+        androidx.compose.material3.DropdownMenu(open, { open = false },
+            shape = RoundedCornerShape(22.dp), containerColor = c.surf, tonalElevation = 0.dp, shadowElevation = 10.dp,
+            border = androidx.compose.foundation.BorderStroke(1.dp, c.line),
+            modifier = Modifier.padding(horizontal = 6.dp).widthIn(min = 200.dp)) {
             // İşletme sahibi bütün işletmeyi tek ekranda görür
             if (vm.account?.isOwner == true) {
                 androidx.compose.material3.DropdownMenuItem(text = { Text("Tüm mağazalar", fontWeight = FontWeight.Bold, color = c.acc) },
                     leadingIcon = { Icon(Icons.Filled.Store, null, tint = c.acc) },
+                    modifier = Modifier.clip(itemShape),
                     onClick = { open = false; vm.showOverview = true })
-                androidx.compose.material3.HorizontalDivider(color = c.line)
+                androidx.compose.material3.HorizontalDivider(color = c.line, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
             }
             vm.account?.branches?.forEach { b ->
-                androidx.compose.material3.DropdownMenuItem(text = { Text(b.name, fontWeight = if (b.id == vm.branch) FontWeight.Bold else null) }, onClick = {
-                    open = false
-                    if (b.id != vm.branch) { busy = true; scope.launch { vm.switchBranch(b.id); busy = false } }
-                })
+                val sel = b.id == vm.branch
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text(b.name, fontWeight = if (sel) FontWeight.Bold else null, color = if (sel) c.acc else c.ink) },
+                    trailingIcon = { if (sel) Icon(Icons.Filled.Check, "Açık", tint = c.acc) },
+                    modifier = Modifier.clip(itemShape).background(if (sel) c.st[1].second else Color.Transparent),
+                    onClick = {
+                        open = false
+                        if (b.id != vm.branch) { busy = true; scope.launch { vm.switchBranch(b.id); busy = false } }
+                    })
             }
         }
     }
