@@ -139,7 +139,7 @@ class Api(private val base: String) {
     fun overview(token: String, month: String): Overview = overviewOf(call("GET", "/api/overview?month=$month", null, token))
     /** Stok transferi: kaynak mağazadaki üründen adet düşer, hedef mağazada aynı adlı ürüne eklenir */
     fun transfer(token: String, from: String, to: String, stockId: String, qty: Int) {
-        call("POST", "/api/transfer", JSONObject().put("from", from).put("to", to).put("id", stockId).put("qty", qty), token)
+        call("POST", "/api/transfer", JSONObject().put("from", from).put("to", to).put("id", stockId).put("qty", qty).put("date", today()), token)
     }
     fun setPerms(token: String, id: String, perms: Map<String, Boolean>) { call("POST", "/api/users/$id/perms", JSONObject().put("perms", permsJson(perms)), token) }
 

@@ -520,7 +520,8 @@ async function transfer(req, env, s) {
   const dest = tgt ? JSON.parse(tgt.data) : { id: newId(), kind: item.kind, name: item.name, qty: 0, cost: item.cost ?? 0, price: item.price ?? 0, min: item.min ?? 0, note: "" };
   dest.qty = (dest.qty ?? 0) + qty;
   item.qty = item.qty - qty;
-  const date = new Date(now() + 3 * 3600000).toISOString().slice(0, 10);   // Türkiye saati
+  // Telefonun tarihi (diğer kayıtlarla aynı güne düşsün); gönderilmezse Türkiye saati
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(String(b.date ?? "")) ? b.date : new Date(now() + 3 * 3600000).toISOString().slice(0, 10);
   const mv = (sid, delta, note) => ({ id: newId(), sid, date, delta, kind: "transfer", note, rid: "" });
   await writeRows(env, s.shop_id, s.email, [
     { b: from.id, c: "stock", i: item.id, d: JSON.stringify(item) },

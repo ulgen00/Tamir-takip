@@ -158,8 +158,10 @@ class BranchTest {
             vm.apiBase = TestServer.base; vm.updateNav(NavMode.DRAWER); vm.updateMode(ShopMode.BOTH); vm.updateShopName(DEFAULT_SHOP)
             vm.store.fromJson("{}"); vm.sync.reset(); vm.loginRequired = true
         }
+        // Önceki testten açık hesap kaldıysa çık
+        if (vm.account != null) { ui { vm.logout(force = true) }; rule.waitUntil(30_000) { vm.account == null } }
         ui { vm.login(owner.email, "gizli123") }
-        rule.waitUntil(30_000) { vm.account != null }; idle()
+        rule.waitUntil(30_000) { vm.account?.email == owner.email }; idle()
         assertTrue(!vm.multiBranch)
         menu("Ayarlar"); rule.onNodeWithText("Hesap").performClick(); rule.waitForIdle()
         rule.onNodeWithText("Mağaza ekle").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); rule.waitForIdle()
