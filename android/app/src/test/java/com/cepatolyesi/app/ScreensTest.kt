@@ -221,5 +221,6 @@ class ScreensTest {
         // Varsayılan sıraya dön
         rule.runOnUiThread { vm.updateTabOrder(emptyList()) }; rule.waitForIdle()
         assertEquals(listOf("Tamir", "Al-Sat", "Stok", "Kasa", "Özet", "IMEI", "Ayarlar"), tabsInBar())
+        rule.runOnUiThread { vm.updateNav(NavMode.DRAWER) }   // sonraki testler soldan menüyle başlasın
     }
 }
