@@ -69,7 +69,8 @@ fun AccountSection(vm: AppViewModel, say: (String) -> Unit) {
     }
 
     ExpandRow("Hesap", "${a.email} · ${a.shopName}", Icons.Filled.AccountCircle, "hesap") {
-        LaunchedEffect(a.token) { if (a.isOwner) loadTeam() }
+        // Mağaza listesi her açılışta sunucudan tazelenir (başka telefondan eklenen mağaza da görünsün)
+        LaunchedEffect(a.token) { if (a.isOwner) { vm.refreshBranches(); loadTeam() } }
         Text(listOf(a.name, a.email).filter { it.isNotBlank() }.distinct().joinToString(" · ") + " — " + if (a.isOwner) "İşletme sahibi" else "Çalışan", fontWeight = FontWeight.Bold)
         Text("İşletme: ${a.shopName}", style = mutStyle)
         val status = when {
@@ -337,7 +338,8 @@ private fun InviteDialog(
                 OutlinedTextField(email, { email = it.filter { ch -> !ch.isWhitespace() }.take(120) }, Modifier.fillMaxWidth(), singleLine = true, colors = fieldColors(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, autoCorrectEnabled = false))
                 if (all.size > 1) {
-                    Text("Mağazalar", fontWeight = FontWeight.Bold, color = c.acc, modifier = Modifier.padding(top = 14.dp))
+                    Text("Hangi mağazada çalışacak?", fontWeight = FontWeight.Bold, color = c.acc, modifier = Modifier.padding(top = 14.dp))
+                    Text("Çalışan yalnızca seçtiğiniz mağazaların kayıtlarını görür; birden fazlasını seçebilirsiniz.", style = mutStyle)
                     all.forEach { b ->
                         val checked = b.id in br
                         Row(Modifier.fillMaxWidth().toggleable(checked, role = Role.Checkbox) { if (it) br.add(b.id) else br.remove(b.id) }.padding(vertical = 4.dp),
