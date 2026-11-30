@@ -328,6 +328,8 @@ fun SettingsScreen(vm: AppViewModel, padding: PaddingValues) {
                 Option("Soldan menü", "Sol üstteki ☰ düğmesiyle ya da ekranın sol kenarından sağa kaydırarak açılır.", vm.nav == NavMode.DRAWER) { vm.updateNav(NavMode.DRAWER) }
                 Option("Alt çubuk", "Sekmeler ekranın altında, her zaman görünür.", vm.nav == NavMode.BOTTOM) { vm.updateNav(NavMode.BOTTOM) }
             }
+            Text("Alt çubukta bir sekmeye basılı tutup sağa sola sürükleyerek sırasını değiştirebilirsiniz; soldan menü de aynı sırayı kullanır.", style = mutStyle, modifier = Modifier.padding(top = 6.dp))
+            if (vm.tabOrder.isNotEmpty()) TextButton(onClick = { vm.updateTabOrder(emptyList()) }) { Text("Varsayılan sıraya dön") }
             AppIconSection(vm, inline = true) { t -> ask = Triple(t, { ask = null }, null) }
             FeatureSection(vm)
         }

@@ -40,6 +40,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var mode by mutableStateOf(runCatching { ShopMode.valueOf(prefs.getString("bolumler", "BOTH")!!) }.getOrDefault(ShopMode.BOTH))
         private set
     fun updateMode(m: ShopMode) { mode = m; prefs.edit().putString("bolumler", m.name).apply() }
+    /** Sekmelerin sırası (alt çubukta basılı tutup sürükleyerek değişir); boşsa varsayılan sıra */
+    var tabOrder by mutableStateOf(prefs.getString("sekme_sirasi", "")!!.split(",").filter { it.isNotBlank() }); private set
+    fun updateTabOrder(names: List<String>) { tabOrder = names; prefs.edit().putString("sekme_sirasi", names.joinToString(",")).apply() }
     /** Açılıp kapanabilen tamir özellikleri (kapalıyken formda ve listede görünmez; kayıtlı bilgiler silinmez) */
     var featPhotos by mutableStateOf(prefs.getBoolean("ozellik_foto", true)); private set
     var featDeposit by mutableStateOf(prefs.getBoolean("ozellik_onodeme", true)); private set
