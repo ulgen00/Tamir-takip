@@ -35,8 +35,8 @@ android {
         applicationId = "com.tamirix.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 41
-        versionName = "6.0"
+        versionCode = 42
+        versionName = "6.1"
         // Telefon işlemcileri (x86 yalnızca emülatörde kullanılır; çıkarınca APK yarıya iner)
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }

@@ -227,7 +227,7 @@ private fun Props(i: LabelItem, fields: List<Pair<String, String>>, wMm: Int, hM
                 AssistChip(onClick = { onChange(i.copy(text = if (i.kind == ItemKind.TEXT) (i.text + " " + ph).trim() else ph)) }, label = { Text(name) })
             }
         }
-        if (i.kind == ItemKind.BARCODE) Text("Barkod yalnızca Türkçe karakter içermeyen yazıları basabilir (rakam ve İngilizce harfler).", style = mutStyle)
+        if (i.kind == ItemKind.BARCODE) Text("Barkodda Türkçe harfler İngilizce karşılığıyla (ç→c, ş→s…), ₺ işareti “TL” olarak basılır.", style = mutStyle)
     }
     if (i.kind == ItemKind.TEXT) {
         SliderRow("Yazı boyu", i.size, 1.5f, 12f, "mm") { onChange(i.copy(size = it)) }
