@@ -214,3 +214,15 @@ gradle test                # masaüstü testi (giriş, tamir kaydı, eşitleme, 
 ```
 
 Kurulum talimatı: `desktop/MAC-KURULUM.md`.
+
+## iPhone sürümü
+
+`ios/` klasöründe iPhone projesi var: Android uygulamasının kaynakları Kotlin/Native ile (Compose Multiplatform) derlenir. Java ve Android'e özgü parçaların (JSON, tarih, dosya, HTTP, soket, grafik, zxing...) iPhone karşılıkları `ios/src/iosMain/kotlin/uyum/` altında; bunların bir kısmı `ios/esdeger-test` ile JVM'de Android/Java'nın kendi davranışıyla karşılaştırılarak test edilir.
+
+```
+cd ios
+gradle compileKotlinIosArm64        # Linux'ta da iPhone kodunu derler (denetim)
+cd esdeger-test && gradle test       # JSON, tarih, para biçimi, barkod/QR eşdeğerlik testleri
+```
+
+Mac'te: `ios/iosApp/iosApp.xcodeproj` Xcode ile açılıp iPhone'a yüklenir. Adımlar: `ios/IPHONE-KURULUM.md`.
