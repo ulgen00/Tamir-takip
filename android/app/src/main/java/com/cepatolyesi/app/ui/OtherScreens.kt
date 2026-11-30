@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.filled.ToggleOn
+import androidx.compose.material.icons.filled.ViewModule
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -331,11 +332,16 @@ fun SettingsScreen(vm: AppViewModel, padding: PaddingValues) {
             FeatureSection(vm)
         }
 
-        Text("Bölümler", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
-        Text("Kullanmadığınız bölümün sekmesi gizlenir; kayıtlar silinmez, tekrar açınca geri gelir.", style = mutStyle)
-        Option("Teknik servis ve alım-satım", "Tamir ve Alım-Satım sekmeleri birlikte görünür.", vm.mode == ShopMode.BOTH) { vm.updateMode(ShopMode.BOTH) }
-        Option("Yalnızca teknik servis", "Alım-Satım sekmesi gizlenir.", vm.mode == ShopMode.TECH) { vm.updateMode(ShopMode.TECH) }
-        Option("Yalnızca alım-satım", "Tamir sekmesi gizlenir; uygulama Alım-Satım ile açılır.", vm.mode == ShopMode.SALES) { vm.updateMode(ShopMode.SALES) }
+        // Bölümler: dokununca açılır, seçenekler içinde
+        val modeName = when (vm.mode) { ShopMode.BOTH -> "Teknik servis ve alım-satım"; ShopMode.TECH -> "Yalnızca teknik servis"; ShopMode.SALES -> "Yalnızca alım-satım" }
+        ExpandRow("Bölümler", modeName, Icons.Filled.ViewModule, "bolumler") {
+            Text("Kullanmadığınız bölümün sekmesi gizlenir; kayıtlar silinmez, tekrar açınca geri gelir.", style = mutStyle)
+            Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Option("Teknik servis ve alım-satım", "Tamir ve Alım-Satım sekmeleri birlikte görünür.", vm.mode == ShopMode.BOTH) { vm.updateMode(ShopMode.BOTH) }
+                Option("Yalnızca teknik servis", "Alım-Satım sekmesi gizlenir.", vm.mode == ShopMode.TECH) { vm.updateMode(ShopMode.TECH) }
+                Option("Yalnızca alım-satım", "Tamir sekmesi gizlenir; uygulama Alım-Satım ile açılır.", vm.mode == ShopMode.SALES) { vm.updateMode(ShopMode.SALES) }
+            }
+        }
 
         PrinterSection(vm) { t -> ask = Triple(t, { ask = null }, null) }
 

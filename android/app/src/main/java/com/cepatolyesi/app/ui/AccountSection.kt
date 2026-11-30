@@ -170,21 +170,21 @@ fun AccountSection(vm: AppViewModel, say: (String) -> Unit) {
         "ekle" -> InviteDialog(a.branches, vm.branch, { dialog = null }) { name, email, perms, branches ->
             try {
                 withContext(Dispatchers.IO) { vm.api.addUser(a.token, email, name, com.cepatolyesi.app.Perm.toMap(perms), branches) }
-                dialog = null; loadTeam(); say("$email adresine davet gönderildi. Çalışan uygulamada “Şifremi unuttum / Davet kodum var” ile kodu girip şifresini belirler; seçtiğiniz yetkilerle başlar."); null
+                loadTeam(); dialog = null; say("$email adresine davet gönderildi. Çalışan uygulamada “Şifremi unuttum / Davet kodum var” ile kodu girip şifresini belirler; seçtiğiniz yetkilerle başlar."); null
             } catch (e: ApiError) { e.message }
         }
         "sube-ekle" -> FormDialog("Mağaza ekle", listOf("Mağaza adı" to false), "Ekle", { dialog = null }) { v ->
             if (v[0].isBlank()) "Mağaza adını yazın."
             else try {
-                withContext(Dispatchers.IO) { vm.api.addBranch(a.token, v[0].trim()) }
-                dialog = null; vm.refreshBranches(); say("“${v[0].trim()}” mağazası eklendi. Üst çubuktaki mağaza adından geçebilirsiniz; çalışanlara “Mağazalar” ile açın."); null
+                val nb = withContext(Dispatchers.IO) { vm.api.addBranch(a.token, v[0].trim()) }
+                vm.branchAdded(nb); vm.refreshBranches(); dialog = null; say("“${v[0].trim()}” mağazası eklendi. Üst çubuktaki mağaza adından geçebilirsiniz; çalışanlara “Mağazalar” ile açın."); null
             } catch (e: ApiError) { e.message }
         }
         else -> if (dialog?.startsWith("sube-ad:") == true) {
             val id = dialog!!.removePrefix("sube-ad:"); val old = a.branches.firstOrNull { it.id == id }?.name ?: ""
             FormDialog("“$old” için yeni ad", listOf("Mağaza adı" to false), "Kaydet", { dialog = null }) { v ->
                 if (v[0].isBlank()) "Mağaza adını yazın."
-                else try { withContext(Dispatchers.IO) { vm.api.renameBranch(a.token, id, v[0].trim()) }; dialog = null; vm.refreshBranches(); null } catch (e: ApiError) { e.message }
+                else try { withContext(Dispatchers.IO) { vm.api.renameBranch(a.token, id, v[0].trim()) }; vm.refreshBranches(); dialog = null; null } catch (e: ApiError) { e.message }
             }
         }
     }
@@ -192,7 +192,7 @@ fun AccountSection(vm: AppViewModel, say: (String) -> Unit) {
         BranchDialog(u, a.branches, { branchesFor = null }) { ids ->
             try {
                 withContext(Dispatchers.IO) { vm.api.setUserBranches(a.token, u.id, ids) }
-                branchesFor = null; loadTeam(); say("${u.name.ifBlank { u.email }} için mağazalar kaydedildi."); null
+                loadTeam(); branchesFor = null; say("${u.name.ifBlank { u.email }} için mağazalar kaydedildi."); null
             } catch (e: ApiError) { e.message }
         }
     }
@@ -200,7 +200,7 @@ fun AccountSection(vm: AppViewModel, say: (String) -> Unit) {
         PermDialog(u, { permsFor = null }) { set ->
             try {
                 withContext(Dispatchers.IO) { vm.api.setPerms(a.token, u.id, com.cepatolyesi.app.Perm.toMap(set)) }
-                permsFor = null; loadTeam(); say("${u.name.ifBlank { u.email }} için yetkiler kaydedildi. Çalışanın telefonunda bir sonraki eşitlemede geçerli olur."); null
+                loadTeam(); permsFor = null; say("${u.name.ifBlank { u.email }} için yetkiler kaydedildi. Çalışanın telefonunda bir sonraki eşitlemede geçerli olur."); null
             } catch (e: ApiError) { e.message }
         }
     }

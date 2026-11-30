@@ -205,6 +205,7 @@ class SyncEngine(private val store: Store, private val stateFile: File, private 
     /** Bir eşitleme turu: bekleyenleri parça parça gönderir, sunucudaki yenileri alır. Hata ApiError olarak atılır. */
     suspend fun run(api: Api, token: String): Int {
         var received = 0
+        lastMe = null   // yalnızca bu eşitlemenin cevabı kullanılır (eski cevap yeni eklenen mağazayı silmesin)
         var queue = withContext(ui) { pending() }
         var first = true
         while (true) {

@@ -256,6 +256,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val list = account?.branches ?: return
         if (list.isNotEmpty() && list.none { it.id == branch }) useBranch(list.first().id)
     }
+    /** Eklenen mağaza sunucunun cevabıyla hemen listeye girer (tam liste ardından sunucudan tazelenir) */
+    fun branchAdded(b: Branch) { account?.let { a -> if (a.branches.none { it.id == b.id }) saveAccount(a.copy(branches = a.branches + b)) } }
     /** Sahip mağaza ekleyip silince hesaptaki listeyi tazele */
     suspend fun refreshBranches(): String? = try {
         val a = account ?: return null

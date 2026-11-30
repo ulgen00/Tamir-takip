@@ -6,6 +6,8 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performScrollTo
@@ -145,5 +147,32 @@ class BranchTest {
         assertEquals(listOf("Kadıköy Müşteri"), vm.store.repairs.map { it.name })
         rule.runOnUiThread { vm.viewModelScope.launch { vm.logout(force = true) } }
         rule.waitUntil(30_000) { vm.account == null }
+    }
+
+    /** Ayarlar › Hesap › Mağaza ekle: yeni mağaza listede ve üst çubuktaki seçicide görünür */
+    @Test fun addBranchFromSettings() {
+        val owner = TestServer.owner("Tek Mağaza")
+        rule.runOnUiThread {
+            vm.apiBase = TestServer.base; vm.updateNav(NavMode.DRAWER); vm.updateMode(ShopMode.BOTH); vm.updateShopName(DEFAULT_SHOP)
+            vm.store.fromJson("{}"); vm.sync.reset(); vm.loginRequired = true
+        }
+        ui { vm.login(owner.email, "gizli123") }
+        rule.waitUntil(30_000) { vm.account != null }; idle()
+        assertTrue(!vm.multiBranch)
+        menu("Ayarlar"); rule.onNodeWithText("Hesap").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Mağaza ekle").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); rule.waitForIdle()
+        rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction()).onLast().performTextInput("Beşiktaş")
+        shot("148-magaza-ekle")
+        // Yavaş internette de (cevaplar 1,5 sn gecikir) liste yenilenmeli; önceden pencere kapanınca yenileme yarıda kalıyordu
+        java.net.URL(TestServer.base + "/__yavas?ms=1500").readText()
+        rule.onNodeWithText("Ekle").performClick()
+        runCatching { rule.waitUntil(30_000) { has("“Beşiktaş” mağazası eklendi. Üst çubuktaki mağaza adından geçebilirsiniz; çalışanlara “Mağazalar” ile açın.") } }
+            .onFailure { shot("hata-magaza-ekle"); throw it }
+        java.net.URL(TestServer.base + "/__yavas?ms=0").readText()
+        rule.onNodeWithText("Tamam").performClick(); rule.waitForIdle()
+        assertEquals(listOf("Merkez", "Beşiktaş"), vm.account!!.branches.map { it.name })
+        assertTrue(vm.multiBranch)
+        rule.onNodeWithText("Beşiktaş").performScrollTo().assertExists()
+        shot("149-magaza-eklendi")
     }
 }

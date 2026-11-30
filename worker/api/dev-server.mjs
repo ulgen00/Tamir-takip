@@ -8,6 +8,7 @@ import { fakeD1 } from "./fake-d1.mjs";
 const mails = [];
 const env = { DB: fakeD1(), sendMail: async (m) => { mails.push(m); } };
 const port = Number(process.argv[2] || 8787);
+let slow = 0;
 http.createServer(async (req, res) => {
   if (req.url.startsWith("/__kod")) {
     const q = new URL(req.url, "http://x").searchParams;
@@ -17,6 +18,10 @@ http.createServer(async (req, res) => {
   if (req.url.startsWith("/__bekleme")) {   // tekrar gönderme beklemesini atla
     env.DB.db.prepare("UPDATE codes SET sent_at = sent_at - 120000").run(); res.writeHead(200); return res.end("ok");
   }
+  if (req.url.startsWith("/__yavas")) {   // yavaş internet taklidi: her cevap bu kadar ms gecikir (0 = kapalı)
+    slow = Number(new URL(req.url, "http://x").searchParams.get("ms")) || 0; res.writeHead(200); return res.end("ok");
+  }
+  if (slow) await new Promise((ok) => setTimeout(ok, slow));
   const chunks = []; for await (const c of req) chunks.push(c);
   const body = chunks.length ? Buffer.concat(chunks) : undefined;
   const r = await worker.fetch(new Request(`http://127.0.0.1:${port}${req.url}`, {
