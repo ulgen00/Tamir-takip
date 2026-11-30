@@ -330,7 +330,8 @@ fun SettingsScreen(vm: AppViewModel, padding: PaddingValues) {
             }
             Text("Alt çubukta bir sekmeye basılı tutup sağa sola sürükleyerek sırasını değiştirebilirsiniz; soldan menü de aynı sırayı kullanır.", style = mutStyle, modifier = Modifier.padding(top = 6.dp))
             if (vm.tabOrder.isNotEmpty()) TextButton(onClick = { vm.updateTabOrder(emptyList()) }) { Text("Varsayılan sıraya dön") }
-            AppIconSection(vm, inline = true) { t -> ask = Triple(t, { ask = null }, null) }
+            // Simge seçimi yalnızca Android'de (masaüstü sürümde AppIcons.COUNT = 0)
+            if (com.cepatolyesi.app.AppIcons.COUNT > 0) AppIconSection(vm, inline = true) { t -> ask = Triple(t, { ask = null }, null) }
             FeatureSection(vm)
         }
 

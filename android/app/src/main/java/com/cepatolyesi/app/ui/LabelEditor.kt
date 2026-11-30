@@ -111,7 +111,7 @@ fun LabelEditor(vm: AppViewModel, kind: LabelKind = LabelKind.REPAIR, onClose: (
             end = bars.getRight(this, dir).toDp(), bottom = bars.getBottom(this).toDp(),
         )
     }
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    Dialog(onDismissRequest = onClose, properties = wideDialogProps()) {
         // Pencere boşlukları kendisi alırsa onlar, almazsa ana ekrandan ölçülenler kullanılır (ikisi birden değil)
         val inner = WindowInsets.safeDrawing
         val got = with(density) { inner.getBottom(this) > 0 || inner.getTop(this) > 0 }

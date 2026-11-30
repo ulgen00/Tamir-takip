@@ -355,7 +355,7 @@ private fun TransferDialog(vm: AppViewModel, item: StockItem, onClose: () -> Uni
     var qty by remember { mutableStateOf("1") }
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
-    androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = wideDialogProps()) {
         Column(Modifier.padding(16.dp).widthIn(max = 460.dp).fillMaxWidth().background(c.surf, androidx.compose.foundation.shape.RoundedCornerShape(20.dp)).padding(18.dp)) {
             Text("Mağazaya gönder", style = MaterialTheme.typography.titleLarge)
             Text("${item.name} · ${vm.branchName} mağazasında ${item.qty} adet", style = mutStyle)

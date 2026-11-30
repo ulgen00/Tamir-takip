@@ -216,7 +216,7 @@ private fun PermDialog(u: TeamUser, onClose: () -> Unit, onSave: suspend (Set<co
     val on = remember { androidx.compose.runtime.mutableStateListOf(*com.cepatolyesi.app.Perm.resolve(u.perms).toTypedArray()) }
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
-    androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = wideDialogProps()) {
         Column(Modifier.padding(16.dp).widthIn(max = 480.dp).fillMaxWidth().background(c.surf, RoundedCornerShape(20.dp)).padding(18.dp)) {
             Text("Yetkiler", style = androidx.compose.material3.MaterialTheme.typography.titleLarge)
             Text(u.name.ifBlank { u.email } + " · " + u.email, style = mutStyle)
@@ -257,7 +257,7 @@ private fun FormDialog(title: String, fields: List<Pair<String, Boolean>>, okTex
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     // Etiket tasarım ekranındaki gibi pencere boyunu kendimiz veriyoruz (platform varsayılanı ölçümü döngüye sokabiliyor)
-    androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = wideDialogProps()) {
         Column(Modifier.padding(24.dp).widthIn(max = 440.dp).fillMaxWidth().background(c.surf, RoundedCornerShape(20.dp)).padding(20.dp)) {
             Text(title, style = androidx.compose.material3.MaterialTheme.typography.titleLarge)
             if (note.isNotEmpty()) Text(note, color = c.out, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
@@ -287,7 +287,7 @@ private fun BranchDialog(u: TeamUser, all: List<com.cepatolyesi.app.Branch>, onC
     val on = remember { androidx.compose.runtime.mutableStateListOf(*u.branches.ifEmpty { listOf("ana") }.toTypedArray()) }
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
-    androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = wideDialogProps()) {
         Column(Modifier.padding(16.dp).widthIn(max = 460.dp).fillMaxWidth().background(c.surf, RoundedCornerShape(20.dp)).padding(18.dp)) {
             Text("Mağazalar", style = androidx.compose.material3.MaterialTheme.typography.titleLarge)
             Text(u.name.ifBlank { u.email } + " hangi mağazaların kayıtlarını görsün?", style = mutStyle)
@@ -327,7 +327,7 @@ private fun InviteDialog(
     val br = remember { androidx.compose.runtime.mutableStateListOf(current) }
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
-    androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = wideDialogProps()) {
         Column(Modifier.padding(16.dp).widthIn(max = 480.dp).fillMaxWidth().background(c.surf, RoundedCornerShape(20.dp)).padding(18.dp)) {
             Text("Çalışan davet et", style = androidx.compose.material3.MaterialTheme.typography.titleLarge)
             Column(Modifier.weight(1f, fill = false).heightIn(max = 560.dp).verticalScroll(rememberScrollState())) {

@@ -202,3 +202,15 @@ IMEI'den model, teslim, kasa, sekmeler, tema ve gerçek bir e-Devlet sorgusu.
 `keyPassword` içerir. Dosya yoksa APK hata ayıklama anahtarıyla imzalanır. Güncellemelerin telefona
 kurulabilmesi için hep aynı anahtar kullanılmalı. Simgeler `python3 tools/make_icons.py` ile üretilir.
 
+## Mac (ve Windows/Linux) sürümü
+
+`desktop/` klasöründe masaüstü sürümü var: Android uygulamasının ekranları ve iş mantığı aynı dosyalardan derlenir (Compose Multiplatform). Android'e özgü birkaç parçanın (ayarlar, dosya seçme, etiket çizimi, bağlantı açma) masaüstü karşılığı `desktop/src/main/kotlin/uyum/` altında.
+
+```
+cd desktop
+gradle run                 # bilgisayarda çalıştır
+gradle test                # masaüstü testi (giriş, tamir kaydı, eşitleme, etiket, sekmeler)
+./paketle-mac.sh           # Mac paketleri: build/mac/Tamirix-Mac-AppleSilicon-*.zip ve -Intel-*.zip (Java gömülü)
+```
+
+Kurulum talimatı: `desktop/MAC-KURULUM.md`.
