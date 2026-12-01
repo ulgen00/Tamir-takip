@@ -391,15 +391,16 @@ private fun PaletteSection(vm: AppViewModel, inline: Boolean = false) {
 }
 
 /** Dokununca açılıp kapanan ayar satırı; kapalıyken başlık ve o anki ayarın özeti görünür */
-/** Açılıp kapanabilen özellikler: tamir kaydında fotoğraf, ön ödeme ve garanti */
+/** Açılıp kapanabilen özellikler: tamir kaydında fotoğraf, ön ödeme ve garanti; alışta kimlik fotoğrafı */
 @Composable
 private fun FeatureSection(vm: AppViewModel) {
-    val on = listOf(vm.featPhotos to "Fotoğraf", vm.featDeposit to "Ön ödeme", vm.featWarranty to "Garanti").filter { it.first }.map { it.second }
+    val on = listOf(vm.featPhotos to "Fotoğraf", vm.featDeposit to "Ön ödeme", vm.featWarranty to "Garanti", vm.featIdPhoto to "Kimlik").filter { it.first }.map { it.second }
     ExpandRow("Açılıp kapanabilen özellikler", if (on.isEmpty()) "Hepsi kapalı" else on.joinToString(", ") + " açık", Icons.Filled.ToggleOn, "ozellikler") {
-        Text("Kapattığınız özellik tamir kaydında ve listede görünmez. Daha önce girilmiş bilgiler silinmez; tekrar açınca geri gelir.", style = mutStyle)
+        Text("Kapattığınız özellik kayıt formunda ve listede görünmez. Daha önce girilmiş bilgiler silinmez; tekrar açınca geri gelir.", style = mutStyle)
         FeatureSwitch("Cihaz fotoğrafları", "Tamir kaydına fotoğraf çekme ve galeriden ekleme", vm.featPhotos) { vm.updateFeatPhotos(it) }
         FeatureSwitch("Ön ödeme", "Tamir alınırken peşin alınan tutar; teslimde kalanı tahsil edilir", vm.featDeposit) { vm.updateFeatDeposit(it) }
         FeatureSwitch("Garanti", "Teslimde verilen garanti süresi ve garanti uyarıları", vm.featWarranty) { vm.updateFeatWarranty(it) }
+        FeatureSwitch("Kimlik fotoğrafı", "Telefon alırken satanın kimlik kartını ön ve arka yüzüyle çekme (kart görülünce kendiliğinden çekilir)", vm.featIdPhoto) { vm.updateFeatIdPhoto(it) }
     }
 }
 

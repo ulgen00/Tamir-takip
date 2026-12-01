@@ -94,7 +94,7 @@ fun PhotoStrip(vm: AppViewModel, ids: List<String>, enabled: Boolean, onChange: 
 
 /** Telefonda yoksa sunucudan indirilen fotoğraf (arka planda) */
 @Composable
-private fun rememberPhoto(vm: AppViewModel, id: String): Bitmap? = produceState<Bitmap?>(null, id) {
+fun rememberPhoto(vm: AppViewModel, id: String): Bitmap? = produceState<Bitmap?>(null, id) {
     val a = vm.account
     value = withContext(Dispatchers.IO) { runCatching { vm.photos.load(id, a?.let { vm.api }, a?.token) }.getOrNull() }
 }.value

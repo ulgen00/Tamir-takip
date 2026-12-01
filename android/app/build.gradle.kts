@@ -35,8 +35,8 @@ android {
         applicationId = "com.tamirix.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 44
-        versionName = "6.3"
+        versionCode = 45
+        versionName = "6.4"
         // Telefon işlemcileri (x86 yalnızca emülatörde kullanılır; çıkarınca APK yarıya iner)
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
@@ -101,6 +101,8 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:$camerax")
     implementation("androidx.camera:camera-view:$camerax")
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
+    // Kimlik kartı: yazı tanıma (Latin, uygulamanın içinde, internetsiz)
+    implementation("com.google.mlkit:text-recognition:16.0.1")
     // Etiketteki kayıt numarası barkodu (Code128) için
     implementation("com.google.zxing:core:3.5.3")
 
