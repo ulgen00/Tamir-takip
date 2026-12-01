@@ -91,3 +91,16 @@ CREATE TABLE IF NOT EXISTS photos (
   created_by TEXT NOT NULL DEFAULT '',
   PRIMARY KEY (shop_id, id)
 );
+
+-- Cihaz testi oturumları: QR ile test edilen telefonda açılan sayfa sonuçları buraya yazar (2 saat geçerli)
+CREATE TABLE IF NOT EXISTS tests (
+  token TEXT PRIMARY KEY,
+  shop_id TEXT NOT NULL,
+  branch TEXT NOT NULL,
+  repair_id TEXT NOT NULL,
+  created INTEGER NOT NULL,
+  expires INTEGER NOT NULL,
+  result TEXT,
+  done_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS tests_shop ON tests(shop_id, repair_id);

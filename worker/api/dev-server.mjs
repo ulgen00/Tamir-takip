@@ -18,6 +18,10 @@ http.createServer(async (req, res) => {
   if (req.url.startsWith("/__bekleme")) {   // tekrar gönderme beklemesini atla
     env.DB.db.prepare("UPDATE codes SET sent_at = sent_at - 120000").run(); res.writeHead(200); return res.end("ok");
   }
+  if (req.url.startsWith("/__son-test")) {   // son açılan cihaz testi oturumunun kodu (QR'daki)
+    const r = env.DB.db.prepare("SELECT token FROM tests ORDER BY created DESC LIMIT 1").get();
+    res.writeHead(r ? 200 : 404, { "Content-Type": "text/plain" }); return res.end(r ? r.token : "");
+  }
   if (req.url.startsWith("/__yavas")) {   // yavaş internet taklidi: her cevap bu kadar ms gecikir (0 = kapalı)
     slow = Number(new URL(req.url, "http://x").searchParams.get("ms")) || 0; res.writeHead(200); return res.end("ok");
   }

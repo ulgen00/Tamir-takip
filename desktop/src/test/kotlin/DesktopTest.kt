@@ -1,6 +1,8 @@
 package com.cepatolyesi.app
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasSetTextAction
@@ -108,5 +110,15 @@ class DesktopTest {
             waitForIdle(); shot(n)
         }
         assertTrue(!has("Uygulama simgesi"))   // masaüstünde simge bölümü yok
+    }
+
+    /** Cihaz testi QR'ı (Compose ile çizilen, Android/Mac/iPhone ortak) okuyucuyla okunur */
+    @Test fun qrImageScans() = runDesktopComposeUiTest(width = 300, height = 300) {
+        val url = "https://cep-atolyesi-api.hvt8b9y5zt.workers.dev/t/0123456789abcdef0123"
+        setContent { com.cepatolyesi.app.ui.QrImage(url, androidx.compose.ui.Modifier.size(260.dp)) }
+        val img = onAllNodes(androidx.compose.ui.test.isRoot()).onLast().captureToImage().toAwtImage()
+        ImageIO.write(img, "png", File("build/ekranlar/12-qr.png").apply { parentFile.mkdirs() })
+        val bmp = com.google.zxing.BinaryBitmap(com.google.zxing.common.HybridBinarizer(com.google.zxing.client.j2se.BufferedImageLuminanceSource(img)))
+        assertEquals(url, com.google.zxing.qrcode.QRCodeReader().decode(bmp).text)
     }
 }

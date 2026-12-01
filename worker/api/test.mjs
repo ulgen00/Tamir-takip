@@ -302,6 +302,34 @@ if (process.env.ESKI_SEMA) {
   ok("hesap silme ve web sayfaları");
 }
 
+// Cihaz testi: oturum aç, sayfa açılır, sonuç gönderilir, uygulama okur; başka işletme göremez; süre dolunca kapanır
+{
+  const reg = async (email, shop) => { await call("POST", "/api/register", { shopName: shop, email, password: "123456" }); return (await call("POST", "/api/verify", { email, code: lastCode(email, "verify") })).body.token; };
+  const t = await reg("testci@ornek.com", "Test Dükkanı");
+  await call("POST", "/api/sync", { since: 0, changes: [{ c: "repairs", i: "rt1", d: JSON.stringify({ id: "rt1", model: "iPhone 13", name: "Gizli Müşteri" }) }] }, t);
+  assert.equal((await call("POST", "/api/tests", { repair: "rt1", branch: "yok" }, t)).status, 403);
+  r = await call("POST", "/api/tests", { repair: "rt1" }, t);
+  assert.equal(r.status, 200); const tok = r.body.token; assert.match(r.body.url, /\/t\/[0-9a-f]{20}$/);
+  assert.equal((await call("GET", "/api/tests/" + tok, null, t)).body.status, "waiting");
+  let res = await worker.fetch(new Request("https://x.test/t/" + tok), env);
+  assert.equal(res.status, 200); let html = await res.text();
+  assert.match(html, /Cihaz testi/); assert.match(html, /iPhone 13/); assert.match(html, /Test Dükkanı/); assert.doesNotMatch(html, /Gizli Müşteri/);
+  res = await worker.fetch(new Request("https://x.test/t/" + tok + "/sonuc", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ items: [{ k: "dokunmatik", t: "Dokunmatik", r: "ok" }, { k: "hoparlor", t: "Hoparlör", r: "fail", n: "cızırtı" }, { k: "<x>", t: "kötü", r: "ok" }], note: "arka cam çatlak", device: "iPhone (iOS 18.1)" }) }), env);
+  assert.equal(res.status, 200);
+  r = await call("GET", "/api/tests/" + tok, null, t);
+  assert.equal(r.body.status, "done"); assert.equal(r.body.result.items.length, 2); assert.equal(r.body.result.items[1].n, "cızırtı"); assert.equal(r.body.result.note, "arka cam çatlak");
+  // Başka işletme bu testi okuyamaz
+  const t2 = await reg("baskasi@ornek.com", "Başka");
+  assert.equal((await call("GET", "/api/tests/" + tok, null, t2)).status, 404);
+  // Süre dolunca sayfa açılmaz, sonuç gönderilemez
+  env.DB.db.prepare("UPDATE tests SET expires = 1 WHERE token = ?").run(tok);
+  assert.equal((await worker.fetch(new Request("https://x.test/t/" + tok), env)).status, 404);
+  assert.equal((await worker.fetch(new Request("https://x.test/t/" + tok + "/sonuc", { method: "POST", body: "{}" }), env)).status, 404);
+  assert.equal((await worker.fetch(new Request("https://x.test/t/0000000000000000000a"), env)).status, 404);
+  ok("cihaz testi (QR)");
+}
+
 // Mail gönderilemezse kayıt hata verir (gerçek ortamda anahtar yoksa)
 const env2 = { DB: fakeD1() };
 const r2 = await worker.fetch(new Request("https://x.test/api/register", { method: "POST", body: JSON.stringify({ shopName: "A", email: "a@ornek.com", password: "123456" }) }), env2);

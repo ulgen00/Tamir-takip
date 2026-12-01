@@ -27,6 +27,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Print
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -181,6 +182,8 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
     var deposit by remember { mutableStateOf(amountText(old?.deposit ?: 0.0)) }
     var warranty by remember { mutableStateOf(old?.warranty?.takeIf { it > 0 }?.toString() ?: "") }
     var photos by remember { mutableStateOf(old?.photos ?: emptyList()) }
+    var tests by remember { mutableStateOf(old?.tests ?: emptyList()) }
+    var testing by remember { mutableStateOf(false) }
     var waMenu by remember { mutableStateOf(false) }
     // Yetkiler: yeni kayıtta ücret yazmak serbest; kayıtlı cihazın ücretini değiştirmek ayrı yetki
     val canEdit = vm.can(com.cepatolyesi.app.Perm.REPAIR_EDIT)
@@ -208,7 +211,7 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
         parts = if (fromSup) emptyList() else parts,
         lockType = lockType, lock = when (lockType) { "pin" -> lockPin.trim(); "sifre" -> lockPass; "desen" -> lockPat; else -> "" },
         stDate = old?.stDate ?: "", deposit = parseAmount(deposit), warranty = warranty.toIntOrNull() ?: 0, doneDate = old?.doneDate ?: "",
-        by = old?.by ?: (vm.account?.let { it.name.ifBlank { it.email } } ?: ""), photos = photos,
+        by = old?.by ?: (vm.account?.let { it.name.ifBlank { it.email } } ?: ""), photos = photos, tests = tests,
     ).let { if (it.lock.isEmpty()) it.copy(lockType = "") else it }
     fun validate(): Boolean {
         val bad = when {
@@ -301,6 +304,11 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
             Label("Durum")
             StatusField(status) { status = it }
             if (vm.featPhotos) PhotoStrip(vm, photos, canEdit) { photos = it }
+            // Cihaz testleri (QR ile test edilen telefondan gelen sonuçlar)
+            if (tests.isNotEmpty()) {
+                Label("Cihaz testleri")
+                tests.asReversed().forEach { TestSummary(it) }
+            }
 
             if (!canEdit) Text("Cihaz kaydı değiştirme yetkiniz yok; yalnızca görüntüleyebilirsiniz.", color = LocalColors.current.out, modifier = Modifier.padding(top = 12.dp))
             FlowRow(Modifier.padding(top = 16.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -323,6 +331,9 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                     vm.printLabel(build()) { msg -> printing = false; ask = Triple(msg, { ask = null }, null) }
                 }) {
                     Icon(Icons.Filled.Print, null, Modifier.padding(end = 6.dp)); Text(if (printing) "Gönderiliyor…" else "Etiket yazdır")
+                }
+                if (canEdit && vm.account != null) OutlinedButton(onClick = { testing = true }) {
+                    Icon(Icons.Filled.QrCode2, null, Modifier.padding(end = 6.dp)); Text("Cihazı test et")
                 }
                 if (old != null && com.cepatolyesi.app.isOpen(old.st) && vm.can(com.cepatolyesi.app.Perm.REPAIR_DELIVER)) OutlinedButton(onClick = {
                     val r = build()
@@ -353,6 +364,11 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
             }
         }
     }
+    if (testing) DeviceTestDialog(vm, recId, phone.text, onResult = { t ->
+        tests = tests + t
+        // Kayıtlı cihazsa sonuç hemen kayda yazılır (form kaydedilmese de kaybolmaz)
+        st.repairs.firstOrNull { it.id == recId }?.let { cur -> st.upsertRepair(cur.copy(tests = cur.tests + t)) }
+    }) { testing = false }
     ask?.let { (t, yes, no) -> AskDialog(t, yes, no) }
 }
 

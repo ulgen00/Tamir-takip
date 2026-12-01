@@ -7,6 +7,8 @@
 // değişikliğe işletme içinde artan bir numara (seq) verir, istemci "şu numaradan sonrasını ver" diye çeker.
 // Aynı kayıt iki yerden değişirse sunucuya son ulaşan geçerli olur.
 
+import { testPage, testGone } from "./test-sayfasi.js";
+
 const ITER = 100000;                       // PBKDF2 tur sayısı (Workers'ın izin verdiği en yüksek değer)
 const SESSION_DAYS = 90;
 const COLLS = new Set(["repairs", "tx", "phones", "stock", "stockLog", "tac"]);
@@ -624,6 +626,52 @@ function privacyPage(env) {
 <h2>İletişim</h2><p>${mail ? `Sorularınız için: <a href="mailto:${esc(mail)}">${esc(mail)}</a>` : "Sorularınız için uygulamadaki iletişim bilgilerini kullanın."}</p>`);
 }
 
+// ---- Cihaz testi (QR) ----
+const TEST_MIN = 120;                       // test bağlantısının geçerlilik süresi (dakika)
+const TOKEN_RE = /^[0-9a-f]{20}$/;
+/** Tamir kaydı için test oturumu açar: QR'daki adres döner */
+async function createTest(req, env, s) {
+  const b = await body(req);
+  const repair = String(b?.repair ?? ""); const branch = String(b?.branch || "ana");
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(repair)) return fail("Kayıt bulunamadı.");
+  const mine = await branchesFor(env, s.shop_id, s.role, s.branches);
+  if (!mine.some((x) => x.id === branch)) return fail("Bu mağazaya erişiminiz yok.", 403);
+  await env.DB.prepare("DELETE FROM tests WHERE expires < ?").bind(now() - 30 * 86400000).run();   // eski oturumlar
+  const token = hex(rand(10)); const exp = now() + TEST_MIN * 60000;
+  await env.DB.prepare("INSERT INTO tests (token, shop_id, branch, repair_id, created, expires) VALUES (?, ?, ?, ?, ?, ?)")
+    .bind(token, s.shop_id, branch, repair, now(), exp).run();
+  return json({ token, url: new URL(req.url).origin + "/t/" + token, expires: exp });
+}
+/** Uygulama sonucu bekler: waiting | done */
+async function getTest(env, s, token) {
+  const r = await env.DB.prepare("SELECT * FROM tests WHERE token = ? AND shop_id = ?").bind(token, s.shop_id).first();
+  if (!r) return fail("Test bulunamadı.", 404);
+  return json({ status: r.result ? "done" : (r.expires < now() ? "expired" : "waiting"), result: r.result ? JSON.parse(r.result) : null, doneAt: r.done_at ?? 0 });
+}
+/** Test sayfası (herkese açık; kod bilen açar) */
+async function openTestPage(env, token) {
+  const r = await env.DB.prepare("SELECT * FROM tests WHERE token = ?").bind(token).first();
+  if (!r || r.expires < now()) return testGone();
+  const shop = (await env.DB.prepare("SELECT name FROM branches WHERE shop_id = ? AND id = ?").bind(r.shop_id, r.branch).first())?.name;
+  const shopName = await shopNameOf(env, r.shop_id);
+  const rec = await env.DB.prepare("SELECT data FROM records WHERE shop_id = ? AND branch = ? AND coll = 'repairs' AND id = ? AND deleted = 0").bind(r.shop_id, r.branch, r.repair_id).first();
+  let model = ""; try { model = rec ? String(JSON.parse(rec.data).model || "") : ""; } catch {}
+  return testPage(token, shop && shop !== "Merkez" ? `${shopName} – ${shop}` : shopName, model);
+}
+const TEST_KEYS = /^[a-z]{2,20}$/;
+/** Test sayfasının gönderdiği sonuç (süresi içinde tekrar gönderilirse üzerine yazar) */
+async function submitTest(req, env, token) {
+  const r = await env.DB.prepare("SELECT expires FROM tests WHERE token = ?").bind(token).first();
+  if (!r || r.expires < now()) return fail("Test bağlantısının süresi doldu.", 404);
+  const b = await body(req);
+  if (!b || !Array.isArray(b.items) || b.items.length > 40) return fail("Geçersiz sonuç.");
+  const items = b.items.filter((x) => x && TEST_KEYS.test(String(x.k)) && ["ok", "fail", "skip"].includes(x.r))
+    .map((x) => ({ k: String(x.k), t: String(x.t ?? "").slice(0, 60), r: x.r, n: String(x.n ?? "").slice(0, 200) }));
+  const result = { items, note: String(b.note ?? "").slice(0, 500), device: String(b.device ?? "").slice(0, 80), at: now() };
+  await env.DB.prepare("UPDATE tests SET result = ?, done_at = ? WHERE token = ?").bind(JSON.stringify(result), now(), token).run();
+  return json({ ok: true });
+}
+
 // ---- Fotoğraflar ----
 const PHOTO_RE = /^[a-z0-9]{6,40}$/;
 const MAX_PHOTO = 1_400_000;   // base64 karakter (~1 MB JPEG)
@@ -681,6 +729,10 @@ export default {
       if (p === "/api/health") return json({ ok: true });
       if ((p === "/gizlilik" || p === "/privacy") && req.method === "GET") return privacyPage(env);
       if ((p === "/hesap-sil" || p === "/delete-account") && req.method === "GET") return deletePage();
+      // Cihaz testi sayfası ve sonucu (giriş gerekmez; 2 saat geçerli kodla)
+      const tm = p.match(/^\/t\/([0-9a-f]{20})(\/sonuc)?$/);
+      if (tm && !tm[2] && req.method === "GET") return await openTestPage(env, tm[1]);
+      if (tm && tm[2] && req.method === "POST") return await submitTest(req, env, tm[1]);
       if (p === "/api/account/delete-web" && req.method === "POST") return await deleteAccountWeb(req, env);
       if (p === "/api/register" && req.method === "POST") return await register(req, env);
       if (p === "/api/login" && req.method === "POST") return await login(req, env);
@@ -710,6 +762,8 @@ export default {
       if ((m = p.match(/^\/api\/users\/([0-9a-f]{24})\/branches$/)) && req.method === "POST") return await setUserBranches(req, env, s, m[1]);
       if (p === "/api/summary" && req.method === "GET") return await summary(url, env, s);
       if (p === "/api/overview" && req.method === "GET") return await overview(url, env, s);
+      if (p === "/api/tests" && req.method === "POST") return await createTest(req, env, s);
+      if ((m = p.match(/^\/api\/tests\/([0-9a-f]{20})$/)) && req.method === "GET") return await getTest(env, s, m[1]);
       if ((m = p.match(/^\/api\/photos\/([a-z0-9]{6,40})$/))) {
         if (req.method === "PUT") return await putPhoto(req, env, s, m[1]);
         if (req.method === "GET") return await getPhoto(env, s, m[1]);
