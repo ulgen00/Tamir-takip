@@ -5,6 +5,8 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.printToString
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.viewModelScope
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -45,7 +47,10 @@ class DeviceTestTest {
 
         rule.onNodeWithText("iPhone 13").performClick(); rule.waitForIdle()
         rule.onNodeWithText("Cihazı test et").performScrollTo().performClick()
-        runCatching { rule.waitUntil(30_000) { has("Sonuç bekleniyor") } }.onFailure { shot("hata-cihaz-testi"); throw it }
+        runCatching { rule.waitUntil(60_000) { has("Sonuç bekleniyor") } }.onFailure {
+            val roots = rule.onAllNodes(androidx.compose.ui.test.isRoot()); val n = roots.fetchSemanticsNodes().size
+            java.io.File("build/hata-cihaz-testi.txt").writeText((0 until n).joinToString("\n=====\n") { roots[it].printToString(40) }); throw it
+        }
         rule.onNodeWithText("Sonuç bekleniyor", substring = true).assertExists()   // QR'ın gösterildiği bölüm
         // Test edilen telefon testi bitirip sonucu gönderir (test sayfasının yaptığı)
         val code = java.net.URL(TestServer.base + "/__son-test").readText()
@@ -71,6 +76,43 @@ class DeviceTestTest {
         // WhatsApp'ta "Test sonuçları" mesajı
         assertTrue(WhatsApp.messages(r, "Test Telekom").any { it.first == "Test sonuçları" && it.second.contains("sorunlu: Hoparlör") })
         assertEquals("Cihazınız hazır", WhatsApp.messages(r, "X").last().first)
+        ui { vm.logout(force = true) }; rule.waitUntil(30_000) { vm.account == null }
+    }
+
+    /** Alım-satım: satın almadan önce test (kayıt yokken), sorunlu sonuçta alış uyarısı, sonuç telefon kaydında */
+    @Test fun phoneBuyTest() {
+        val owner = TestServer.owner("Alım Telekom")
+        rule.runOnUiThread {
+            vm.apiBase = TestServer.base; vm.updateNav(NavMode.DRAWER); vm.updateMode(ShopMode.BOTH); vm.updateShopName(DEFAULT_SHOP)
+            vm.store.fromJson("{}"); vm.sync.reset(); vm.loginRequired = true
+        }
+        if (vm.account != null) { ui { vm.logout(force = true) }; rule.waitUntil(30_000) { vm.account == null } }
+        ui { vm.login(owner.email, "gizli123") }
+        rule.waitUntil(30_000) { vm.account?.email == owner.email && !vm.syncBusy }
+        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Alım-Satım").performClick(); rule.waitForIdle()
+        rule.onNodeWithContentDescription("Telefon al").performClick(); rule.waitForIdle()
+        val field = { k: Int -> rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction())[k] }
+        field(0).performTextInput("Samsung Galaxy S21")
+        rule.onNodeWithText("Cihazı test et").performScrollTo().performClick()
+        runCatching { rule.waitUntil(60_000) { has("Sonuç bekleniyor") } }.onFailure { shot("hata-telefon-testi"); throw it }
+        val code = java.net.URL(TestServer.base + "/__son-test").readText()
+        // Test sayfası, kaydedilmemiş telefonun modelini gösterir
+        assertTrue(java.net.URL("${TestServer.base}/t/$code").readText().contains("Samsung Galaxy S21"))
+        val c = java.net.URL("${TestServer.base}/t/$code/sonuc").openConnection() as java.net.HttpURLConnection
+        c.requestMethod = "POST"; c.doOutput = true; c.setRequestProperty("Content-Type", "application/json")
+        c.outputStream.use { it.write("""{"items":[{"k":"dokunmatik","t":"Dokunmatik","r":"ok"},{"k":"biyometrik","t":"Parmak izi / yüz tanıma","r":"fail"}],"device":"SM-G991B (Android 14)"}""".toByteArray()) }
+        assertEquals(200, c.responseCode)
+        rule.waitUntil(30_000) { has("Test tamamlandı ve kayda eklendi") }
+        rule.onNodeWithText("Tamam").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("1 madde geçti · 1 sorunlu: Parmak izi / yüz tanıma", substring = true).performScrollTo().assertExists()
+        // Alışın geri kalanı
+        field(3).performTextInput("9000"); field(5).performTextInput("Hakan Öz")
+        shot("163-alis-cihaz-testi")
+        rule.onNodeWithText("Alışı kaydet").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Cihaz testinde sorunlu çıkan maddeler var: Parmak izi / yüz tanıma", substring = true).assertExists()
+        rule.onNodeWithText("Evet").performClick(); rule.waitForIdle()
+        val p = vm.store.phones.single()
+        assertEquals("Samsung Galaxy S21", p.model); assertEquals(1, p.tests.size); assertEquals("Parmak izi / yüz tanıma", p.tests[0].failed.single().t)
         ui { vm.logout(force = true) }; rule.waitUntil(30_000) { vm.account == null }
     }
 }

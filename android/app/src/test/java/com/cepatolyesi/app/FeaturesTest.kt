@@ -181,11 +181,11 @@ class FeaturesTest {
         rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Ayarlar").performClick()
         rule.onNodeWithText("Uygulama ayarları").performClick(); rule.waitForIdle()
         rule.onNodeWithText("Açılıp kapanabilen özellikler").performScrollTo().performClick(); rule.waitForIdle()
-        rule.onNodeWithText("Fotoğraf, Ön ödeme, Garanti açık").assertExists()
-        for (t in listOf("Cihaz fotoğrafları", "Ön ödeme", "Garanti")) rule.onNodeWithText(t).performScrollTo().performClick()
+        rule.onNodeWithText("Fotoğraf, Ön ödeme, Garanti, Kimlik açık").assertExists()
+        for (t in listOf("Cihaz fotoğrafları", "Ön ödeme", "Garanti", "Kimlik fotoğrafı")) rule.onNodeWithText(t).performScrollTo().performClick()
         rule.onNodeWithText("Hepsi kapalı").performScrollTo()
         shot("150-ozellikler")
-        assertTrue(!vm.featPhotos && !vm.featDeposit && !vm.featWarranty)
+        assertTrue(!vm.featPhotos && !vm.featDeposit && !vm.featWarranty && !vm.featIdPhoto)
         // Tamir formunda ve listede görünmez; kayıtlı bilgi silinmez
         rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Tamir").performClick(); rule.waitForIdle()
         assertTrue(rule.onAllNodes(hasText("Garanti:", substring = true)).fetchSemanticsNodes().isEmpty())
@@ -194,7 +194,7 @@ class FeaturesTest {
         shot("151-ozellikler-kapali-form")
         assertEquals(500.0, vm.store.repairs.single().deposit, 0.0)
         // Tekrar aç: form alanları geri gelir
-        rule.runOnUiThread { vm.updateFeatPhotos(true); vm.updateFeatDeposit(true); vm.updateFeatWarranty(true) }
+        rule.runOnUiThread { vm.updateFeatPhotos(true); vm.updateFeatDeposit(true); vm.updateFeatWarranty(true); vm.updateFeatIdPhoto(true) }
         rule.waitForIdle()
         assertTrue(has("Ön ödeme (₺)") && has("Garanti (ay)"))
     }

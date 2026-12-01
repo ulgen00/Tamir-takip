@@ -364,7 +364,7 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
             }
         }
     }
-    if (testing) DeviceTestDialog(vm, recId, phone.text, onResult = { t ->
+    if (testing) DeviceTestDialog(vm, recId, phone.text, model = model.trim(), onResult = { t ->
         tests = tests + t
         // Kayıtlı cihazsa sonuç hemen kayda yazılır (form kaydedilmese de kaybolmaz)
         st.repairs.firstOrNull { it.id == recId }?.let { cur -> st.upsertRepair(cur.copy(tests = cur.tests + t)) }

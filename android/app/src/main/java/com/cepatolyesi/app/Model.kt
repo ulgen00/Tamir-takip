@@ -33,7 +33,27 @@ const val STOCK_SALE = "satis"
 val CONDITIONS = listOf("Sıfır", "Çok iyi", "İyi", "Orta", "Kötü", "Arızalı")
 
 /** e-Devlet IMEI kaydı sonucu. sinif: kayitli / kayitsiz / kapali / bilinmiyor */
-data class Edv(val imei: String, val durum: String, val sinif: String, val kaynak: String, val tarih: String, val model: String)
+data class Edv(val imei: String, val durum: String, val sinif: String, val kaynak: String, val tarih: String, val model: String) {
+    /**
+     * Alım-satımda dikkat edilecek durumlar (e-Devlet'in yazdığı durum ve kaynaktan):
+     * çalıntı/kayıp, yurt dışı kaydı, bir kararla haberleşmeye kapatılma, yenilenmiş cihaz, kaçak/klon, kayıtsız.
+     */
+    val warnings: List<String> get() {
+        val t = "$durum $kaynak".lowercase(java.util.Locale("tr", "TR"))
+            .map { when (it) { 'ı' -> 'i'; 'ş' -> 's'; 'ğ' -> 'g'; 'ü' -> 'u'; 'ö' -> 'o'; 'ç' -> 'c'; else -> it } }.joinToString("")
+            .replace("i̇", "i")
+        fun has(vararg w: String) = w.any { it in t }
+        return buildList {
+            if (has("calinti", "kayip", "hirsiz")) add("Çalıntı / kayıp bildirimi var")
+            if (has("kacak", "klon", "sahte")) add("Kaçak / klon cihaz kaydı")
+            if (has("karar")) add("Bir kararla haberleşmeye kapatılmış")
+            else if (sinif == "kapali" && isEmpty()) add("Haberleşmeye kapatılmış")
+            if (has("yurt disi", "yurtdisi", "yurt-disi", "pasaport", "yolcu beraber")) add("Yurt dışı kaydı (süresi dolunca kapanabilir)")
+            if (has("yenilenmis", "yenileme", "refurb")) add("Yenilenmiş cihaz")
+            if (sinif == "kayitsiz") add("e-Devlet'te kayıtsız")
+        }
+    }
+}
 
 data class Repair(
     val id: String, val date: String, val name: String, val phone: String, val model: String,
@@ -108,6 +128,10 @@ data class Phone(
     val buyer: String = "", val buyerPhone: String = "", val warranty: Int = 0,
     /** Stoktayken istenen satış fiyatı (etikete basılır, satışta öneri olur) */
     val askPrice: Double = 0.0,
+    /** QR ile yapılan cihaz testleri (alırken ya da satarken; en yenisi sonda) */
+    val tests: List<DeviceTest> = emptyList(),
+    /** Satanın kimlik kartı fotoğrafları (ön ve arka yüz; fotoğraf kimliği, boşsa yok) */
+    val idFront: String = "", val idBack: String = "",
 ) {
     val profit: Double get() = salePrice - buyPrice
 }
@@ -387,6 +411,8 @@ class Store(var file: File?) {
             put("note", note); edv?.let { put("edv", it.toJson()) }
             put("sold", sold); put("saleDate", saleDate); put("salePrice", salePrice); put("buyer", buyer); put("buyerPhone", buyerPhone); put("warranty", warranty)
             put("askPrice", askPrice)
+            if (tests.isNotEmpty()) put("tests", JSONArray().apply { tests.forEach { put(it.toJson()) } })
+            if (idFront.isNotEmpty()) put("idFront", idFront); if (idBack.isNotEmpty()) put("idBack", idBack)
         }
         private fun num(o: JSONObject, k: String) = o.optDouble(k, 0.0).let { if (it.isNaN()) 0.0 else it }
         fun phoneOf(o: JSONObject) = Phone(
@@ -397,6 +423,8 @@ class Store(var file: File?) {
             sold = o.optBoolean("sold"), saleDate = o.optString("saleDate"), salePrice = num(o, "salePrice"),
             buyer = o.optString("buyer"), buyerPhone = o.optString("buyerPhone"), warranty = o.optInt("warranty"),
             askPrice = num(o, "askPrice"),
+            tests = o.optJSONArray("tests")?.let { a -> (0 until a.length()).mapNotNull { k -> a.optJSONObject(k)?.let { deviceTestOf(it) } } } ?: emptyList(),
+            idFront = o.optString("idFront"), idBack = o.optString("idBack"),
         )
         fun StockItem.toJson() = JSONObject().apply {
             put("id", id); put("kind", kind); put("name", name); put("qty", qty); put("cost", cost); put("price", price); put("min", min); put("note", note)

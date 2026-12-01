@@ -327,6 +327,11 @@ if (process.env.ESKI_SEMA) {
   assert.equal((await worker.fetch(new Request("https://x.test/t/" + tok), env)).status, 404);
   assert.equal((await worker.fetch(new Request("https://x.test/t/" + tok + "/sonuc", { method: "POST", body: "{}" }), env)).status, 404);
   assert.equal((await worker.fetch(new Request("https://x.test/t/0000000000000000000a"), env)).status, 404);
+  // Satın alınacak telefon: kayıt henüz yokken gönderilen model sayfada görünür
+  r = await call("POST", "/api/tests", { repair: "yenitel1", kind: "phones", model: "Samsung Galaxy S21" }, t);
+  assert.equal(r.status, 200);
+  html = await (await worker.fetch(new Request("https://x.test/t/" + r.body.token), env)).text();
+  assert.match(html, /Samsung Galaxy S21/);
   ok("cihaz testi (QR)");
 }
 

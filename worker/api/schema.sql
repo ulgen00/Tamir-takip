@@ -101,6 +101,9 @@ CREATE TABLE IF NOT EXISTS tests (
   created INTEGER NOT NULL,
   expires INTEGER NOT NULL,
   result TEXT,
-  done_at INTEGER
+  done_at INTEGER,
+  -- repairs (tamir) | phones (alım-satım); model: kayıt henüz kaydedilmediyse sayfada görünen model
+  kind TEXT NOT NULL DEFAULT 'repairs',
+  model TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS tests_shop ON tests(shop_id, repair_id);

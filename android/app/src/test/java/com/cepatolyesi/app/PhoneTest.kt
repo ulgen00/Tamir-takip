@@ -119,9 +119,56 @@ class PhoneTest {
         rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Alım-Satım").performClick()
         rule.onNodeWithText("Kapalı").assertExists()          // kartta e-Devlet etiketi
         rule.onNodeWithText("iPhone 11").performClick()
-        rule.onNodeWithText("Dikkat: e-Devlet kaydı sorunlu (Kayıp/çalıntı bildirimi var). Bu telefonu almadan önce kontrol edin.").performScrollTo().assertExists()
+        rule.onNodeWithText("• Çalıntı / kayıp bildirimi var").performScrollTo().assertExists()
+        rule.onNodeWithText("Bu telefonu satmadan önce kontrol edin.").assertExists()
         shot("76-edevlet-uyari")
+        rule.onNodeWithContentDescription("Kapat").performClick(); rule.waitForIdle()
+
+        // Kayıtlı görünen ama yenilenmiş / yurt dışı kaydı olan telefon: listede "Dikkat", satışta uyarı
+        rule.runOnUiThread {
+            vm.store.fromJson("{}")
+            vm.store.upsertPhone(Phone("x2", "iPhone 12", "356015060194519", "", "", "2026-11-28", 9000.0, "Ali", "", "", "",
+                Edv("356015060194519", "IMEI numarası Yurt Dışı (yolcu beraberi) kaydıyla kayıtlıdır", "kayitli", "Yenilenmiş Cihaz", "28/11/2026", ""), askPrice = 12000.0))
+        }
+        rule.waitForIdle()
+        rule.onNodeWithText("Dikkat").assertExists()
+        rule.onNodeWithText("iPhone 12").performClick()
+        rule.onNodeWithText("• Yenilenmiş cihaz").performScrollTo().assertExists()
+        rule.onNodeWithText("Sat").performScrollTo().performClick()
+        rule.onNodeWithText("Dikkat: Yurt dışı kaydı (süresi dolunca kapanabilir), Yenilenmiş cihaz").performScrollTo().assertExists()
+        shot("77-edevlet-satis-uyari")
+        rule.onNodeWithText("Satışı kaydet").performScrollTo().performClick()
+        rule.onNodeWithText("Dikkat, e-Devlet kaydında", substring = true).assertExists()
+        rule.onNodeWithText("Vazgeç").performClick(); rule.waitForIdle()
+        rule.onNodeWithContentDescription("Kapat").performClick(); rule.waitForIdle()
         rule.runOnUiThread { vm.store.fromJson("{}"); vm.store.save() }
+    }
+
+    @Test fun idPhotos() {
+        val vm = androidx.lifecycle.ViewModelProvider(rule.activity)[AppViewModel::class.java]
+        // Kimlik kartı fotoğrafına benzer resim (ön yüz)
+        val bmp = android.graphics.Bitmap.createBitmap(856, 540, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(0xFFB3D4F5.toInt()) }
+        val f = vm.photos.save(bmp)
+        rule.runOnUiThread {
+            vm.updateNav(NavMode.DRAWER); vm.store.fromJson("{}"); vm.updateFeatIdPhoto(true)
+            vm.store.upsertPhone(Phone("k1", "iPhone 13", "", "", "", "2026-11-28", 15000.0, "Ayşe Öztürk", "", "10000000146", "", null, idFront = f))
+        }
+        // Kayıt dosyasında kimlik fotoğrafı da saklanır
+        val s2 = Store(null); s2.fromJson(vm.store.toJson()); assertEquals(f, s2.phones.single().idFront); assertEquals("", s2.phones.single().idBack)
+        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Alım-Satım").performClick()
+        rule.onNodeWithText("iPhone 13").performClick()
+        rule.onNodeWithText("Satanın kimliği").performScrollTo().assertExists()
+        rule.onNodeWithText("Ön yüz").assertExists(); rule.onNodeWithText("Arka yüz").assertExists()
+        rule.onNodeWithText("Kimliği yeniden çek").performScrollTo().assertExists()
+        shot("78-kimlik-fotografi")
+        rule.onNodeWithContentDescription("Kapat").performClick(); rule.waitForIdle()
+
+        // Ayarlardan kapatılınca alış formunda görünmez
+        rule.runOnUiThread { vm.updateFeatIdPhoto(false) }
+        rule.onNodeWithText("iPhone 13").performClick()
+        rule.onNodeWithText("Satanın kimliği").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Kapat").performClick(); rule.waitForIdle()
+        rule.runOnUiThread { vm.updateFeatIdPhoto(true); vm.store.fromJson("{}"); vm.store.save() }
     }
 
     /** Ayarlar > Bölümler: yalnızca teknik / yalnızca alım-satım / ikisi */

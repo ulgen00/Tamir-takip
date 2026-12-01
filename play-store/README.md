@@ -112,7 +112,7 @@ Google'ın inceleyicisi için bir işletme hesabı açıp e-postasını ve şifr
 | Kişisel bilgiler | E-posta adresi | Giriş için |
 | Kişisel bilgiler | Telefon numarası | Müşteri telefonları |
 | Kişisel bilgiler | Diğer bilgiler | IMEI, satıcının TC kimlik numarası (girilirse) |
-| Fotoğraflar ve videolar | Fotoğraflar | Cihaz fotoğrafları |
+| Fotoğraflar ve videolar | Fotoğraflar | Cihaz fotoğrafları, satanın kimlik kartı fotoğrafı (alım-satım) |
 | Finansal bilgiler | Diğer finansal bilgiler | Kasa ve fiyat kayıtları |
 | Uygulama etkinliği | Diğer kullanıcı tarafından oluşturulan içerik | Tamir notları, stok |
 | Cihaz veya diğer kimlikler | Cihaz veya diğer kimlikler | Oturumda telefon modeli |

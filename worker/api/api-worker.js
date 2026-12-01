@@ -611,7 +611,7 @@ function privacyPage(env) {
 <p>Tamirix, telefon tamir ve alım-satım işletmelerinin kayıtlarını tutmaları için hazırlanmış bir uygulamadır. Bu sayfa hangi bilgilerin toplandığını, nerede saklandığını ve nasıl silindiğini anlatır.</p>
 <h2>Toplanan bilgiler</h2><ul>
 <li><b>Hesap bilgileri:</b> e-posta adresi, ad, işletme ve mağaza adları. Şifreler açık olarak saklanmaz; geri döndürülemez biçimde (PBKDF2) saklanır.</li>
-<li><b>İşletmenin girdiği kayıtlar:</b> müşteri adı ve telefon numarası, cihaz modeli, IMEI, arıza, ekran kilidi (PIN, şifre ya da desen; yalnızca işletme girerse), ücret, ön ödeme, garanti, stok, alım-satım (satan kişinin TC kimlik numarası dahil, girilirse), kasa kayıtları ve cihaz fotoğrafları. Bu bilgileri işletme girer; işletme, müşterilerine karşı bu bilgilerden sorumludur.</li>
+<li><b>İşletmenin girdiği kayıtlar:</b> müşteri adı ve telefon numarası, cihaz modeli, IMEI, arıza, ekran kilidi (PIN, şifre ya da desen; yalnızca işletme girerse), ücret, ön ödeme, garanti, stok, alım-satım (satan kişinin TC kimlik numarası ve kimlik kartı fotoğrafı dahil, girilirse), kasa kayıtları ve cihaz fotoğrafları. Kimlik kartındaki yazı yalnızca telefonda, uygulamanın içinde okunur; hiçbir yere gönderilmez. Bu bilgileri işletme girer; işletme, müşterilerine karşı bu bilgilerden sorumludur.</li>
 <li><b>Teknik bilgiler:</b> oturum anahtarının özeti, giriş yapılan cihazın modeli, kaydı kimin değiştirdiği ve zamanı.</li></ul>
 <h2>Kullanım amacı</h2><p>Bilgiler yalnızca uygulamanın çalışması için kullanılır: kayıtların işletmenin telefonları arasında eşitlenmesi, giriş ve e-posta doğrulama, şifre yenileme ve çalışan daveti. Reklam gösterilmez; bilgiler satılmaz, pazarlama için kullanılmaz ve üçüncü kişilerle paylaşılmaz.</p>
 <h2>Saklama ve hizmet sağlayıcılar</h2><ul>
@@ -637,9 +637,11 @@ async function createTest(req, env, s) {
   const mine = await branchesFor(env, s.shop_id, s.role, s.branches);
   if (!mine.some((x) => x.id === branch)) return fail("Bu mağazaya erişiminiz yok.", 403);
   await env.DB.prepare("DELETE FROM tests WHERE expires < ?").bind(now() - 30 * 86400000).run();   // eski oturumlar
+  const kind = b?.kind === "phones" ? "phones" : "repairs";
+  const model = String(b?.model ?? "").slice(0, 80);
   const token = hex(rand(10)); const exp = now() + TEST_MIN * 60000;
-  await env.DB.prepare("INSERT INTO tests (token, shop_id, branch, repair_id, created, expires) VALUES (?, ?, ?, ?, ?, ?)")
-    .bind(token, s.shop_id, branch, repair, now(), exp).run();
+  await env.DB.prepare("INSERT INTO tests (token, shop_id, branch, repair_id, created, expires, kind, model) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+    .bind(token, s.shop_id, branch, repair, now(), exp, kind, model).run();
   return json({ token, url: new URL(req.url).origin + "/t/" + token, expires: exp });
 }
 /** Uygulama sonucu bekler: waiting | done */
@@ -654,8 +656,9 @@ async function openTestPage(env, token) {
   if (!r || r.expires < now()) return testGone();
   const shop = (await env.DB.prepare("SELECT name FROM branches WHERE shop_id = ? AND id = ?").bind(r.shop_id, r.branch).first())?.name;
   const shopName = await shopNameOf(env, r.shop_id);
-  const rec = await env.DB.prepare("SELECT data FROM records WHERE shop_id = ? AND branch = ? AND coll = 'repairs' AND id = ? AND deleted = 0").bind(r.shop_id, r.branch, r.repair_id).first();
-  let model = ""; try { model = rec ? String(JSON.parse(rec.data).model || "") : ""; } catch {}
+  const coll = r.kind === "phones" ? "phones" : "repairs";
+  const rec = await env.DB.prepare("SELECT data FROM records WHERE shop_id = ? AND branch = ? AND coll = ? AND id = ? AND deleted = 0").bind(r.shop_id, r.branch, coll, r.repair_id).first();
+  let model = r.model || ""; try { if (rec) model = String(JSON.parse(rec.data).model || "") || model; } catch {}
   return testPage(token, shop && shop !== "Merkez" ? `${shopName} – ${shop}` : shopName, model);
 }
 const TEST_KEYS = /^[a-z]{2,20}$/;

@@ -1,5 +1,7 @@
 package com.cepatolyesi.app.ui
 
+import androidx.compose.foundation.background
+
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 
 import android.content.Intent
@@ -24,6 +26,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
@@ -185,7 +188,11 @@ fun PhoneSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
     val fModel = remember { FocusRequester() }; val fPrice = remember { FocusRequester() }; val fSeller = remember { FocusRequester() }
     val fId = remember { FocusRequester() }; val fSale = remember { FocusRequester() }
 
-    fun build(): Phone = (old ?: Phone(recId, "", "", "", "", today(), 0.0, "", "", "", "", null)).copy(
+    var tests by remember { mutableStateOf(old?.tests ?: emptyList()) }
+    var testing by remember { mutableStateOf(false) }
+    var idFront by remember { mutableStateOf(old?.idFront ?: "") }
+    var idBack by remember { mutableStateOf(old?.idBack ?: "") }
+    fun build(): Phone = (old ?: Phone(recId, "", "", "", "", today(), 0.0, "", "", "", "", null)).copy(tests = tests, idFront = idFront, idBack = idBack,
         model = model.trim(), imei = imei.imei, specs = specs.trim(), condition = cond, buyDate = buyDate, buyPrice = parseAmount(buyPrice),
         seller = seller.trim(), sellerPhone = sellerPhone.text.trim(), sellerId = sellerId.trim(), note = note.trim(), askPrice = parseAmount(askPrice),
         edv = imei.edvFor(imei.imei) ?: old?.edv?.takeIf { it.imei == imei.imei },
@@ -199,6 +206,9 @@ fun PhoneSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
         else -> true
     }
     val edvBad = imei.edv?.sinif in listOf("kapali", "kayitsiz")
+    // e-Devlet sonucundaki dikkat edilecek durumlar (çalıntı, yurt dışı, kararla kapatılmış, yenilenmiş…)
+    val edvNow = imei.edvFor(imei.imei) ?: old?.edv?.takeIf { it.imei == imei.imei }
+    val edvWarn = edvNow?.warnings.orEmpty()
 
     ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = c.bg) {
         Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding()) {
@@ -220,8 +230,7 @@ fun PhoneSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                 OutlinedTextField(model, { model = it }, Modifier.fillMaxWidth().focusRequester(fModel), singleLine = true, colors = fieldColors(), placeholder = { Text("Örn. iPhone 13 128 GB") })
                 Label("IMEI")
                 ImeiBlock(imei)
-                if (edvBad) Text("Dikkat: e-Devlet kaydı sorunlu (${imei.edv?.durum}). Bu telefonu almadan önce kontrol edin.",
-                    color = c.out, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
+                if (edvWarn.isNotEmpty() || edvBad) EdvWarnCard(edvWarn.ifEmpty { listOf(edvNow?.durum ?: "") }, if (old?.sold == true) "Satılmış telefon" else if (old != null) "Bu telefonu satmadan önce kontrol edin." else "Bu telefonu almadan önce kontrol edin.")
                 Label("Özellikler (hafıza, renk vb.)")
                 OutlinedTextField(specs, { specs = it }, Modifier.fillMaxWidth(), singleLine = true, colors = fieldColors(), placeholder = { Text("Örn. 128 GB, siyah, kutulu") })
                 Label("Kondisyon")
@@ -256,6 +265,10 @@ fun PhoneSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                     }
                 }
+                if (vm.featIdPhoto) IdPhotosSection(vm, idFront, idBack, canEdit, onChange = { f, b -> idFront = f; idBack = b; old?.let { o -> st.phones.firstOrNull { it.id == o.id }?.let { cur -> st.upsertPhone(cur.copy(idFront = f, idBack = b)) } } }) { info ->
+                    if (sellerId.isBlank() && info.tc.isNotEmpty()) sellerId = info.tc
+                    if (seller.isBlank() && info.name.isNotEmpty()) seller = info.name
+                }
                 Label("Not")
                 OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), minLines = 2, colors = fieldColors())
                 if (old == null) Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -266,6 +279,7 @@ fun PhoneSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                 // Satış bilgileri
                 if (selling) AppCard(Modifier.padding(top = 12.dp)) {
                     Text("Satış", fontWeight = FontWeight.Bold)
+                    if (edvWarn.isNotEmpty()) Text("Dikkat: ${edvWarn.joinToString(", ")}", color = c.out, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
                     Label("Satış fiyatı (₺)", true)
                     OutlinedTextField(salePrice, { salePrice = it }, Modifier.fillMaxWidth().focusRequester(fSale), singleLine = true, colors = fieldColors(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                     parseAmount(salePrice).takeIf { it > 0 }?.let { sp ->
@@ -286,7 +300,8 @@ fun PhoneSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                         val price = parseAmount(salePrice)
                         if (price <= 0) { warn("Satış fiyatını yazın.", fSale); return@Button }
                         if (!validate()) return@Button
-                        ask = Triple("${model.trim()} ${money(price)} fiyatla satılsın mı? Satış Kasa’ya gelir olarak eklenir.", {
+                        val wtxt = if (edvWarn.isNotEmpty()) "Dikkat, e-Devlet kaydında: ${edvWarn.joinToString(", ")}.\n\n" else ""
+                        ask = Triple("$wtxt${model.trim()} ${money(price)} fiyatla satılsın mı? Satış Kasa’ya gelir olarak eklenir.", {
                             ask = null
                             st.sellPhone(build(), price, buyer.trim(), buyerPhone.text.trim(), warranty.toIntOrNull() ?: 0)
                             onClose()
@@ -294,6 +309,11 @@ fun PhoneSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                     }) { Text("Satışı kaydet", fontWeight = FontWeight.Bold) }
                 }
 
+                // Cihaz testleri: almadan önce telefonu test edin (QR ile, telefonda kurulum gerekmez)
+                if (tests.isNotEmpty()) {
+                    Label("Cihaz testleri")
+                    tests.asReversed().forEach { TestSummary(it) }
+                }
                 if (!canEdit) Text("Telefon kaydı değiştirme yetkiniz yok.", color = c.out, modifier = Modifier.padding(top = 12.dp))
                 else if (!canPrice) Text("Kayıtlı telefonun fiyatını değiştirme yetkiniz yok.", style = mutStyle, modifier = Modifier.padding(top = 12.dp))
                 FlowRow(Modifier.padding(top = 16.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -302,10 +322,17 @@ fun PhoneSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                         val p = build()
                         if (old == null) {
                             val save = { st.buyPhone(p, toCash); onClose() }
-                            if (edvBad) ask = Triple("e-Devlet kaydı sorunlu bir telefonu almak üzeresiniz (${imei.edv?.durum}). Yine de kaydedilsin mi?", { ask = null; save() }, { ask = null })
-                            else save()
+                            val bad = tests.lastOrNull()?.failed.orEmpty()
+                            when {
+                                edvBad || edvWarn.isNotEmpty() -> ask = Triple("e-Devlet kaydında dikkat edilecek durum var: ${edvWarn.ifEmpty { listOf(imei.edv?.durum ?: "") }.joinToString(", ")}. Yine de alış kaydedilsin mi?", { ask = null; save() }, { ask = null })
+                                bad.isNotEmpty() -> ask = Triple("Cihaz testinde sorunlu çıkan maddeler var: ${bad.joinToString(", ") { it.t }}. Yine de alışı kaydedelim mi?", { ask = null; save() }, { ask = null })
+                                else -> save()
+                            }
                         } else { st.upsertPhone(p); onClose() }
                     }) { Text(if (old == null) "Alışı kaydet" else "Kaydet", fontWeight = FontWeight.Bold) }
+                    if (canEdit && vm.account != null) OutlinedButton(onClick = { testing = true }) {
+                        Icon(Icons.Filled.QrCode2, null, Modifier.padding(end = 6.dp)); Text("Cihazı test et")
+                    }
                     if (old != null && !old.sold && !selling && vm.can(com.cepatolyesi.app.Perm.PHONE_SELL)) OutlinedButton(onClick = {
                         selling = true; if (parseAmount(salePrice) <= 0 && parseAmount(askPrice) > 0) salePrice = askPrice
                     }) { Text("Sat") }
@@ -335,6 +362,11 @@ fun PhoneSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
             confirmButton = { TextButton(onClick = { ds.selectedDateMillis?.let { buyDate = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString() }; pickDate = false }) { Text("Tamam") } },
             dismissButton = { TextButton(onClick = { pickDate = false }) { Text("Vazgeç") } }) { DatePicker(ds) }
     }
+    if (testing) DeviceTestDialog(vm, recId, sellerPhone.text, kind = "phones", model = model.trim(), onResult = { t ->
+        tests = tests + t
+        // Kayıtlı telefonsa sonuç hemen kayda yazılır
+        st.phones.firstOrNull { it.id == recId }?.let { cur -> st.upsertPhone(cur.copy(tests = cur.tests + t)) }
+    }) { testing = false }
     ask?.let { (t, yes, no) -> AskDialog(t, yes, no) }
 }
 
@@ -346,4 +378,15 @@ fun PhoneField(value: TextFieldValue, onChange: (TextFieldValue) -> Unit) {
             if (f.isFocused && value.text.isEmpty()) onChange(TextFieldValue("0", TextRange(1)))
             if (!f.isFocused && value.text.trim() == "0") onChange(TextFieldValue(""))
         }, singleLine = true, colors = fieldColors(), placeholder = { Text("0532 …") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
+}
+
+/** e-Devlet IMEI sonucundaki uyarılar (alışta ve satışta formun üstünde) */
+@Composable
+fun EdvWarnCard(items: List<String>, footer: String) {
+    val c = LocalColors.current
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp).background(c.badBg, androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).padding(12.dp)) {
+        Text("Dikkat: e-Devlet kaydı", color = c.out, fontWeight = FontWeight.Bold)
+        items.forEach { Text("• $it", color = c.out, fontWeight = FontWeight.Bold) }
+        Text(footer, style = mutStyle)
+    }
 }

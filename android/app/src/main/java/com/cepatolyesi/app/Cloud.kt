@@ -137,8 +137,9 @@ class Api(private val base: String) {
         (0 until a.length()).map { a.getJSONObject(it).let { b -> BranchSummary(b.getString("id"), b.getString("name"), b.optDouble("income"), b.optDouble("expense"), b.optInt("open")) } }
     }
     /** Cihaz testi oturumu: (kod, test sayfasının adresi) */
-    fun createTest(token: String, repairId: String, branch: String): Pair<String, String> =
-        call("POST", "/api/tests", JSONObject().put("repair", repairId).put("branch", branch), token).let { it.getString("token") to it.getString("url") }
+    fun createTest(token: String, recordId: String, branch: String, kind: String = "repairs", model: String = ""): Pair<String, String> =
+        call("POST", "/api/tests", JSONObject().put("repair", recordId).put("branch", branch).put("kind", kind).put("model", model), token)
+            .let { it.getString("token") to it.getString("url") }
     /** waiting | done | expired; tamamlandıysa sonuç */
     fun getTest(token: String, code: String): Pair<String, DeviceTest?> =
         call("GET", "/api/tests/$code", null, token).let { o -> o.optString("status") to o.optJSONObject("result")?.let { deviceTestOf(it) } }

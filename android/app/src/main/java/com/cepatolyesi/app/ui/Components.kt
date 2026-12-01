@@ -57,7 +57,7 @@ fun StatusPill(st: Int) { val (fg, bg) = LocalColors.current.st[st.coerceIn(0, L
 fun EdvPill(e: Edv) {
     val c = LocalColors.current
     when (e.sinif) {
-        "kayitli" -> Pill("Kayıtlı", c.st[2].first, c.st[2].second)
+        "kayitli" -> if (e.warnings.isNotEmpty()) Pill("Dikkat", c.out, c.badBg) else Pill("Kayıtlı", c.st[2].first, c.st[2].second)
         "kayitsiz" -> Pill("Kayıtsız", c.out, c.badBg)
         "kapali" -> Pill("Kapalı", c.out, c.badBg)
         else -> Pill("Durum", c.st[3].first, c.st[3].second)

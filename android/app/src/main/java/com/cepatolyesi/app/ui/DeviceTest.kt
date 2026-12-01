@@ -59,7 +59,8 @@ fun QrImage(text: String, modifier: Modifier = Modifier) {
  * tarayıcıda testleri yapar. Sonuç gelince onResult ile kayda eklenir.
  */
 @Composable
-fun DeviceTestDialog(vm: AppViewModel, repairId: String, phone: String, onResult: (DeviceTest) -> Unit, onClose: () -> Unit) {
+fun DeviceTestDialog(vm: AppViewModel, recordId: String, phone: String, kind: String = "repairs", model: String = "",
+                     onResult: (DeviceTest) -> Unit, onClose: () -> Unit) {
     val c = LocalColors.current
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val a = vm.account
@@ -70,7 +71,7 @@ fun DeviceTestDialog(vm: AppViewModel, repairId: String, phone: String, onResult
     val done by rememberUpdatedState(onResult)
     LaunchedEffect(Unit) {
         if (a == null) { error = "Test için giriş yapın."; return@LaunchedEffect }
-        try { withContext(Dispatchers.IO) { vm.api.createTest(a.token, repairId, vm.branch) }.let { (t, u) -> code = t; url = u } }
+        try { withContext(Dispatchers.IO) { vm.api.createTest(a.token, recordId, vm.branch, kind, model) }.let { (t, u) -> code = t; url = u } }
         catch (e: ApiError) { error = e.message ?: "Test başlatılamadı."; return@LaunchedEffect }
         // Sonucu bekle (2 saat geçerli; pencere açık kaldıkça birkaç saniyede bir bakılır)
         while (result == null) {
@@ -103,7 +104,7 @@ fun DeviceTestDialog(vm: AppViewModel, repairId: String, phone: String, onResult
                     Text("Bağlantı 2 saat geçerli. Kurulum gerekmez; iPhone ve Android'de çalışır.", style = mutStyle, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
                     if (com.cepatolyesi.app.WhatsApp.number(phone) != null) TextButton(onClick = {
                         com.cepatolyesi.app.WhatsApp.open(ctx, phone, "Cihazınızın testi için bu bağlantıyı test edilecek telefonda açın: $url")
-                    }) { Text("Bağlantıyı müşteriye WhatsApp'la gönder") }
+                    }) { Text("Bağlantıyı WhatsApp'la gönder") }
                 }
             }
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) { TextButton(onClick = onClose) { Text(if (result != null) "Tamam" else "Kapat") } }

@@ -50,6 +50,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun updateFeatPhotos(on: Boolean) { featPhotos = on; prefs.edit().putBoolean("ozellik_foto", on).apply() }
     fun updateFeatDeposit(on: Boolean) { featDeposit = on; prefs.edit().putBoolean("ozellik_onodeme", on).apply() }
     fun updateFeatWarranty(on: Boolean) { featWarranty = on; prefs.edit().putBoolean("ozellik_garanti", on).apply() }
+    /** Alım-satımda satanın kimlik kartı fotoğrafı */
+    var featIdPhoto by mutableStateOf(prefs.getBoolean("ozellik_kimlik", true)); private set
+    fun updateFeatIdPhoto(on: Boolean) { featIdPhoto = on; prefs.edit().putBoolean("ozellik_kimlik", on).apply() }
     // ---- Online hesap ve eşitleme ----
     /** Testlerde giriş ekranını atlamak için (build.gradle: cep.girisSiz=1) */
     var loginRequired by mutableStateOf(System.getProperty("cep.girisSiz") != "1")

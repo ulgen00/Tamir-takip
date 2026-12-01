@@ -12,6 +12,7 @@ val kaynakKopyala by tasks.registering(Sync::class) {
         exclude(
             "com/cepatolyesi/app/MainActivity.kt",
             "com/cepatolyesi/app/ui/Scanner.kt",
+            "com/cepatolyesi/app/ui/IdScan.kt",
             "com/cepatolyesi/app/ui/Contacts.kt",
             "com/cepatolyesi/app/AppIcons.kt",
             "com/cepatolyesi/app/ui/PhotoStrip.kt",
