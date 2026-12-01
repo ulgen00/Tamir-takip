@@ -637,9 +637,11 @@ async function createTest(req, env, s) {
   const mine = await branchesFor(env, s.shop_id, s.role, s.branches);
   if (!mine.some((x) => x.id === branch)) return fail("Bu mağazaya erişiminiz yok.", 403);
   await env.DB.prepare("DELETE FROM tests WHERE expires < ?").bind(now() - 30 * 86400000).run();   // eski oturumlar
+  const kind = b?.kind === "phones" ? "phones" : "repairs";
+  const model = String(b?.model ?? "").slice(0, 80);
   const token = hex(rand(10)); const exp = now() + TEST_MIN * 60000;
-  await env.DB.prepare("INSERT INTO tests (token, shop_id, branch, repair_id, created, expires) VALUES (?, ?, ?, ?, ?, ?)")
-    .bind(token, s.shop_id, branch, repair, now(), exp).run();
+  await env.DB.prepare("INSERT INTO tests (token, shop_id, branch, repair_id, created, expires, kind, model) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+    .bind(token, s.shop_id, branch, repair, now(), exp, kind, model).run();
   return json({ token, url: new URL(req.url).origin + "/t/" + token, expires: exp });
 }
 /** Uygulama sonucu bekler: waiting | done */
@@ -654,8 +656,9 @@ async function openTestPage(env, token) {
   if (!r || r.expires < now()) return testGone();
   const shop = (await env.DB.prepare("SELECT name FROM branches WHERE shop_id = ? AND id = ?").bind(r.shop_id, r.branch).first())?.name;
   const shopName = await shopNameOf(env, r.shop_id);
-  const rec = await env.DB.prepare("SELECT data FROM records WHERE shop_id = ? AND branch = ? AND coll = 'repairs' AND id = ? AND deleted = 0").bind(r.shop_id, r.branch, r.repair_id).first();
-  let model = ""; try { model = rec ? String(JSON.parse(rec.data).model || "") : ""; } catch {}
+  const coll = r.kind === "phones" ? "phones" : "repairs";
+  const rec = await env.DB.prepare("SELECT data FROM records WHERE shop_id = ? AND branch = ? AND coll = ? AND id = ? AND deleted = 0").bind(r.shop_id, r.branch, coll, r.repair_id).first();
+  let model = r.model || ""; try { if (rec) model = String(JSON.parse(rec.data).model || "") || model; } catch {}
   return testPage(token, shop && shop !== "Merkez" ? `${shopName} – ${shop}` : shopName, model);
 }
 const TEST_KEYS = /^[a-z]{2,20}$/;

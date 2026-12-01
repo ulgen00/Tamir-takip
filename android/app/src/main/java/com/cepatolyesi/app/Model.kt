@@ -108,6 +108,8 @@ data class Phone(
     val buyer: String = "", val buyerPhone: String = "", val warranty: Int = 0,
     /** Stoktayken istenen satış fiyatı (etikete basılır, satışta öneri olur) */
     val askPrice: Double = 0.0,
+    /** QR ile yapılan cihaz testleri (alırken ya da satarken; en yenisi sonda) */
+    val tests: List<DeviceTest> = emptyList(),
 ) {
     val profit: Double get() = salePrice - buyPrice
 }
@@ -387,6 +389,7 @@ class Store(var file: File?) {
             put("note", note); edv?.let { put("edv", it.toJson()) }
             put("sold", sold); put("saleDate", saleDate); put("salePrice", salePrice); put("buyer", buyer); put("buyerPhone", buyerPhone); put("warranty", warranty)
             put("askPrice", askPrice)
+            if (tests.isNotEmpty()) put("tests", JSONArray().apply { tests.forEach { put(it.toJson()) } })
         }
         private fun num(o: JSONObject, k: String) = o.optDouble(k, 0.0).let { if (it.isNaN()) 0.0 else it }
         fun phoneOf(o: JSONObject) = Phone(
@@ -397,6 +400,7 @@ class Store(var file: File?) {
             sold = o.optBoolean("sold"), saleDate = o.optString("saleDate"), salePrice = num(o, "salePrice"),
             buyer = o.optString("buyer"), buyerPhone = o.optString("buyerPhone"), warranty = o.optInt("warranty"),
             askPrice = num(o, "askPrice"),
+            tests = o.optJSONArray("tests")?.let { a -> (0 until a.length()).mapNotNull { k -> a.optJSONObject(k)?.let { deviceTestOf(it) } } } ?: emptyList(),
         )
         fun StockItem.toJson() = JSONObject().apply {
             put("id", id); put("kind", kind); put("name", name); put("qty", qty); put("cost", cost); put("price", price); put("min", min); put("note", note)

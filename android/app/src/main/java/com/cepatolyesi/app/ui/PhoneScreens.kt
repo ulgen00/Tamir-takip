@@ -24,6 +24,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
@@ -185,7 +186,9 @@ fun PhoneSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
     val fModel = remember { FocusRequester() }; val fPrice = remember { FocusRequester() }; val fSeller = remember { FocusRequester() }
     val fId = remember { FocusRequester() }; val fSale = remember { FocusRequester() }
 
-    fun build(): Phone = (old ?: Phone(recId, "", "", "", "", today(), 0.0, "", "", "", "", null)).copy(
+    var tests by remember { mutableStateOf(old?.tests ?: emptyList()) }
+    var testing by remember { mutableStateOf(false) }
+    fun build(): Phone = (old ?: Phone(recId, "", "", "", "", today(), 0.0, "", "", "", "", null)).copy(tests = tests,
         model = model.trim(), imei = imei.imei, specs = specs.trim(), condition = cond, buyDate = buyDate, buyPrice = parseAmount(buyPrice),
         seller = seller.trim(), sellerPhone = sellerPhone.text.trim(), sellerId = sellerId.trim(), note = note.trim(), askPrice = parseAmount(askPrice),
         edv = imei.edvFor(imei.imei) ?: old?.edv?.takeIf { it.imei == imei.imei },
@@ -294,6 +297,11 @@ fun PhoneSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                     }) { Text("Satışı kaydet", fontWeight = FontWeight.Bold) }
                 }
 
+                // Cihaz testleri: almadan önce telefonu test edin (QR ile, telefonda kurulum gerekmez)
+                if (tests.isNotEmpty()) {
+                    Label("Cihaz testleri")
+                    tests.asReversed().forEach { TestSummary(it) }
+                }
                 if (!canEdit) Text("Telefon kaydı değiştirme yetkiniz yok.", color = c.out, modifier = Modifier.padding(top = 12.dp))
                 else if (!canPrice) Text("Kayıtlı telefonun fiyatını değiştirme yetkiniz yok.", style = mutStyle, modifier = Modifier.padding(top = 12.dp))
                 FlowRow(Modifier.padding(top = 16.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -302,10 +310,17 @@ fun PhoneSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                         val p = build()
                         if (old == null) {
                             val save = { st.buyPhone(p, toCash); onClose() }
-                            if (edvBad) ask = Triple("e-Devlet kaydı sorunlu bir telefonu almak üzeresiniz (${imei.edv?.durum}). Yine de kaydedilsin mi?", { ask = null; save() }, { ask = null })
-                            else save()
+                            val bad = tests.lastOrNull()?.failed.orEmpty()
+                            when {
+                                edvBad -> ask = Triple("e-Devlet kaydı sorunlu bir telefonu almak üzeresiniz (${imei.edv?.durum}). Yine de kaydedilsin mi?", { ask = null; save() }, { ask = null })
+                                bad.isNotEmpty() -> ask = Triple("Cihaz testinde sorunlu çıkan maddeler var: ${bad.joinToString(", ") { it.t }}. Yine de alışı kaydedelim mi?", { ask = null; save() }, { ask = null })
+                                else -> save()
+                            }
                         } else { st.upsertPhone(p); onClose() }
                     }) { Text(if (old == null) "Alışı kaydet" else "Kaydet", fontWeight = FontWeight.Bold) }
+                    if (canEdit && vm.account != null) OutlinedButton(onClick = { testing = true }) {
+                        Icon(Icons.Filled.QrCode2, null, Modifier.padding(end = 6.dp)); Text("Cihazı test et")
+                    }
                     if (old != null && !old.sold && !selling && vm.can(com.cepatolyesi.app.Perm.PHONE_SELL)) OutlinedButton(onClick = {
                         selling = true; if (parseAmount(salePrice) <= 0 && parseAmount(askPrice) > 0) salePrice = askPrice
                     }) { Text("Sat") }
@@ -335,6 +350,11 @@ fun PhoneSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
             confirmButton = { TextButton(onClick = { ds.selectedDateMillis?.let { buyDate = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString() }; pickDate = false }) { Text("Tamam") } },
             dismissButton = { TextButton(onClick = { pickDate = false }) { Text("Vazgeç") } }) { DatePicker(ds) }
     }
+    if (testing) DeviceTestDialog(vm, recId, sellerPhone.text, kind = "phones", model = model.trim(), onResult = { t ->
+        tests = tests + t
+        // Kayıtlı telefonsa sonuç hemen kayda yazılır
+        st.phones.firstOrNull { it.id == recId }?.let { cur -> st.upsertPhone(cur.copy(tests = cur.tests + t)) }
+    }) { testing = false }
     ask?.let { (t, yes, no) -> AskDialog(t, yes, no) }
 }
 
