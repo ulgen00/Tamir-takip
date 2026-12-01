@@ -39,7 +39,7 @@ class AppIconTest {
         assertEquals(0, AppIcons.current(rule.activity))
         rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Ayarlar").performClick()
         rule.onNodeWithText("Uygulama ayarları").performScrollTo().performClick(); rule.waitForIdle()
-        rule.onNode(hasContentDescription("Tamirci")).performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNode(hasContentDescription("Cımbız")).performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithText("Tamam").performClick()
         assertEquals(4, AppIcons.current(rule.activity))
         assertEquals(PackageManager.COMPONENT_ENABLED_STATE_ENABLED, state(4))
@@ -50,7 +50,7 @@ class AppIconTest {
         // Ana ekrana kısayol: yazılan ad ve seçili simge
         val sm = rule.activity.getSystemService(ShortcutManager::class.java)
         shadowOf(sm).setIsRequestPinShortcutSupported(true)
-        rule.onAllNodes(hasText("Ulgen Telekom") and hasSetTextAction())[1].performScrollTo().performTextReplacement("Ulgen Servis")   // [0] dükkan adı
+        rule.onAllNodes(hasText("Ulgen Telekom") and hasSetTextAction())[1].performScrollTo().performTextReplacement("Ulgen Servis")   // [0] işletme adı
         rule.onNodeWithText("Ana ekrana ekle").performScrollTo().performClick(); rule.waitForIdle()
         assertTrue(rule.onAllNodes(hasText("“Ulgen Servis” simgesi ana ekrana eklenir", substring = true)).fetchSemanticsNodes().isNotEmpty())
         rule.onNodeWithText("Tamam").performClick()

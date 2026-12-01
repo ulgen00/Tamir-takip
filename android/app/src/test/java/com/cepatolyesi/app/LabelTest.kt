@@ -93,6 +93,19 @@ class LabelTest {
         savePng(pw, "94-etiket-sifre")
     }
 
+    /** Barkoda ücret ya da Türkçe yazı konunca da basılır (₺ → TL, ç → c...) */
+    @Test fun barcodeWithPrice() {
+        val cfg = PrinterCfg(widthMm = 60, heightMm = 30)
+        val r = sample.copy(price = 1500.0, name = "Çağrı Şık")
+        for ((field, expect) in listOf("{ucret}" to "1.500 TL", "{ad}" to "Cagri Sik")) {
+            val tpl = LabelTemplate(listOf(LabelItem(kind = ItemKind.BARCODE, text = field, x = 2f, y = 5f, w = 56f, h = 12f)))
+            assertEquals(expect, readBarcode(LabelPrinter.render(r, cfg, tpl)))
+        }
+        assertEquals("1.500 TL", LabelTemplate.barcodeText("1.500 ₺"))
+        // Yazı öğesinde ₺ ve Türkçe harfler olduğu gibi kalır
+        assertEquals("1.500 ₺", LabelTemplate.fill("{ucret}", LabelTemplate.repairData(r)))
+    }
+
     @Test fun renderAndSend() = runBlocking {
         val cfg = PrinterCfg(ip = "127.0.0.1", widthMm = 60, heightMm = 30)
         val (port, result) = fakePrinter()

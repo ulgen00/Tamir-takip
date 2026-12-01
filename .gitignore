@@ -1,0 +1,12 @@
+desktop/build/
+desktop/.gradle/
+desktop/.kotlin/
+ios/build/
+ios/.gradle/
+ios/.kotlin/
+ios/.jdk/
+ios/esdeger-test/build/
+ios/esdeger-test/.gradle/
+ios/esdeger-test/.kotlin/
+ios/iosApp/iosApp.xcodeproj/xcuserdata/
+ios/iosApp/iosApp.xcodeproj/project.xcworkspace/xcuserdata/

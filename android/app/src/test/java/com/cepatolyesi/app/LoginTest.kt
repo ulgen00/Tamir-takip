@@ -9,6 +9,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.lifecycle.viewModelScope
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
@@ -65,7 +66,7 @@ class LoginTest {
         // Hesap oluştur → e-postaya kod → doğrula
         val owner = TestServer.email("sahip"); val staff = TestServer.email("usta")
         rule.onNodeWithText("Hesap oluştur").performClick(); rule.waitForIdle()
-        // Alanlar: 0 dükkan, 1 ad, 2 e-posta, 3 şifre, 4 şifre tekrar
+        // Alanlar: 0 işletme, 1 ad, 2 e-posta, 3 şifre, 4 şifre tekrar
         fields()[0].performTextInput("Deneme Telekom"); fields()[1].performTextInput("Ahmet")
         fields()[2].performTextReplacement("ahmet@"); fields()[3].performTextReplacement("gizli123"); fields()[4].performTextInput("gizli123")
         rule.onNodeWithText("Hesabı oluştur").performScrollTo().performClick()
@@ -98,7 +99,7 @@ class LoginTest {
         // Ayarlar > Hesap: çalışan davet et
         rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Ayarlar").performClick()
         rule.onNodeWithText("Hesap").performClick(); rule.waitForIdle()
-        rule.waitUntil(30_000) { has("$owner · Dükkan sahibi (siz)") }
+        rule.waitUntil(30_000) { has("$owner · İşletme sahibi (siz)") }
         rule.onNodeWithText("Çalışan davet et").performScrollTo().performClick(); rule.waitForIdle()
         val n = fields().fetchSemanticsNodes().size
         fields()[n - 2].performTextInput("Usta Mehmet"); fields()[n - 1].performTextInput(staff)
@@ -116,8 +117,7 @@ class LoginTest {
         // Çıkış
         rule.onNodeWithText("Çıkış yap").performScrollTo().performClick()
         rule.onNodeWithText("Evet").performClick()
-        rule.waitUntil(30_000) { vm.account == null }
-        assertTrue(vm.store.repairs.isEmpty())
+        rule.waitUntil(30_000) { vm.account == null && vm.store.repairs.isEmpty() }   // hesap kapandı, telefondaki kayıtlar temizlendi
 
         // Çalışan davet koduyla şifresini belirler ve girer; kayıtlar iner
         rule.onNodeWithText("Şifremi unuttum / Davet kodum var").performClick(); rule.waitForIdle()
@@ -139,7 +139,7 @@ class LoginTest {
     @Test fun unverifiedLoginAndForgot() {
         // Kaydolup doğrulamadan çıkmış kişi giriş yapınca kod ekranı gelir
         val email = TestServer.email("yarim")
-        Api(TestServer.base).register("Yarım Dükkan", email, "gizli123", "")
+        Api(TestServer.base).register("Yarım İşletme", email, "gizli123", "")
         start(emptyList())
         login(email, "gizli123")
         rule.waitUntil(30_000) { has("E-postanızı doğrulayın") }
@@ -168,8 +168,8 @@ class LoginTest {
     }
 
     @Test fun localDataChoice() {
-        // Sunucuda bir dükkan ve bir kaydı var
-        val owner = TestServer.owner("Seçim Dükkan")
+        // Sunucuda bir işletme ve bir kaydı var
+        val owner = TestServer.owner("Seçim İşletme")
         runBlocking {
             val s = Store(null); val e = SyncEngine(s, File.createTempFile("esit", ".json").also { it.delete() }, EmptyCoroutineContext)
             e.bind(owner.shopId); s.upsertRepair(repair("srv", "Sunucudaki")); e.run(Api(TestServer.base), owner.token)
@@ -183,12 +183,39 @@ class LoginTest {
         rule.waitUntil(30_000) { vm.account != null && vm.store.repairs.map { it.name } == listOf("Sunucudaki") }
         logoutForce()
 
-        // Tekrar: bu sefer "Dükkana ekle"
+        // Tekrar: bu sefer "İşletmeye ekle"
         start(listOf(repair("loc", "Telefondaki")))
         login(owner.email, "gizli123")
         rule.waitUntil(30_000) { has("Telefondaki kayıtlar") }
-        rule.onNodeWithText("Dükkana ekle").performClick()
+        rule.onNodeWithText("İşletmeye ekle").performClick()
         rule.waitUntil(30_000) { vm.account != null && vm.store.repairs.size == 2 && vm.sync.pending().isEmpty() && !vm.syncBusy }
         logoutForce()
+    }
+
+    @Test fun deleteAccount() {
+        val owner = TestServer.owner("Silinecek İşletme")
+        runBlocking {
+            val st = Store(null); val e = SyncEngine(st, File.createTempFile("esit", ".json").also { it.delete() }, EmptyCoroutineContext)
+            e.bind(owner.shopId); st.upsertRepair(repair("d1", "Silinecek Müşteri")); e.run(Api(TestServer.base), owner.token)
+        }
+        start(emptyList())
+        login(owner.email, "gizli123")
+        rule.waitUntil(30_000) { vm.account != null && vm.store.repairs.size == 1 }
+        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Ayarlar").performClick()
+        rule.onNodeWithText("Hesap").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Gizlilik politikası").performScrollTo().assertExists()
+        rule.onNodeWithText("Hesabı sil").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); rule.waitForIdle()
+        rule.onNodeWithText("işletmenin bütün kayıtları", substring = true).assertExists()
+        val n = fields().fetchSemanticsNodes().size
+        fields()[n - 1].performTextInput("yanlis1")
+        rule.onNodeWithText("Kalıcı olarak sil").performClick()
+        rule.waitUntil(30_000) { has("Şifre hatalı.") }
+        fields()[n - 1].performTextReplacement("gizli123")
+        shot("118-hesap-sil")
+        rule.onNodeWithText("Kalıcı olarak sil").performClick()
+        rule.waitUntil(30_000) { vm.account == null && vm.store.repairs.isEmpty() }   // hesap kapandı, telefondaki kayıtlar temizlendi
+        rule.waitUntil(30_000) { has("Hesabınız ve işletmenin bütün kayıtları silindi.") }
+        // Sunucuda da yok: aynı bilgilerle girilemez
+        assertTrue(runCatching { Api(TestServer.base).login(owner.email, "gizli123", "B") }.isFailure)
     }
 }

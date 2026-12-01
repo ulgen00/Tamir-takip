@@ -1,0 +1,32 @@
+# Tamirix – iPhone'a yükleme (Mac + Xcode)
+
+Gerekenler: Xcode (App Store'dan, ücretsiz), Apple hesabı (ücretsiz), iPhone ve kablosu.
+
+## 1. Projeyi açın
+1. `Tamirix-iPhone-proje.zip` dosyasını Mac'te açın (ya da depoyu indirin).
+2. `ios/iosApp/iosApp.xcodeproj` dosyasına çift tıklayın; Xcode açılır.
+
+## 2. İmza (bir kez)
+1. Xcode › **Settings › Accounts** › sol alttaki **+** › **Apple ID** ile kendi Apple hesabınızla girin.
+2. Soldaki listede en üstteki **iosApp**'e, ortadaki **TARGETS › iosApp**'e, üstteki **Signing & Capabilities** sekmesine tıklayın.
+3. **Team** kutusundan adınızın yanında "(Personal Team)" yazanı seçin.
+4. "Bundle identifier ... is not available" derse **Bundle Identifier**'ı `com.tamirix.app.adiniz` gibi değiştirin.
+
+## 3. iPhone'u hazırlayın (bir kez)
+1. iPhone'u kabloyla Mac'e takın, "Bu bilgisayara güvenilsin mi?" sorusuna **Güven** deyin.
+2. iPhone'da **Ayarlar › Gizlilik ve Güvenlik › Geliştirici Modu**'nu açın (telefon yeniden başlar).
+
+## 4. Yükleyin
+1. Xcode'un üstündeki cihaz listesinden kendi iPhone'unuzu seçin.
+2. Sol üstteki **▶ (Run)** düğmesine basın.
+   - İlk derleme **10–20 dakika** sürebilir: gerekli Java ve Kotlin araçları bir kez indirilir. Sonrakiler birkaç dakika.
+3. Telefonda "Güvenilmeyen Geliştirici" derse: **Ayarlar › Genel › VPN ve Cihaz Yönetimi** › Apple hesabınız › **Güven**. Sonra Tamirix'i açın.
+
+## Bilinmesi gerekenler
+- Ücretsiz Apple hesabıyla yüklenen uygulama **7 gün** çalışır; sonra iPhone'u takıp ▶'ye yeniden basmak yeterlidir (kayıtlar silinmez, sunucuda da durur).
+- Yıllık 99 $'lık Apple Developer hesabıyla TestFlight üzerinden 1 yıllık, kablosuz kurulum ve çalışanlara dağıtım yapılabilir.
+- Bu ilk sürümde şunlar henüz yok, sonraki sürümde eklenecek: kamerayla barkod okuma, kamerayla fotoğraf çekme ve galeriden seçme, rehberden kişi seçme, yedek dosyasını kaydetme/açma. IMEI yazılabilir ya da kopyalanıp “Yapıştır” ile eklenebilir.
+- Giriş, eşitleme, tamir/alım-satım/stok/kasa, özetler, e-Devlet sorgusu, etiket tasarımı ve Wi-Fi etiket yazıcısı, WhatsApp bildirimi, mağazalar ve çalışanlar çalışır.
+
+## Sorun olursa
+Xcode'un altındaki hata penceresindeki ilk kırmızı satırın ekran görüntüsünü gönderin.

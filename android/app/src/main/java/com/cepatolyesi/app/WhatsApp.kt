@@ -28,6 +28,10 @@ object WhatsApp {
                 (if (r.issue.isNotBlank()) " Yapılacak iş: ${r.issue.replace('\n', ' ')}." else "") +
                 (if (r.deposit > 0) " Alınan ön ödeme: ${money(r.deposit)}." else "") + " – $shop",
             "Fiyat teklifi" to "Merhaba $ad, ${r.model} cihazınızın tamir ücreti $ucret. Onaylıyor musunuz? Kayıt no: $no – $shop",
+        ) + listOfNotNull(r.tests.lastOrNull()?.let { t ->
+            "Test sonuçları" to "Merhaba $ad, ${r.model} cihazınızın testi yapıldı: ${t.passed} madde geçti" +
+                (if (t.failed.isNotEmpty()) ", sorunlu: ${t.failed.joinToString(", ") { it.t }}" else ", sorun bulunmadı") + ". Kayıt no: $no – $shop"
+        }) + listOf(
             "Cihazınız hazır" to "Merhaba $ad, ${r.model} cihazınız hazır. " +
                 (if (r.left > 0) "Ödenecek tutar: ${money(r.left)}${if (r.deposit > 0) " (ön ödeme düşüldü)" else ""}. " else "") +
                 "Teslim almak için bekliyoruz. Kayıt no: $no – $shop",

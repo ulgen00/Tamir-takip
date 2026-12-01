@@ -58,7 +58,7 @@ ok("yarım kalmış kaydın yenilenmesi");
 // Çalışan daveti: davet kodu gider, çalışan kodla şifresini belirler
 r = await call("POST", "/api/users", { email: "usta@ornek.com", name: "Usta" }, owner);
 assert.equal(r.status, 200); const ustaId = r.body.user.id; assert.equal(r.body.user.verified, false);
-const inv = mails.at(-1); assert.equal(inv.purpose, "invite"); assert.equal(inv.to, "usta@ornek.com"); assert.match(inv.subject, /Cep Atölyesi sizi/);
+const inv = mails.at(-1); assert.equal(inv.purpose, "invite"); assert.equal(inv.to, "usta@ornek.com"); assert.match(inv.subject, /sizi Tamirix'e davet etti/);
 assert.equal((await call("POST", "/api/login", { email: "usta@ornek.com", password: "" })).status, 401);   // şifresiz giriş yok
 assert.equal((await call("POST", "/api/register", { shopName: "U", email: "usta@ornek.com", password: "123456" })).status, 409);
 r = await call("POST", "/api/reset", { email: "usta@ornek.com", code: inv.code, password: "usta1234" });
@@ -103,14 +103,14 @@ assert.deepEqual(r.body.changes.map((x) => [x.i, x.d && JSON.parse(x.d).name, x.
 assert.equal(env.DB.db.prepare("SELECT updated_by FROM records WHERE id = 'r1'").get().updated_by, "usta@ornek.com");
 ok("eşitleme, değişiklik ve silme");
 
-// Başka dükkan göremez
+// Başka işletme göremez
 await call("POST", "/api/register", { shopName: "Öteki", email: "oteki@ornek.com", password: "123456" });
 const other = (await call("POST", "/api/verify", { email: "oteki@ornek.com", code: lastCode("oteki@ornek.com", "verify") })).body.token;
 r = await call("POST", "/api/sync", { since: 0, changes: [{ c: "repairs", i: "r1", d: "{\"x\":1}" }] }, other);
 assert.equal(r.body.changes.length, 1); assert.equal(r.body.seq, 1);
 assert.equal(JSON.parse((await call("POST", "/api/sync", { since: 0 }, owner)).body.changes.find((x) => x.i === "r1").d).name, "Ali Veli");
 assert.equal((await call("DELETE", `/api/users/${ustaId}`, null, other)).status, 404);
-ok("dükkanlar birbirini görmez");
+ok("işletmeler birbirini görmez");
 
 // Geçersiz eşitleme istekleri, parça parça çekme
 assert.equal((await call("POST", "/api/sync", { since: 0, changes: [{ c: "kotu", i: "x", d: "{}" }] }, owner)).status, 400);
@@ -159,7 +159,7 @@ assert.equal((await call("POST", "/api/logout", null, o3)).status, 200);
 assert.equal((await call("GET", "/api/me", null, o3)).status, 401);
 ok("şifre değiştirme, silme, kilit, çıkış");
 
-// Şubeler: kayıtlar ayrı; çalışan yalnızca kendi şubeleri; sahip toplu özet ve transfer
+// Mağazalar: kayıtlar ayrı; çalışan yalnızca kendi mağazaları; sahip toplu özet ve transfer
 {
   await call("POST", "/api/register", { shopName: "Zincir", email: "zincir@ornek.com", password: "123456" });
   const own = (await call("POST", "/api/verify", { email: "zincir@ornek.com", code: lastCode("zincir@ornek.com", "verify") })).body;
@@ -180,7 +180,7 @@ ok("şifre değiştirme, silme, kilit, çıkış");
   ] }, tok);
   assert.deepEqual((await call("POST", "/api/sync", { since: 0, branch: "ana" }, tok)).body.changes.map((x) => x.i).sort(), ["a1", "r1", "s1"]);
   assert.deepEqual((await call("POST", "/api/sync", { since: 0, branch: kd }, tok)).body.changes.map((x) => x.i).sort(), ["k1", "k2", "k3"]);
-  // Aynı kimlik iki şubede ayrı kayıt
+  // Aynı kimlik iki mağazada ayrı kayıt
   await call("POST", "/api/sync", { since: 0, branch: kd, changes: [{ c: "repairs", i: "r1", d: JSON.stringify({ id: "r1", st: 3 }) }] }, tok);
   assert.equal(JSON.parse((await call("POST", "/api/sync", { since: 0, branch: "ana" }, tok)).body.changes.find((x) => x.i === "r1").d).st, 0);
   // Çalışan: yalnızca Kadıköy
@@ -208,26 +208,38 @@ ok("şifre değiştirme, silme, kilit, çıkış");
   const kdStock = (await call("POST", "/api/sync", { since: 0, branch: kd }, tok)).body.changes.filter((x) => x.c === "stock");
   assert.equal(kdStock.length, 1); assert.equal(JSON.parse(kdStock[0].d).qty, 3); assert.equal(JSON.parse(kdStock[0].d).cost, 800);
   const logs = (await call("POST", "/api/sync", { since: 0, branch: "ana" }, tok)).body.changes.filter((x) => x.c === "stockLog").map((x) => JSON.parse(x.d));
-  assert.deepEqual(logs.map((l) => [l.delta, l.note]), [[-2, "Kadıköy şubesine gönderildi"], [-1, "Kadıköy şubesine gönderildi"]]);
+  assert.deepEqual(logs.map((l) => [l.delta, l.note]), [[-2, "Kadıköy mağazasına gönderildi"], [-1, "Kadıköy mağazasına gönderildi"]]);
   assert.equal((await call("POST", "/api/transfer", { from: "ana", to: kd, id: "s1", qty: 1 }, st.token)).status, 403);
-  // Şube silme: kaydı varsa olmaz, merkez hiç silinmez; ad değişir
+  // Bütün işletme özeti: iki mağazanın parası, birleşik stok ve stok giriş-çıkışları (yalnızca sahip)
+  assert.equal((await call("GET", "/api/overview?month=" + new Date().toISOString().slice(0, 7), null, st.token)).status, 403);
+  r = await call("GET", "/api/overview?month=2026-11", null, tok);
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.branches.map((b) => [b.name, b.income, b.expense, b.open]), [["Merkez", 1000, 0, 1], ["Kadıköy", 300, 100, 0]]);
+  assert.equal(r.body.tx.length, 3); assert.ok(r.body.tx.every((x) => x.b && x.type));
+  assert.equal(r.body.cats.reduce((t, c) => t + (c.type === "in" ? c.total : 0), 0), 1300);
+  const ekran = r.body.stock.find((x) => x.per.length === 2);
+  assert.ok(ekran, JSON.stringify(r.body.stock)); assert.equal(ekran.qty, 5);   // merkezde 2 + Kadıköy'de 3
+  const month = new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 7);
+  const mv = (await call("GET", "/api/overview?month=" + month, null, tok)).body.moves;
+  assert.ok(mv.some((m) => m.delta === 3 || m.delta === 2), JSON.stringify(mv)); assert.ok(mv.every((m) => m.name !== "Silinmiş ürün"));
+  // Mağaza silme: kaydı varsa olmaz, merkez hiç silinmez; ad değişir
   assert.equal((await call("DELETE", `/api/branches/${kd}`, null, tok)).status, 400);
   assert.equal((await call("DELETE", "/api/branches/ana", null, tok)).status, 400);
-  assert.equal((await call("POST", `/api/branches/${kd}`, { name: "Kadıköy Şube" }, tok)).status, 200);
+  assert.equal((await call("POST", `/api/branches/${kd}`, { name: "Kadıköy Mağaza" }, tok)).status, 200);
   const bos = (await call("POST", "/api/branches", { name: "Boş" }, tok)).body.branch.id;
   assert.equal((await call("DELETE", `/api/branches/${bos}`, null, tok)).status, 200);
-  assert.deepEqual((await call("GET", "/api/branches", null, tok)).body.branches.map((b) => b.name), ["Merkez", "Kadıköy Şube"]);
-  // Davette yetki ve şube: katıldığı anda geçerli
+  assert.deepEqual((await call("GET", "/api/branches", null, tok)).body.branches.map((b) => b.name), ["Merkez", "Kadıköy Mağaza"]);
+  // Davette yetki ve mağaza: katıldığı anda geçerli
   r = await call("POST", "/api/users", { email: "yeni@ornek.com", name: "Yeni", perms: { kasa_gor: true, stok_ekle: false }, branches: [kd] }, tok);
   assert.equal(r.status, 200); assert.deepEqual(r.body.user.perms, { kasa_gor: true, stok_ekle: false }); assert.deepEqual(r.body.user.branches, [kd]);
   const yeni = (await call("POST", "/api/reset", { email: "yeni@ornek.com", code: lastCode("yeni@ornek.com", "invite"), password: "123456" })).body;
   assert.deepEqual(yeni.user.perms, { kasa_gor: true, stok_ekle: false }); assert.deepEqual(yeni.user.branches.map((x) => x.id), [kd]);
   assert.equal((await call("POST", "/api/users", { email: "kotu@ornek.com", perms: { "X": 1 } }, tok)).status, 400);
   assert.equal((await call("POST", "/api/users", { email: "kotu@ornek.com", branches: ["yokyok"] }, tok)).status, 400);
-  ok("şubeler, çalışan şubeleri, toplu özet, transfer, davette yetki/şube");
+  ok("mağazalar, çalışan mağazaları, toplu özet, transfer, davette yetki/mağaza");
 }
 
-// Var olan veritabanının şubelere taşınması (migrate-0003); eski şema dosyası verilirse (ESKI_SEMA=...)
+// Var olan veritabanının mağazalara taşınması (migrate-0003); eski şema dosyası verilirse (ESKI_SEMA=...)
 if (process.env.ESKI_SEMA) {
   const { DatabaseSync } = await import("node:sqlite");
   const { readFileSync } = await import("node:fs");
@@ -243,7 +255,7 @@ if (process.env.ESKI_SEMA) {
   ok("eski veritabanının taşınması");
 }
 
-// Fotoğraflar: yükle, indir, başka dükkan göremez, sil
+// Fotoğraflar: yükle, indir, başka işletme göremez, sil
 {
   const tok = (await call("POST", "/api/login", { email: "zincir@ornek.com", password: "123456" })).body.token;
   const img = Buffer.from("sahte-jpeg-" + "x".repeat(5000)).toString("base64");
@@ -257,6 +269,65 @@ if (process.env.ESKI_SEMA) {
   assert.equal((await call("DELETE", "/api/photos/abc123", null, tok)).status, 200);
   assert.equal((await call("GET", "/api/photos/abc123", null, tok)).status, 404);
   ok("fotoğraflar");
+}
+
+// Hesap silme: çalışan kendi hesabını, sahip bütün işletmeyi; web formu; sayfalar
+{
+  const reg = async (email, shop) => { await call("POST", "/api/register", { shopName: shop, email, password: "123456" }); return (await call("POST", "/api/verify", { email, code: lastCode(email, "verify") })).body.token; };
+  const t = await reg("sil@ornek.com", "Silinecek");
+  await call("POST", "/api/users", { email: "silusta@ornek.com" }, t);
+  const st = (await call("POST", "/api/reset", { email: "silusta@ornek.com", code: lastCode("silusta@ornek.com", "invite"), password: "123456" })).body.token;
+  await call("POST", "/api/sync", { since: 0, changes: [{ c: "repairs", i: "r1", d: "{}" }] }, t);
+  await call("PUT", "/api/photos/silfoto1", { data: "aGVsbG8=" }, t);
+  // Çalışan: yanlış şifre olmaz; doğru şifreyle yalnızca kendisi silinir
+  assert.equal((await call("POST", "/api/account/delete", { password: "yanlis" }, st)).status, 401);
+  r = await call("POST", "/api/account/delete", { password: "123456" }, st);
+  assert.equal(r.status, 200); assert.equal(r.body.message, "Hesabınız silindi.");
+  assert.equal((await call("GET", "/api/me", null, st)).status, 401);
+  assert.equal((await call("POST", "/api/sync", { since: 0 }, t)).body.changes.length, 1);   // işletme kayıtları duruyor
+  // Sahip: web formundan; işletmenin her şeyi silinir
+  assert.equal((await call("POST", "/api/account/delete-web", { email: "sil@ornek.com", password: "x" })).status, 401);
+  r = await call("POST", "/api/account/delete-web", { email: "SIL@ornek.com", password: "123456" });
+  assert.equal(r.status, 200); assert.equal(r.body.message, "Hesabınız ve işletmenin bütün kayıtları silindi.");
+  const db = env.DB.db;
+  for (const [tbl, w] of [["shops", "name = 'Silinecek'"], ["users", "email LIKE 'sil%@ornek.com'"], ["photos", "id = 'silfoto1'"], ["records", "shop_id NOT IN (SELECT id FROM shops)"], ["branches", "shop_id NOT IN (SELECT id FROM shops)"]])
+    assert.equal(db.prepare(`SELECT count(*) n FROM ${tbl} WHERE ${w}`).get().n, 0, tbl);
+  assert.equal((await call("POST", "/api/login", { email: "sil@ornek.com", password: "123456" })).status, 401);
+  // Sayfalar
+  for (const path of ["/gizlilik", "/hesap-sil"]) {
+    const res = await worker.fetch(new Request("https://x.test" + path), env);
+    assert.equal(res.status, 200); assert.match(res.headers.get("Content-Type"), /text\/html/);
+    const html = await res.text(); assert.match(html, path === "/gizlilik" ? /bağlantılı değildir/ : /Hesabımı kalıcı olarak sil/);
+  }
+  ok("hesap silme ve web sayfaları");
+}
+
+// Cihaz testi: oturum aç, sayfa açılır, sonuç gönderilir, uygulama okur; başka işletme göremez; süre dolunca kapanır
+{
+  const reg = async (email, shop) => { await call("POST", "/api/register", { shopName: shop, email, password: "123456" }); return (await call("POST", "/api/verify", { email, code: lastCode(email, "verify") })).body.token; };
+  const t = await reg("testci@ornek.com", "Test Dükkanı");
+  await call("POST", "/api/sync", { since: 0, changes: [{ c: "repairs", i: "rt1", d: JSON.stringify({ id: "rt1", model: "iPhone 13", name: "Gizli Müşteri" }) }] }, t);
+  assert.equal((await call("POST", "/api/tests", { repair: "rt1", branch: "yok" }, t)).status, 403);
+  r = await call("POST", "/api/tests", { repair: "rt1" }, t);
+  assert.equal(r.status, 200); const tok = r.body.token; assert.match(r.body.url, /\/t\/[0-9a-f]{20}$/);
+  assert.equal((await call("GET", "/api/tests/" + tok, null, t)).body.status, "waiting");
+  let res = await worker.fetch(new Request("https://x.test/t/" + tok), env);
+  assert.equal(res.status, 200); let html = await res.text();
+  assert.match(html, /Cihaz testi/); assert.match(html, /iPhone 13/); assert.match(html, /Test Dükkanı/); assert.doesNotMatch(html, /Gizli Müşteri/);
+  res = await worker.fetch(new Request("https://x.test/t/" + tok + "/sonuc", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ items: [{ k: "dokunmatik", t: "Dokunmatik", r: "ok" }, { k: "hoparlor", t: "Hoparlör", r: "fail", n: "cızırtı" }, { k: "<x>", t: "kötü", r: "ok" }], note: "arka cam çatlak", device: "iPhone (iOS 18.1)" }) }), env);
+  assert.equal(res.status, 200);
+  r = await call("GET", "/api/tests/" + tok, null, t);
+  assert.equal(r.body.status, "done"); assert.equal(r.body.result.items.length, 2); assert.equal(r.body.result.items[1].n, "cızırtı"); assert.equal(r.body.result.note, "arka cam çatlak");
+  // Başka işletme bu testi okuyamaz
+  const t2 = await reg("baskasi@ornek.com", "Başka");
+  assert.equal((await call("GET", "/api/tests/" + tok, null, t2)).status, 404);
+  // Süre dolunca sayfa açılmaz, sonuç gönderilemez
+  env.DB.db.prepare("UPDATE tests SET expires = 1 WHERE token = ?").run(tok);
+  assert.equal((await worker.fetch(new Request("https://x.test/t/" + tok), env)).status, 404);
+  assert.equal((await worker.fetch(new Request("https://x.test/t/" + tok + "/sonuc", { method: "POST", body: "{}" }), env)).status, 404);
+  assert.equal((await worker.fetch(new Request("https://x.test/t/0000000000000000000a"), env)).status, 404);
+  ok("cihaz testi (QR)");
 }
 
 // Mail gönderilemezse kayıt hata verir (gerçek ortamda anahtar yoksa)

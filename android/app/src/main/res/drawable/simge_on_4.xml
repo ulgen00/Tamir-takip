@@ -1,9 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Material Icons "handyman" (Apache-2.0), uygulama simgesi ön yüzü -->
+<!-- Cımbız, uygulama simgesi ön yüzü -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <group android:translateX="30" android:translateY="30" android:scaleX="2" android:scaleY="2">
-        <path android:fillColor="#FFFFFF" android:pathData="m21.67 18.17-5.3-5.3h-.99l-2.54 2.54v.99l5.3 5.3c.39.39 1.02.39 1.41 0l2.12-2.12a.996.996 0 0 0 0-1.41z" />
-        <path android:fillColor="#FFFFFF" android:pathData="m17.34 10.19 1.41-1.41 2.12 2.12a3 3 0 0 0 0-4.24l-3.54-3.54-1.41 1.41V1.71l-.7-.71-3.54 3.54.71.71h2.83l-1.41 1.41 1.06 1.06-2.89 2.89-4.13-4.13V5.06L4.83 2.04 2 4.87 5.03 7.9h1.41l4.13 4.13-.85.85H7.6l-5.3 5.3a.996.996 0 0 0 0 1.41l2.12 2.12c.39.39 1.02.39 1.41 0l5.3-5.3v-2.12l5.15-5.15 1.06 1.05z" />
+    <group android:translateX="25.2" android:translateY="25.2" android:scaleX="2.4" android:scaleY="2.4">
+        <group android:rotation="-45" android:pivotX="12" android:pivotY="12">
+            <!-- üst kol: dipte geniş, uca doğru incelip öbür kola değer -->
+            <path android:fillColor="#FFFFFF" android:pathData="M22.6 7.8 L22.6 10.2 L8 10.9 L1.2 11.95 L1 11.4 L8 8.9 Z" />
+            <!-- alt kol -->
+            <path android:fillColor="#FFFFFF" android:pathData="M22.6 16.2 L22.6 13.8 L8 13.1 L1.2 12.05 L1 12.6 L8 15.1 Z" />
+            <!-- birleşim -->
+            <path android:fillColor="#FFFFFF" android:pathData="M20.8 7.8 H22.2 A1.6 1.6 0 0 1 23.8 9.4 V14.6 A1.6 1.6 0 0 1 22.2 16.2 H20.8 Z" />
+        </group>
     </group>
 </vector>

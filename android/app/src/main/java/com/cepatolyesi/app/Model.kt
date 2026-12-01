@@ -53,12 +53,27 @@ data class Repair(
     val by: String = "",
     /** Cihaz fotoğraflarının kimlikleri */
     val photos: List<String> = emptyList(),
+    /** QR ile yapılan cihaz testleri (en yenisi sonda) */
+    val tests: List<DeviceTest> = emptyList(),
 ) {
     val stSince get() = stDate.ifEmpty { date }
     val left get() = (price - deposit).coerceAtLeast(0.0)
     /** Garantinin bittiği gün (garanti yoksa null) */
     val warrantyUntil: String? get() = if (warranty > 0 && doneDate.isNotEmpty()) runCatching { LocalDate.parse(doneDate).plusMonths(warranty.toLong()).toString() }.getOrNull() else null
 }
+
+/** Cihaz testi: test edilen telefonda QR ile açılan sayfanın sonucu. at: sunucuya geldiği an (ms) */
+data class DeviceTest(val at: Long, val device: String, val note: String, val items: List<TestItem>) {
+    val passed get() = items.count { it.r == "ok" }
+    val failed get() = items.filter { it.r == "fail" }
+}
+/** k: anahtar, t: başlık, r: ok | fail | skip, n: not */
+data class TestItem(val k: String, val t: String, val r: String, val n: String = "")
+
+fun deviceTestOf(o: JSONObject) = DeviceTest(o.optLong("at"), o.optString("device"), o.optString("note"),
+    o.optJSONArray("items")?.let { a -> (0 until a.length()).map { a.getJSONObject(it).let { x -> TestItem(x.optString("k"), x.optString("t"), x.optString("r"), x.optString("n")) } } } ?: emptyList())
+fun DeviceTest.toJson(): JSONObject = JSONObject().put("at", at).put("device", device).put("note", note)
+    .put("items", JSONArray().apply { items.forEach { put(JSONObject().put("k", it.k).put("t", it.t).put("r", it.r).put("n", it.n)) } })
 
 /** Ön ödemenin kasa kaydı: her tamir için tek kayıt */
 fun depositTxId(repairId: String) = "kapora-$repairId"
@@ -82,7 +97,7 @@ fun lockText(type: String, v: String): String = when {
 }
 
 /**
- * Alım-satım: dükkana alınan (ikinci el) telefon. Satılınca sold=true ve satış bilgileri dolar.
+ * Alım-satım: işletmeye alınan (ikinci el) telefon. Satılınca sold=true ve satış bilgileri dolar.
  * sellerId: satıcının TC kimlik numarası (isteğe bağlı). warranty: satışta verilen garanti (ay).
  */
 data class Phone(
@@ -121,10 +136,10 @@ class Store(var file: File?) {
     val stock = mutableStateListOf<StockItem>()
     /** Stok geçmişi */
     val stockLog = mutableStateListOf<StockMove>()
-    /** IMEI'nin ilk 8 hanesi -> bu dükkanda kaydedilen model adı */
+    /** IMEI'nin ilk 8 hanesi -> bu işletmede kaydedilen model adı */
     val tac = mutableStateMapOf<String, String>()
 
-    /** Dosyadan okur; dosya yoksa boş başlar (şube değişince önceki şubenin kayıtları kalmasın) */
+    /** Dosyadan okur; dosya yoksa boş başlar (mağaza değişince önceki mağazanın kayıtları kalmasın) */
     fun load() {
         val f = file ?: return
         runCatching { fromJson(if (f.exists()) f.readText() else "{}") }
@@ -356,6 +371,7 @@ class Store(var file: File?) {
             if (doneDate.isNotEmpty()) put("doneDate", doneDate)
             if (by.isNotEmpty()) put("by", by)
             if (photos.isNotEmpty()) put("photos", JSONArray(photos))
+            if (tests.isNotEmpty()) put("tests", JSONArray().apply { tests.forEach { put(it.toJson()) } })
             if (parts.isNotEmpty()) put("parts", JSONArray().apply { parts.forEach { u -> put(JSONObject().put("id", u.stockId).put("name", u.name).put("qty", u.qty).put("cost", u.cost)) } })
             edv?.let { e -> put("edv", JSONObject().apply {
                 put("imei", e.imei); put("durum", e.durum); put("sinif", e.sinif); put("kaynak", e.kaynak); put("tarih", e.tarih); put("model", e.model)
@@ -404,6 +420,7 @@ class Store(var file: File?) {
             stDate = o.optString("stDate"), deposit = o.optDouble("deposit", 0.0).let { if (it.isNaN()) 0.0 else it },
             warranty = o.optInt("warranty"), doneDate = o.optString("doneDate"), by = o.optString("by"),
             photos = o.optJSONArray("photos")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
+            tests = o.optJSONArray("tests")?.let { a -> (0 until a.length()).mapNotNull { k -> a.optJSONObject(k)?.let { deviceTestOf(it) } } } ?: emptyList(),
             parts = o.optJSONArray("parts")?.let { a -> (0 until a.length()).map { k -> a.getJSONObject(k).let { u ->
                 UsedPart(u.optString("id"), u.optString("name"), u.optInt("qty", 1), u.optDouble("cost", 0.0).let { c -> if (c.isNaN()) 0.0 else c })
             } }.filter { it.stockId.isNotEmpty() && it.qty > 0 } } ?: emptyList(),

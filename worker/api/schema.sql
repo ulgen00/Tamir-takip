@@ -1,4 +1,4 @@
--- Cep Atölyesi online sistem veritabanı (Cloudflare D1 / SQLite)
+-- Tamirix online sistem veritabanı (Cloudflare D1 / SQLite)
 
 CREATE TABLE IF NOT EXISTS shops (
   id TEXT PRIMARY KEY,
@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS shops (
   created INTEGER NOT NULL
 );
 
--- Şubeler: her dükkanın en az bir şubesi vardır ("ana", adı "Merkez"). Kayıtlar şubeye göre ayrıdır.
+-- Mağazalar: her işletmenin en az bir mağazası vardır ("ana", adı "Merkez"). Kayıtlar mağazaya göre ayrıdır.
 CREATE TABLE IF NOT EXISTS branches (
   shop_id TEXT NOT NULL,
   id TEXT NOT NULL,
@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS branches (
   PRIMARY KEY (shop_id, id)
 );
 
--- Kullanıcılar: dükkan sahibi (owner) ve çalışanlar (staff). E-postayla girilir; e-posta kodla doğrulanır.
+-- Kullanıcılar: işletme sahibi (owner) ve çalışanlar (staff). E-postayla girilir; e-posta kodla doğrulanır.
 -- Şifre PBKDF2-SHA256 ile saklanır. Davet edilen çalışanın şifresi, davet kodunu girene kadar boştur.
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS users (
   verified INTEGER NOT NULL DEFAULT 0,
   -- Çalışan yetkileri: JSON {"stok_ekle": true, ...}; boş = uygulamanın varsayılanları. Sahip her şeyi yapabilir.
   perms TEXT NOT NULL DEFAULT '',
-  -- Çalışanın erişebildiği şubeler: JSON ["ana", ...]; boş = yalnızca "ana". Sahip hepsine erişir.
+  -- Çalışanın erişebildiği mağazalar: JSON ["ana", ...]; boş = yalnızca "ana". Sahip hepsine erişir.
   branches TEXT NOT NULL DEFAULT '',
   created INTEGER NOT NULL,
   fails INTEGER NOT NULL DEFAULT 0,
@@ -49,7 +49,7 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
 
--- Her dükkanın değişiklik sayacı: her kayıt değişikliği bir sonraki numarayı alır
+-- Her işletmenin değişiklik sayacı: her kayıt değişikliği bir sonraki numarayı alır
 CREATE TABLE IF NOT EXISTS meta (
   shop_id TEXT PRIMARY KEY,
   seq INTEGER NOT NULL DEFAULT 0
@@ -91,3 +91,16 @@ CREATE TABLE IF NOT EXISTS photos (
   created_by TEXT NOT NULL DEFAULT '',
   PRIMARY KEY (shop_id, id)
 );
+
+-- Cihaz testi oturumları: QR ile test edilen telefonda açılan sayfa sonuçları buraya yazar (2 saat geçerli)
+CREATE TABLE IF NOT EXISTS tests (
+  token TEXT PRIMARY KEY,
+  shop_id TEXT NOT NULL,
+  branch TEXT NOT NULL,
+  repair_id TEXT NOT NULL,
+  created INTEGER NOT NULL,
+  expires INTEGER NOT NULL,
+  result TEXT,
+  done_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS tests_shop ON tests(shop_id, repair_id);

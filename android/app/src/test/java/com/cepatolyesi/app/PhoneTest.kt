@@ -136,7 +136,11 @@ class PhoneTest {
         rule.runOnUiThread { vm.updateNav(NavMode.DRAWER); vm.updateMode(ShopMode.BOTH); vm.store.fromJson("{}") }
         assertEquals(1, tabs("Alım-Satım")); assertEquals(1, tabs("Tamir"))
         menu("Ayarlar")
+        // Bölümler satırı kapalı gelir, özette seçili bölüm yazar; dokununca seçenekler açılır
+        rule.onNodeWithText("Yalnızca alım-satım").assertDoesNotExist()
+        rule.onNodeWithText("Bölümler").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithText("Yalnızca alım-satım").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onAllNodes(androidx.compose.ui.test.hasText("Yalnızca alım-satım")).fetchSemanticsNodes().size.let { assertEquals(2, it) }   // satırın özeti + seçenek
         assertEquals(ShopMode.SALES, vm.mode)
         shot("77-bolumler-ayar")
         assertEquals(0, tabs("Tamir"))

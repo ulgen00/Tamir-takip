@@ -29,14 +29,14 @@ val copyTac = tasks.register<CopyTacTask>("copyTac") {
 
 android {
     namespace = "com.cepatolyesi.app"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.cepatolyesi.app"
+        applicationId = "com.tamirix.app"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 32
-        versionName = "5.1"
+        targetSdk = 36
+        versionCode = 43
+        versionName = "6.2"
         // Telefon işlemcileri (x86 yalnızca emülatörde kullanılır; çıkarınca APK yarıya iner)
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }

@@ -6,6 +6,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.filled.ToggleOn
+import androidx.compose.material.icons.filled.ViewModule
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -226,7 +228,7 @@ fun SummaryScreen(vm: AppViewModel, padding: PaddingValues) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = pad(padding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item { Text("Özet", style = MaterialTheme.typography.titleLarge) }
         item { MonthBar(vm.month) { vm.month = it } }
-        // Dükkan sahibi: bütün şubelerin bu ayki toplamı (sunucudan)
+        // İşletme sahibi: bütün mağazaların bu ayki toplamı (sunucudan)
         if (vm.account?.isOwner == true && vm.multiBranch) item { AllBranchesCard(vm) }
         item {
             AppCard {
@@ -305,7 +307,7 @@ fun SettingsScreen(vm: AppViewModel, padding: PaddingValues) {
         val text = runCatching { ctx.contentResolver.openInputStream(uri)!!.bufferedReader().use { it.readText() } }.getOrNull()
         val probe = com.cepatolyesi.app.Store(null)
         val valid = text != null && runCatching { probe.fromJson(text) }.isSuccess
-        ask = if (!valid) Triple("Bu dosya bir Cep Atölyesi yedeği değil.", { ask = null }, null)
+        ask = if (!valid) Triple("Bu dosya bir Tamirix yedeği değil.", { ask = null }, null)
         else Triple("Yedekte ${probe.repairs.size} cihaz ve ${probe.tx.size} kasa kaydı var. Telefondaki kayıtların yerine konsun mu? Şu anki kayıtlar silinir.", {
             ask = null; vm.store.fromJson(text!!); vm.store.save()
         }, { ask = null })
@@ -314,37 +316,53 @@ fun SettingsScreen(vm: AppViewModel, padding: PaddingValues) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(pad(padding)), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Ayarlar", style = MaterialTheme.typography.titleLarge)
         AccountSection(vm) { t -> ask = Triple(t, { ask = null }, null) }
-        Text("Dükkan adı", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
+        Text("İşletme adı", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
         Text("Sol üstte ve etiketlerde görünür. Boş bırakılırsa “$DEFAULT_SHOP” yazar.", style = mutStyle)
         OutlinedTextField(vm.shopName, { vm.updateShopName(it.take(40)) }, Modifier.fillMaxWidth(), singleLine = true, colors = fieldColors(),
             placeholder = { Text(DEFAULT_SHOP) }, keyboardOptions = KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Words))
         // Görünüm ayarları tek satırda: renk paleti, sekmelerin yeri, uygulama simgesi
-        ExpandRow("Uygulama ayarları", "Renk paleti, sekmelerin yeri, uygulama simgesi", Icons.Filled.Tune, "uygulama") {
+        ExpandRow("Uygulama ayarları", "Renk paleti, sekmelerin yeri, uygulama simgesi, özellikler", Icons.Filled.Tune, "uygulama") {
             PaletteSection(vm, inline = true)
             Text("Sekmelerin yeri", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Option("Soldan menü", "Sol üstteki ☰ düğmesiyle ya da ekranın sol kenarından sağa kaydırarak açılır.", vm.nav == NavMode.DRAWER) { vm.updateNav(NavMode.DRAWER) }
                 Option("Alt çubuk", "Sekmeler ekranın altında, her zaman görünür.", vm.nav == NavMode.BOTTOM) { vm.updateNav(NavMode.BOTTOM) }
             }
-            AppIconSection(vm, inline = true) { t -> ask = Triple(t, { ask = null }, null) }
+            Text("Alt çubukta bir sekmeye basılı tutup sağa sola sürükleyerek sırasını değiştirebilirsiniz; soldan menü de aynı sırayı kullanır.", style = mutStyle, modifier = Modifier.padding(top = 6.dp))
+            if (vm.tabOrder.isNotEmpty()) TextButton(onClick = { vm.updateTabOrder(emptyList()) }) { Text("Varsayılan sıraya dön") }
+            // Simge seçimi yalnızca Android'de (masaüstü sürümde AppIcons.COUNT = 0)
+            if (com.cepatolyesi.app.AppIcons.COUNT > 0) AppIconSection(vm, inline = true) { t -> ask = Triple(t, { ask = null }, null) }
+            FeatureSection(vm)
         }
 
-        Text("Bölümler", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
-        Text("Kullanmadığınız bölümün sekmesi gizlenir; kayıtlar silinmez, tekrar açınca geri gelir.", style = mutStyle)
-        Option("Teknik servis ve alım-satım", "Tamir ve Alım-Satım sekmeleri birlikte görünür.", vm.mode == ShopMode.BOTH) { vm.updateMode(ShopMode.BOTH) }
-        Option("Yalnızca teknik servis", "Alım-Satım sekmesi gizlenir.", vm.mode == ShopMode.TECH) { vm.updateMode(ShopMode.TECH) }
-        Option("Yalnızca alım-satım", "Tamir sekmesi gizlenir; uygulama Alım-Satım ile açılır.", vm.mode == ShopMode.SALES) { vm.updateMode(ShopMode.SALES) }
+        // Bölümler: dokununca açılır, seçenekler içinde
+        val modeName = when (vm.mode) { ShopMode.BOTH -> "Teknik servis ve alım-satım"; ShopMode.TECH -> "Yalnızca teknik servis"; ShopMode.SALES -> "Yalnızca alım-satım" }
+        ExpandRow("Bölümler", modeName, Icons.Filled.ViewModule, "bolumler") {
+            Text("Kullanmadığınız bölümün sekmesi gizlenir; kayıtlar silinmez, tekrar açınca geri gelir.", style = mutStyle)
+            Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Option("Teknik servis ve alım-satım", "Tamir ve Alım-Satım sekmeleri birlikte görünür.", vm.mode == ShopMode.BOTH) { vm.updateMode(ShopMode.BOTH) }
+                Option("Yalnızca teknik servis", "Alım-Satım sekmesi gizlenir.", vm.mode == ShopMode.TECH) { vm.updateMode(ShopMode.TECH) }
+                Option("Yalnızca alım-satım", "Tamir sekmesi gizlenir; uygulama Alım-Satım ile açılır.", vm.mode == ShopMode.SALES) { vm.updateMode(ShopMode.SALES) }
+            }
+        }
 
         PrinterSection(vm) { t -> ask = Triple(t, { ask = null }, null) }
 
 
         Text("Yedekleme", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
-        Text("Kayıtlar yalnızca bu telefonda durur. Telefon değiştirirken ya da kaybolmaya karşı yedek alın. Yedek dosyası web sürümüyle de uyumludur.", style = mutStyle)
+        Text("Kayıtlar sunucuda saklanır ve telefonlar arasında eşitlenir. İsterseniz ayrıca bir yedek dosyası alabilirsiniz.", style = mutStyle)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { export.launch("cep-atolyesi-yedek-${today()}.json") }) { Text("Yedeği kaydet") }
             if (vm.can(com.cepatolyesi.app.Perm.BACKUP_RESTORE)) OutlinedButton(onClick = { import.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }) { Text("Yedekten yükle") }
         }
-        Text("Sürüm ${BuildConfigInfo.versionName(ctx)}", style = mutStyle, modifier = Modifier.padding(top = 16.dp))
+        Text("Hakkında", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp))
+        Text("Tamirix T.C. devleti, e-Devlet Kapısı ya da herhangi bir kamu kurumuyla bağlantılı değildir. IMEI kayıt durumu, e-Devlet’in herkese açık sorgusundan alınır.", style = mutStyle)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val open = { url: String -> runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) } }
+            TextButton(onClick = { open(com.cepatolyesi.app.PRIVACY_URL) }) { Text("Gizlilik politikası") }
+            TextButton(onClick = { open(com.cepatolyesi.app.DELETE_ACCOUNT_URL) }) { Text("Hesap silme") }
+        }
+        Text("Sürüm ${BuildConfigInfo.versionName(ctx)}", style = mutStyle)
     }
     ask?.let { (t, yes, no) -> AskDialog(t, yes, no) }
 }
@@ -373,6 +391,27 @@ private fun PaletteSection(vm: AppViewModel, inline: Boolean = false) {
 }
 
 /** Dokununca açılıp kapanan ayar satırı; kapalıyken başlık ve o anki ayarın özeti görünür */
+/** Açılıp kapanabilen özellikler: tamir kaydında fotoğraf, ön ödeme ve garanti */
+@Composable
+private fun FeatureSection(vm: AppViewModel) {
+    val on = listOf(vm.featPhotos to "Fotoğraf", vm.featDeposit to "Ön ödeme", vm.featWarranty to "Garanti").filter { it.first }.map { it.second }
+    ExpandRow("Açılıp kapanabilen özellikler", if (on.isEmpty()) "Hepsi kapalı" else on.joinToString(", ") + " açık", Icons.Filled.ToggleOn, "ozellikler") {
+        Text("Kapattığınız özellik tamir kaydında ve listede görünmez. Daha önce girilmiş bilgiler silinmez; tekrar açınca geri gelir.", style = mutStyle)
+        FeatureSwitch("Cihaz fotoğrafları", "Tamir kaydına fotoğraf çekme ve galeriden ekleme", vm.featPhotos) { vm.updateFeatPhotos(it) }
+        FeatureSwitch("Ön ödeme", "Tamir alınırken peşin alınan tutar; teslimde kalanı tahsil edilir", vm.featDeposit) { vm.updateFeatDeposit(it) }
+        FeatureSwitch("Garanti", "Teslimde verilen garanti süresi ve garanti uyarıları", vm.featWarranty) { vm.updateFeatWarranty(it) }
+    }
+}
+
+@Composable
+private fun FeatureSwitch(title: String, desc: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().toggleable(checked, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = onChange).padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) { Text(title, fontWeight = FontWeight.Bold); Text(desc, style = mutStyle) }
+        androidx.compose.material3.Switch(checked, null)
+    }
+}
+
 @Composable
 fun ExpandRow(title: String, summary: String, icon: androidx.compose.ui.graphics.vector.ImageVector, key: String, content: @Composable () -> Unit) {
     val c = LocalColors.current
@@ -585,7 +624,7 @@ private fun AppIconSection(vm: AppViewModel, inline: Boolean = false, say: (Stri
             }
         }
         Text("Ana ekranda görünecek ad", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp))
-        Text("Android, uygulama menüsündeki adın uygulamadan değiştirilmesine izin vermez; orada “Cep Atölyesi” yazar. Yazdığınız ad ve seçtiğiniz simgeyle ana ekrana kısayol eklenir.", style = mutStyle)
+        Text("Android, uygulama menüsündeki adın uygulamadan değiştirilmesine izin vermez; orada “Tamirix” yazar. Yazdığınız ad ve seçtiğiniz simgeyle ana ekrana kısayol eklenir.", style = mutStyle)
         OutlinedTextField(name, { name = it.take(30) }, Modifier.fillMaxWidth().padding(top = 6.dp), singleLine = true, colors = fieldColors(),
             keyboardOptions = KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Words))
         Button(onClick = {
@@ -617,7 +656,7 @@ private fun AllBranchesCard(vm: AppViewModel) {
         catch (e: com.cepatolyesi.app.ApiError) { error = e.message ?: "" }
     }
     AppCard {
-        Text("Tüm şubeler", fontWeight = FontWeight.Bold)
+        Text("Tüm mağazalar", fontWeight = FontWeight.Bold)
         if (error.isNotEmpty()) Text(error, color = c.out)
         val l = list
         if (l == null && error.isEmpty()) Text("Yükleniyor…", style = mutStyle)
@@ -639,6 +678,7 @@ private fun AllBranchesCard(vm: AppViewModel) {
                 Text(money(inc - exp), fontWeight = FontWeight.Bold, fontSize = 18.sp, color = if (inc - exp >= 0) c.inc else c.out)
             }
             Text("Telefondaki değişiklikler eşitlendikten sonra burada görünür.", style = mutStyle, modifier = Modifier.padding(top = 6.dp))
+            androidx.compose.material3.OutlinedButton(onClick = { vm.showOverview = true }, modifier = Modifier.padding(top = 8.dp)) { Text("Bütün işletmeyi aç") }
         }
     }
 }

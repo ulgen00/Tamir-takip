@@ -1,7 +1,7 @@
 package com.cepatolyesi.app
 
 /**
- * Çalışan yetkileri. Dükkan sahibi her şeyi yapabilir; çalışanınkileri sahip Ayarlar > Hesap > Çalışanlar'dan açıp kapatır.
+ * Çalışan yetkileri. İşletme sahibi her şeyi yapabilir; çalışanınkileri sahip Ayarlar > Hesap > Çalışanlar'dan açıp kapatır.
  * Sunucuda {anahtar: true/false} olarak saklanır; kaydı olmayan yetki için varsayılan geçerlidir.
  * Yeni kayıt girerken fiyat yazmak serbesttir; "fiyat düzeltme" yetkileri var olan kaydın fiyatını değiştirmek içindir.
  */
@@ -25,7 +25,7 @@ enum class Perm(val key: String, val group: String, val title: String, val desc:
     CASH_VIEW("kasa_gor", "Kasa", "Kasa, Özet ve kârı görme", "Kapalıysa Kasa ve Özet sekmeleri ile kâr tutarları gizlenir.", false),
     CASH_EDIT("kasa_duzenle", "Kasa", "Kasa kaydı ekleme ve düzeltme", "Gelir/gider ekleme, değiştirme, silme (Kasa'yı görme yetkisi de gerekir).", false),
 
-    BACKUP_RESTORE("yedek_yukle", "Ayarlar", "Yedekten geri yükleme", "Telefona kaydedilmiş yedek dosyasıyla dükkanın kayıtlarını değiştirme.", false);
+    BACKUP_RESTORE("yedek_yukle", "Ayarlar", "Yedekten geri yükleme", "Telefona kaydedilmiş yedek dosyasıyla işletmenin kayıtlarını değiştirme.", false);
 
     companion object {
         val GROUPS = entries.map { it.group }.distinct()

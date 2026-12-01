@@ -15,7 +15,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-const val DEFAULT_SHOP = "Cep Atölyesi"
+const val DEFAULT_SHOP = "Tamirix"
 
 /** Etiket türü: tamire alınan cihaz ya da satılık/satılan telefon */
 enum class LabelKind { REPAIR, SALE }
@@ -54,13 +54,13 @@ data class LabelTemplate(val items: List<LabelItem>) {
     companion object {
         /** Kayıttan doldurulabilen alanlar: (etiket, yer tutucu) */
         val FIELDS = listOf(
-            "Dükkan" to "{dukkan}", "Müşteri" to "{ad}", "Telefon" to "{telefon}", "Model" to "{model}", "Arıza" to "{ariza}", "IMEI" to "{imei}",
+            "İşletme" to "{dukkan}", "Müşteri" to "{ad}", "Telefon" to "{telefon}", "Model" to "{model}", "Arıza" to "{ariza}", "IMEI" to "{imei}",
             "Tarih" to "{tarih}", "Kayıt no" to "{kayitno}", "Ücret" to "{ucret}", "Durum" to "{durum}", "Toptancı" to "{toptanci}",
             "Kilit" to "{sifre}", "Ön ödeme" to "{kapora}", "Kalan" to "{kalan}", "Garanti" to "{garanti}",
         )
         /** Satış etiketi alanları */
         val SALE_FIELDS = listOf(
-            "Dükkan" to "{dukkan}", "Model" to "{model}", "Özellikler" to "{ozellik}", "Kondisyon" to "{kondisyon}", "IMEI" to "{imei}",
+            "İşletme" to "{dukkan}", "Model" to "{model}", "Özellikler" to "{ozellik}", "Kondisyon" to "{kondisyon}", "IMEI" to "{imei}",
             "Fiyat" to "{fiyat}", "Garanti" to "{garanti}", "e-Devlet" to "{edevlet}", "Tarih" to "{tarih}", "Kayıt no" to "{kayitno}", "Alan kişi" to "{alan}",
         )
         fun fields(k: LabelKind) = if (k == LabelKind.SALE) SALE_FIELDS else FIELDS
@@ -113,7 +113,8 @@ data class LabelTemplate(val items: List<LabelItem>) {
                 t("{dukkan}", 1.5f, 0.9f, 34f, 2.5f, bold = true),
                 t("{tarih}", 25f, 0.9f, 33.5f, 2.5f, align = 2),
                 LabelItem(kind = ItemKind.LINE, x = 1.5f * sx, y = 4.1f * sy, w = 57f * sx, h = 0.25f),
-                t("{ad}", 1.5f, 4.8f, 57f, 4f, bold = true),
+                t("{ad}", 1.5f, 4.8f, 38f, 4f, bold = true),
+                t("{ucret}", 40f, 5.3f, 18.5f, 3.5f, bold = true, align = 2),
                 t("{telefon}", 1.5f, 9.3f, 45f, 3.25f),
                 t("{model}", 1.5f, 13f, 45f, 3.25f, bold = true),
                 t("{ariza}", 1.5f, 16.8f, 45f, 2.75f),
@@ -145,7 +146,7 @@ data class LabelTemplate(val items: List<LabelItem>) {
         fun defaultFor(k: LabelKind, w: Int, h: Int) = if (k == LabelKind.SALE) defaultSale(w, h) else default(w, h)
 
         /** {alan} yer tutucularını kayıttaki bilgiyle doldurur */
-        /** shop: Ayarlar'daki dükkan adı */
+        /** shop: Ayarlar'daki işletme adı */
         fun fill(text: String, r: Repair, shop: String = DEFAULT_SHOP): String = fill(text, repairData(r, shop))
         /** Yazıdaki alanların hepsi boşsa ("IMEI {imei}" gibi) yazı hiç basılmaz */
         fun fill(text: String, d: LabelData): String {
@@ -182,7 +183,7 @@ data class LabelTemplate(val items: List<LabelItem>) {
                         c.drawText(txt, tx, y - p.ascent(), p)
                     }
                     ItemKind.BARCODE -> {
-                        val s = fill(it.text, r); if (s.isEmpty()) continue
+                        val s = barcodeText(fill(it.text, r)); if (s.isEmpty()) continue
                         val m = runCatching { Code128Writer().encode(s, BarcodeFormat.CODE_128, 0, 0) }.getOrNull() ?: continue
                         val mod = max(1, (w / m.width).toInt())
                         for (k in 0 until m.width) if (m.get(k, 0)) c.drawRect(x + k * mod, y, x + (k + 1) * mod, y + h, black)
@@ -230,6 +231,16 @@ data class LabelTemplate(val items: List<LabelItem>) {
             val vp = Paint().apply { color = Color.BLACK; typeface = Typeface.DEFAULT_BOLD; isAntiAlias = false; textSize = min(4f * d, (y + h - top) * 0.9f) }
             while (vp.measureText(r.lock) > w && vp.textSize > 1.8f * d) vp.textSize -= 0.1f * d
             c.drawText(fit(r.lock, vp, w), x, top - vp.ascent(), vp)
+        }
+
+        /**
+         * Barkod (Code 128) yalnızca İngilizce harf, rakam ve işaretleri basabilir:
+         * Türkçe harfler karşılığına (ç→c, İ→I…), ₺ "TL"ye çevrilir; diğer basılamayan karakterler atılır.
+         * Böylece "1.500 ₺" gibi ücret ya da Türkçe isim barkoda da basılır.
+         */
+        fun barcodeText(s: String): String {
+            val tr = mapOf('ç' to "c", 'Ç' to "C", 'ğ' to "g", 'Ğ' to "G", 'ı' to "i", 'İ' to "I", 'ö' to "o", 'Ö' to "O", 'ş' to "s", 'Ş' to "S", 'ü' to "u", 'Ü' to "U", '₺' to "TL")
+            return buildString { for (c in s) { val t = tr[c]; if (t != null) append(t) else if (c.code in 32..126) append(c) } }.trim()
         }
 
         private fun fit(text: String, p: Paint, maxW: Float): String {

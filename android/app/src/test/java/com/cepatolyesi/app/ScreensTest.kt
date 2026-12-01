@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -147,7 +148,7 @@ class ScreensTest {
     @Test fun shopName() {
         val vm = androidx.lifecycle.ViewModelProvider(rule.activity)[AppViewModel::class.java]
         rule.runOnUiThread { vm.updateNav(NavMode.DRAWER); vm.updateShopName("") }
-        rule.onNodeWithText("Cep Atölyesi").assertExists()                  // varsayılan
+        rule.onNodeWithText("Tamirix").assertExists()                  // varsayılan
         rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Ayarlar").performClick()
         field(0).performTextInput("Yıldız Telekom")
         rule.waitForIdle()
@@ -159,7 +160,7 @@ class ScreensTest {
         // Silinince varsayılana döner
         field(0).performTextReplacement("")
         rule.waitForIdle()
-        assertEquals("Cep Atölyesi", vm.shopTitle)
+        assertEquals("Tamirix", vm.shopTitle)
     }
 
     @Test fun tabsAndSettings() {
@@ -192,5 +193,34 @@ class ScreensTest {
         shot("20-imei-edevlet")
         if (has("e-Devlet IMEI kaydı")) rule.onNodeWithText("Kapalı").assertExists()
         else rule.onNodeWithText("Gönder").assertExists()   // doğrulama kodu kutusu ve resmi
+    }
+
+    /** Alt çubukta basılı tutup sürükleyince sekmenin yeri değişir ve kaydedilir; menü de aynı sırayı kullanır */
+    @Test fun reorderBottomTabs() {
+        val vm = androidx.lifecycle.ViewModelProvider(rule.activity)[AppViewModel::class.java]
+        rule.runOnUiThread { vm.updateNav(NavMode.BOTTOM); vm.updateMode(ShopMode.BOTH); vm.updateTabOrder(emptyList()); vm.store.fromJson("{}") }
+        rule.waitForIdle()
+        // Yalnızca alt çubuktaki sekmeler (menü satırları da sekme sayılır)
+        fun tabsInBar() = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab))
+            .fetchSemanticsNodes().filter { it.boundsInRoot.top > 1800f }.sortedBy { it.boundsInRoot.left }.map { n -> n.config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString() }
+        assertEquals(listOf("Tamir", "Al-Sat", "Stok", "Kasa", "Özet", "IMEI", "Ayarlar"), tabsInBar())
+        // "Stok"u basılı tut, iki sekme sağa sürükle
+        val stok = rule.onAllNodes(hasText("Stok") and androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).let { all ->
+            all[all.fetchSemanticsNodes().indexOfFirst { it.boundsInRoot.top > 1800f }] }
+        val w = stok.fetchSemanticsNode().size.width.toFloat()
+        stok.performTouchInput {
+            down(center); advanceEventTime(1000)          // basılı tut
+            repeat(10) { moveBy(androidx.compose.ui.geometry.Offset(w * 0.22f, 0f)); advanceEventTime(30) }
+        }
+        rule.waitForIdle(); shot("17-sekme-surukleniyor")
+        stok.performTouchInput { up() }
+        rule.waitForIdle()
+        assertEquals(listOf("Tamir", "Al-Sat", "Kasa", "Özet", "Stok", "IMEI", "Ayarlar"), tabsInBar())
+        assertEquals(listOf("REPAIRS", "PHONES", "CASH", "SUM", "STOCK", "IMEI", "SETTINGS"), vm.tabOrder)
+        shot("18-sekme-sirasi")
+        // Varsayılan sıraya dön
+        rule.runOnUiThread { vm.updateTabOrder(emptyList()) }; rule.waitForIdle()
+        assertEquals(listOf("Tamir", "Al-Sat", "Stok", "Kasa", "Özet", "IMEI", "Ayarlar"), tabsInBar())
+        rule.runOnUiThread { vm.updateNav(NavMode.DRAWER) }   // sonraki testler soldan menüyle başlasın
     }
 }

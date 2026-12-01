@@ -74,7 +74,7 @@ class PrinterScanTest {
         captureScreenRoboImage("build/ekranlar/40-yazici-bulundu.png")
         rule.onNodeWithText("Seç").performClick(); rule.waitForIdle()
         assertEquals("127.0.0.1", vm.printer.ip); assertEquals(9100, vm.printer.port)
-        assertEquals(2, rule.onAllNodes(hasText("Seçili")).fetchSemanticsNodes().size)   // bölüm seçeneği + seçilen yazıcı (sekme yeri "Uygulama ayarları" içinde, kapalı)
+        assertEquals(1, rule.onAllNodes(hasText("Seçili")).fetchSemanticsNodes().size)   // yalnızca seçilen yazıcı (Bölümler ve Uygulama ayarları satırları kapalı)
         captureScreenRoboImage("build/ekranlar/41-yazici-secildi.png")
         // Satır kapatılınca özette seçilen yazıcı görünür
         rule.onNodeWithText("Etiket yazıcısı").performScrollTo().performClick(); rule.waitForIdle()

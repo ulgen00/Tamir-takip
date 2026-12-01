@@ -21,7 +21,7 @@ object TestServer {
     /** Sunucunun "gönderdiği" son kod (mail gerçekte gitmez) */
     fun code(email: String, purpose: String? = null): String =
         java.net.URL("$base/__kod?email=" + java.net.URLEncoder.encode(email, "UTF-8") + (purpose?.let { "&purpose=$it" } ?: "")).readText()
-    /** Kayıt + e-posta doğrulama: hazır dükkan sahibi hesabı */
+    /** Kayıt + e-posta doğrulama: hazır işletme sahibi hesabı */
     fun owner(shop: String, email: String = email("sahip"), password: String = "gizli123"): Account {
         val api = Api(base); api.register(shop, email, password, "")
         return api.verify(email, code(email, "verify"), "test")

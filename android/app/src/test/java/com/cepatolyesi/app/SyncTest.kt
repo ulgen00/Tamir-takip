@@ -22,7 +22,7 @@ class SyncTest {
     private fun repair(id: String, name: String) = Repair(id, "2026-11-28", name, "05321234567", "iPhone 13", "Ekran", "", "", 1500.0, 0.0, 0, null)
 
     @Test fun twoDevices() = runBlocking {
-        val owner = TestServer.owner("Test Dükkan")
+        val owner = TestServer.owner("Test İşletme")
         val staff = TestServer.staff(owner)
         assertEquals(owner.shopId, staff.shopId); assertEquals("staff", staff.role)
 
@@ -88,7 +88,7 @@ class SyncTest {
         // Yeni telefon hepsini parça parça indirir
         val (b, eb) = device(); eb.bind(owner.shopId); eb.run(api, owner.token)
         assertEquals(1000, b.repairs.size); assertEquals("Samsung Galaxy Alpha", b.tac["35601506"])
-        // Başka dükkana bağlanınca sıfırdan başlar
+        // Başka işletmeye bağlanınca sıfırdan başlar
         again.bind("baska"); assertEquals(1001, again.pending().size); assertEquals(0L, again.since)
     }
 

@@ -1,4 +1,4 @@
--- Şubeler (bir kez çalıştırılır). Var olan kayıtlar her dükkanın "ana" (Merkez) şubesine geçer.
+-- Mağazalar (bir kez çalıştırılır). Var olan kayıtlar her işletmenin "ana" (Merkez) mağazasına geçer.
 CREATE TABLE IF NOT EXISTS branches (shop_id TEXT NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY (shop_id, id));
 INSERT OR IGNORE INTO branches (shop_id, id, name, created) SELECT id, 'ana', 'Merkez', created FROM shops;
 ALTER TABLE users ADD COLUMN branches TEXT NOT NULL DEFAULT '';

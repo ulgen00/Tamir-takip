@@ -53,8 +53,8 @@ class FeaturesTest {
         assertEquals("905321234567", WhatsApp.number("5321234567"))
         assertNull(WhatsApp.number("12345"))
         val r = repair("ab12cd34", "Ali Veli").copy(deposit = 500.0)
-        val m = WhatsApp.messages(r, "Cep Atölyesi").toMap()
-        assertEquals("Merhaba Ali, iPhone 13 cihazınız hazır. Ödenecek tutar: 1.000 ₺ (ön ödeme düşüldü). Teslim almak için bekliyoruz. Kayıt no: AB12CD34 – Cep Atölyesi".replace("AB12CD34", LabelPrinter.jobNo(r.id)), m["Cihazınız hazır"])
+        val m = WhatsApp.messages(r, "Tamirix").toMap()
+        assertEquals("Merhaba Ali, iPhone 13 cihazınız hazır. Ödenecek tutar: 1.000 ₺ (ön ödeme düşüldü). Teslim almak için bekliyoruz. Kayıt no: AB12CD34 – Tamirix".replace("AB12CD34", LabelPrinter.jobNo(r.id)), m["Cihazınız hazır"])
         assertTrue(m["Teslim alındı"]!!.contains("Alınan ön ödeme: 500 ₺"))
         assertTrue(m["Fiyat teklifi"]!!.contains("tamir ücreti 1.500 ₺"))
     }
@@ -147,7 +147,7 @@ class FeaturesTest {
     }
 
     @Test fun photos() {
-        val owner = TestServer.owner("Foto Dükkan")
+        val owner = TestServer.owner("Foto İşletme")
         val api = Api(TestServer.base)
         val ps = PhotoStore(File(rule.activity.filesDir, "a").apply { mkdirs() }, rule.activity.getSharedPreferences("foto-a", 0))
         val bmp = Bitmap.createBitmap(3000, 2000, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.rgb(120, 80, 40)) }
@@ -172,5 +172,30 @@ class FeaturesTest {
         rule.onNodeWithText("Fotoğrafı sil").performClick(); rule.waitForIdle()
         rule.onNodeWithText("Kaydet").performScrollTo().performClick(); rule.waitForIdle()
         assertTrue(vm.store.repairs.single().photos.isEmpty())
+    }
+
+    @Test fun featureToggles() {
+        start { upsertRepair(repair("f1", "Ali").copy(deposit = 500.0, warranty = 3, st = 3, doneDate = today())) }
+        assertTrue(rule.onAllNodes(hasText("Garanti:", substring = true)).fetchSemanticsNodes().isNotEmpty())   // teslim edilmiş, garantili
+        // Ayarlar › Uygulama ayarları › Açılıp kapanabilen özellikler: üçünü de kapat
+        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Ayarlar").performClick()
+        rule.onNodeWithText("Uygulama ayarları").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Açılıp kapanabilen özellikler").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Fotoğraf, Ön ödeme, Garanti açık").assertExists()
+        for (t in listOf("Cihaz fotoğrafları", "Ön ödeme", "Garanti")) rule.onNodeWithText(t).performScrollTo().performClick()
+        rule.onNodeWithText("Hepsi kapalı").performScrollTo()
+        shot("150-ozellikler")
+        assertTrue(!vm.featPhotos && !vm.featDeposit && !vm.featWarranty)
+        // Tamir formunda ve listede görünmez; kayıtlı bilgi silinmez
+        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Tamir").performClick(); rule.waitForIdle()
+        assertTrue(rule.onAllNodes(hasText("Garanti:", substring = true)).fetchSemanticsNodes().isEmpty())
+        rule.onNodeWithContentDescription("Yeni kayıt ekle").performClick(); rule.waitForIdle()
+        for (t in listOf("Ön ödeme (₺)", "Garanti (ay)", "Fotoğraf çek", "Galeriden")) assertTrue(t, !has(t))
+        shot("151-ozellikler-kapali-form")
+        assertEquals(500.0, vm.store.repairs.single().deposit, 0.0)
+        // Tekrar aç: form alanları geri gelir
+        rule.runOnUiThread { vm.updateFeatPhotos(true); vm.updateFeatDeposit(true); vm.updateFeatWarranty(true) }
+        rule.waitForIdle()
+        assertTrue(has("Ön ödeme (₺)") && has("Garanti (ay)"))
     }
 }

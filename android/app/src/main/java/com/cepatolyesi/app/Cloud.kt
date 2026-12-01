@@ -12,6 +12,8 @@ import kotlin.coroutines.CoroutineContext
 
 /** Online sistemin adresi (Cloudflare Worker + D1, worker/api) */
 const val API_BASE = "https://cep-atolyesi-api.hvt8b9y5zt.workers.dev"
+const val PRIVACY_URL = "$API_BASE/gizlilik"
+const val DELETE_ACCOUNT_URL = "$API_BASE/hesap-sil"
 
 /** Giriş yapmış kullanıcı */
 data class Account(
@@ -19,15 +21,36 @@ data class Account(
     val shopId: String, val shopName: String,
     /** Çalışan yetkileri (sunucudaki hali; eksik anahtar = varsayılan) */
     val perms: Map<String, Boolean> = emptyMap(),
-    /** Erişebildiği şubeler (sahip: hepsi) */
+    /** Erişebildiği mağazalar (sahip: hepsi) */
     val branches: List<Branch> = emptyList(),
 ) {
     val isOwner get() = role == "owner"
 }
 
 data class Branch(val id: String, val name: String)
-/** Toplu özette bir şube: ay içindeki gelir, gider, açık tamir sayısı */
+/** Toplu özette bir mağaza: ay içindeki gelir, gider, açık tamir sayısı */
 data class BranchSummary(val id: String, val name: String, val income: Double, val expense: Double, val open: Int)
+
+/** Bütün işletme özeti (yalnızca sahip): mağazalar, kategoriler, kasa hareketleri, birleşik stok, stok giriş-çıkışları */
+data class Overview(val month: String, val branches: List<OvBranch>, val cats: List<OvCat>, val tx: List<OvTx>, val stock: List<OvStock>, val moves: List<OvMove>)
+data class OvBranch(val id: String, val name: String, val income: Double, val expense: Double, val open: Int,
+    val stockQty: Int, val stockValue: Double, val low: Int, val phones: Int, val phonesValue: Double)
+data class OvCat(val type: String, val cat: String, val total: Double)
+data class OvTx(val branch: String, val type: String, val amt: Double, val cat: String, val date: String, val note: String)
+data class OvStock(val name: String, val kind: String, val qty: Int, val value: Double, val low: Boolean, val per: List<Pair<String, Int>>)
+data class OvMove(val branch: String, val date: String, val delta: Int, val kind: String, val note: String, val name: String)
+
+fun overviewOf(o: JSONObject): Overview {
+    fun <T> list(k: String, f: (JSONObject) -> T): List<T> = o.optJSONArray(k)?.let { a -> (0 until a.length()).map { f(a.getJSONObject(it)) } } ?: emptyList()
+    return Overview(o.optString("month"),
+        list("branches") { OvBranch(it.getString("id"), it.getString("name"), it.optDouble("income", 0.0), it.optDouble("expense", 0.0), it.optInt("open"),
+            it.optInt("stockQty"), it.optDouble("stockValue", 0.0), it.optInt("low"), it.optInt("phones"), it.optDouble("phonesValue", 0.0)) },
+        list("cats") { OvCat(it.optString("type"), it.optString("cat"), it.optDouble("total", 0.0)) },
+        list("tx") { OvTx(it.optString("b"), it.optString("type"), it.optDouble("amt", 0.0), it.optString("cat"), it.optString("date"), it.optString("note")) },
+        list("stock") { s -> OvStock(s.optString("name"), s.optString("kind"), s.optInt("qty"), s.optDouble("value", 0.0), s.optBoolean("low"),
+            s.optJSONArray("per")?.let { a -> (0 until a.length()).map { a.getJSONObject(it).let { p -> p.optString("b") to p.optInt("qty") } } } ?: emptyList()) },
+        list("moves") { OvMove(it.optString("b"), it.optString("date"), it.optInt("delta"), it.optString("kind"), it.optString("note"), it.optString("name")) })
+}
 
 fun branchesOf(a: JSONArray?): List<Branch> = a?.let { (0 until it.length()).map { k -> it.getJSONObject(k).let { b -> Branch(b.getString("id"), b.getString("name")) } } } ?: emptyList()
 fun branchesJson(l: List<Branch>) = JSONArray().apply { l.forEach { put(JSONObject().put("id", it.id).put("name", it.name)) } }
@@ -83,6 +106,9 @@ class Api(private val base: String) {
     fun me(token: String) = account(call("GET", "/api/me", null, token), token)
     fun logout(token: String) { call("POST", "/api/logout", null, token) }
     fun changePassword(token: String, old: String, new: String) { call("POST", "/api/password", JSONObject().put("old", old).put("new", new), token) }
+    /** Hesabı kalıcı olarak siler (sahipse bütün işletmeyi); sunucunun mesajını döner */
+    fun deleteAccount(token: String, password: String): String =
+        call("POST", "/api/account/delete", JSONObject().put("password", password), token).optString("message", "Hesabınız silindi.")
     fun users(token: String): List<TeamUser> = call("GET", "/api/users", null, token).getJSONArray("users").let { a ->
         (0 until a.length()).map { a.getJSONObject(it).let { u -> TeamUser(u.getString("id"), u.getString("email"), u.optString("name"), u.getString("role"), u.optBoolean("verified"), permsOf(u.optJSONObject("perms")),
             u.optJSONArray("branches")?.let { b -> (0 until b.length()).map { b.getString(it) } } ?: emptyList()) } }
@@ -101,7 +127,7 @@ class Api(private val base: String) {
     fun getPhoto(token: String, id: String): String = call("GET", "/api/photos/$id", null, token).getString("data")
     fun deletePhoto(token: String, id: String) { call("DELETE", "/api/photos/$id", null, token) }
 
-    // ---- Şubeler ----
+    // ---- Mağazalar ----
     fun branches(token: String) = branchesOf(call("GET", "/api/branches", null, token).getJSONArray("branches"))
     fun addBranch(token: String, name: String) = call("POST", "/api/branches", JSONObject().put("name", name), token).getJSONObject("branch").let { Branch(it.getString("id"), it.getString("name")) }
     fun renameBranch(token: String, id: String, name: String) { call("POST", "/api/branches/$id", JSONObject().put("name", name), token) }
@@ -110,13 +136,20 @@ class Api(private val base: String) {
     fun summary(token: String, month: String): List<BranchSummary> = call("GET", "/api/summary?month=$month", null, token).getJSONArray("branches").let { a ->
         (0 until a.length()).map { a.getJSONObject(it).let { b -> BranchSummary(b.getString("id"), b.getString("name"), b.optDouble("income"), b.optDouble("expense"), b.optInt("open")) } }
     }
-    /** Stok transferi: kaynak şubedeki üründen adet düşer, hedef şubede aynı adlı ürüne eklenir */
+    /** Cihaz testi oturumu: (kod, test sayfasının adresi) */
+    fun createTest(token: String, repairId: String, branch: String): Pair<String, String> =
+        call("POST", "/api/tests", JSONObject().put("repair", repairId).put("branch", branch), token).let { it.getString("token") to it.getString("url") }
+    /** waiting | done | expired; tamamlandıysa sonuç */
+    fun getTest(token: String, code: String): Pair<String, DeviceTest?> =
+        call("GET", "/api/tests/$code", null, token).let { o -> o.optString("status") to o.optJSONObject("result")?.let { deviceTestOf(it) } }
+    fun overview(token: String, month: String): Overview = overviewOf(call("GET", "/api/overview?month=$month", null, token))
+    /** Stok transferi: kaynak mağazadaki üründen adet düşer, hedef mağazada aynı adlı ürüne eklenir */
     fun transfer(token: String, from: String, to: String, stockId: String, qty: Int) {
-        call("POST", "/api/transfer", JSONObject().put("from", from).put("to", to).put("id", stockId).put("qty", qty), token)
+        call("POST", "/api/transfer", JSONObject().put("from", from).put("to", to).put("id", stockId).put("qty", qty).put("date", today()), token)
     }
     fun setPerms(token: String, id: String, perms: Map<String, Boolean>) { call("POST", "/api/users/$id/perms", JSONObject().put("perms", permsJson(perms)), token) }
 
-    /** Sunucunun bildirdiği güncel rol, yetkiler ve şubeler */
+    /** Sunucunun bildirdiği güncel rol, yetkiler ve mağazalar */
     data class Me(val role: String, val perms: Map<String, Boolean>, val branches: List<Branch>)
     data class SyncResult(val seq: Long, val changes: List<Triple<String, String, String?>>, val more: Boolean, val me: Me? = null)
     fun sync(token: String, since: Long, changes: List<Triple<String, String, String?>>, branch: String = "ana"): SyncResult {
@@ -158,7 +191,7 @@ class SyncEngine(private val store: Store, private val stateFile: File, private 
         val tmp = File(stateFile.parentFile, stateFile.name + ".tmp"); tmp.writeText(o.toString()); tmp.renameTo(stateFile)
     }
 
-    /** Bu telefondaki eşitleme bilgisi başka bir dükkana aitse (ya da hiç yoksa) sıfırdan başlar */
+    /** Bu telefondaki eşitleme bilgisi başka bir işletmeye aitse (ya da hiç yoksa) sıfırdan başlar */
     fun bind(shop: String) { if (shop != shopId) { shopId = shop; since = 0; base.clear(); persist() } }
     fun boundShop() = shopId
     /** Çıkışta: eşitleme bilgisini siler */
@@ -178,6 +211,7 @@ class SyncEngine(private val store: Store, private val stateFile: File, private 
     /** Bir eşitleme turu: bekleyenleri parça parça gönderir, sunucudaki yenileri alır. Hata ApiError olarak atılır. */
     suspend fun run(api: Api, token: String): Int {
         var received = 0
+        lastMe = null   // yalnızca bu eşitlemenin cevabı kullanılır (eski cevap yeni eklenen mağazayı silmesin)
         var queue = withContext(ui) { pending() }
         var first = true
         while (true) {

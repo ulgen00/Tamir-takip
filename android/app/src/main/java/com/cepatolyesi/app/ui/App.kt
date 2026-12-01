@@ -17,6 +17,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Store
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -70,6 +71,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -91,6 +101,14 @@ enum class Tab(val title: String, val short: String, val icon: ImageVector) {
 }
 
 /** Ayardaki bölüm seçimine göre görünen sekmeler (IMEI sorgu iki bölümde de işe yarar, hep açık) */
+/** Kullanıcının seçtiği sıraya göre dizer; sırada olmayan sekmeler (yeni ya da gizliyken açılan) varsayılan yerinde kalır */
+fun orderTabs(tabs: List<Tab>, order: List<String>): List<Tab> {
+    if (order.isEmpty()) return tabs
+    val known = tabs.filter { it.name in order }.sortedBy { order.indexOf(it.name) }.toMutableList()
+    tabs.forEachIndexed { i, t -> if (t.name !in order) known.add(i.coerceAtMost(known.size), t) }
+    return known
+}
+
 fun visibleTabs(m: ShopMode) = Tab.entries.filter { when (it) { Tab.REPAIRS -> m != ShopMode.SALES; Tab.PHONES -> m != ShopMode.TECH; else -> true } }
 
 /** Açık olan alttan form: kind 0 cihaz (tamir), 1 kasa kaydı, 2 alım-satım telefonu, 3 stok kalemi; id null = yeni */
@@ -101,8 +119,8 @@ private data class SheetReq(val kind: Int, val id: String?)
 fun AppRoot(vm: AppViewModel, dark: Boolean) {
     val c = LocalColors.current
     // Kasa ve Özet: kârı görme yetkisi olmayan çalışana gizli
-    val tabs = visibleTabs(vm.mode).filter { (it != Tab.CASH && it != Tab.SUM) || vm.can(com.cepatolyesi.app.Perm.CASH_VIEW) }
-    val home = tabs.first()   // Tamir; yalnızca alım-satım açıksa Alım-Satım
+    val tabs = orderTabs(visibleTabs(vm.mode).filter { (it != Tab.CASH && it != Tab.SUM) || vm.can(com.cepatolyesi.app.Perm.CASH_VIEW) }, vm.tabOrder)
+    val home = if (Tab.REPAIRS in tabs) Tab.REPAIRS else tabs.first()   // Tamir; yalnızca alım-satım açıksa Alım-Satım (sekme sırası değişse de)
     var tab by rememberSaveable { mutableStateOf(home) }
     // Ayardan bir bölüm kapatılırsa o sekmede kalınmaz
     if (tab !in tabs) tab = home
@@ -142,11 +160,35 @@ fun AppRoot(vm: AppViewModel, dark: Boolean) {
                 if (!drawerMode) Box(Modifier.background(c.bg).navigationBarsPadding().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 10.dp)) {
                   val pill = RoundedCornerShape(28.dp)
                   // Kendi sekme düğmelerimiz: 7 sekme dar ekrana da sığsın (vurgu ve yazı kesilmesin)
-                  Row(Modifier.fillMaxWidth().shadow(6.dp, pill).clip(pill).border(1.dp, c.line, pill).background(c.surf).padding(horizontal = 6.dp, vertical = 6.dp),
+                  // Basılı tutup sürükleyince sekmenin yeri değişir (bırakınca kaydedilir)
+                  val order = remember(tabs) { androidx.compose.runtime.mutableStateListOf(*tabs.toTypedArray()) }
+                  var dragging by remember { mutableStateOf<Tab?>(null) }
+                  var dragX by remember { mutableStateOf(0f) }
+                  var itemW by remember { mutableStateOf(1f) }
+                  val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+                  Row(Modifier.fillMaxWidth().shadow(6.dp, pill).clip(pill).border(1.dp, c.line, pill).background(c.surf).padding(horizontal = 6.dp, vertical = 6.dp)
+                      .onSizeChanged { itemW = it.width.toFloat() / order.size.coerceAtLeast(1) },
                       horizontalArrangement = Arrangement.SpaceEvenly) {
-                    tabs.forEach { t ->
+                    order.forEach { t -> androidx.compose.runtime.key(t) {
                         val on = tab == t
-                        Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable(role = androidx.compose.ui.semantics.Role.Tab) { tab = t }.padding(vertical = 4.dp),
+                        val moving = dragging == t
+                        Column(Modifier.weight(1f).zIndex(if (moving) 1f else 0f)
+                            .graphicsLayer { if (moving) { translationX = dragX; scaleX = 1.12f; scaleY = 1.12f } }
+                            .clip(RoundedCornerShape(16.dp)).background(if (moving) c.st[1].second else Color.Transparent)
+                            .pointerInput(t) {
+                                detectDragGesturesAfterLongPress(
+                                    onDragStart = { dragging = t; dragX = 0f; haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress) },
+                                    onDrag = { change, amount ->
+                                        change.consume(); dragX += amount.x
+                                        val from = order.indexOf(t)
+                                        val to = when { dragX > itemW / 2 && from < order.lastIndex -> from + 1; dragX < -itemW / 2 && from > 0 -> from - 1; else -> from }
+                                        if (to != from) { order.add(to, order.removeAt(from)); dragX -= (to - from) * itemW }
+                                    },
+                                    onDragEnd = { dragging = null; dragX = 0f; vm.updateTabOrder(order.map { it.name }) },
+                                    onDragCancel = { dragging = null; dragX = 0f },
+                                )
+                            }
+                            .clickable(role = androidx.compose.ui.semantics.Role.Tab) { tab = t }.padding(vertical = 4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(Modifier.width(44.dp).height(30.dp).background(if (on) c.st[1].second else c.surf, RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) {
                                 Icon(t.icon, null, tint = if (on) c.acc else c.mut, modifier = Modifier.size(22.dp))
@@ -154,7 +196,7 @@ fun AppRoot(vm: AppViewModel, dark: Boolean) {
                             Text(t.short, maxLines = 1, softWrap = false, fontSize = 11.sp, color = if (on) c.acc else c.mut,
                                 fontWeight = if (on) FontWeight.Bold else null, modifier = Modifier.padding(top = 2.dp))
                         }
-                    }
+                    } }
                   }
                 }
             },
@@ -170,7 +212,7 @@ fun AppRoot(vm: AppViewModel, dark: Boolean) {
         ) { padding ->
             // Sekme değişince içerik gidilen yönden kayarak gelir
             AnimatedContent(tab, label = "sekme", transitionSpec = {
-                val dir = if (targetState.ordinal > initialState.ordinal) 1 else -1
+                val dir = if (tabs.indexOf(targetState) > tabs.indexOf(initialState)) 1 else -1
                 (slideInHorizontally(tween(320)) { it / 12 * dir } + fadeIn(tween(320))) togetherWith fadeOut(tween(120))
             }) { t ->
                 when (t) {
@@ -203,6 +245,8 @@ fun AppRoot(vm: AppViewModel, dark: Boolean) {
         },
         content = content,
     )
+
+    if (vm.showOverview && vm.account?.isOwner == true) OverviewScreen(vm)
 
     sheet?.let { s ->
         when (s.kind) { 1 -> TxSheet(vm, s.id) { sheet = null }; 2 -> PhoneSheet(vm, s.id) { sheet = null }; 3 -> StockSheet(vm, s.id) { sheet = null }; else -> RepairSheet(vm, s.id) { sheet = null } }
@@ -239,7 +283,7 @@ private fun SyncButton(vm: AppViewModel) {
     IconButton(onClick = { scope.launch { vm.syncNow() } }) { Icon(icon, label, tint = tint) }
 }
 
-/** Birden çok şubesi olan kullanıcı için şube seçici (başlığın altında) */
+/** Birden çok mağazası olan kullanıcı için mağaza seçici (başlığın altında) */
 @Composable
 private fun BranchPicker(vm: AppViewModel) {
     val c = LocalColors.current
@@ -247,16 +291,34 @@ private fun BranchPicker(vm: AppViewModel) {
     var open by androidx.compose.runtime.remember { mutableStateOf(false) }
     var busy by androidx.compose.runtime.remember { mutableStateOf(false) }
     Box {
-        Row(Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = "Şube seç") { open = true }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (busy) "Şube açılıyor…" else vm.branchName, fontSize = 14.sp, color = c.mut, maxLines = 1)
+        Row(Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = "Mağaza seç") { open = true }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (busy) "Mağaza açılıyor…" else vm.branchName, fontSize = 14.sp, color = c.mut, maxLines = 1)
             Icon(Icons.Filled.ArrowDropDown, null, tint = c.mut)
         }
-        androidx.compose.material3.DropdownMenu(open, { open = false }) {
+        // Yumuşak köşeli, ince kenarlı, hafif gölgeli açılır panel; satırlar da yuvarlak vurgulu
+        val itemShape = RoundedCornerShape(14.dp)
+        androidx.compose.material3.DropdownMenu(open, { open = false },
+            shape = RoundedCornerShape(22.dp), containerColor = c.surf, tonalElevation = 0.dp, shadowElevation = 10.dp,
+            border = androidx.compose.foundation.BorderStroke(1.dp, c.line),
+            modifier = Modifier.padding(horizontal = 6.dp).widthIn(min = 200.dp)) {
+            // İşletme sahibi bütün işletmeyi tek ekranda görür
+            if (vm.account?.isOwner == true) {
+                androidx.compose.material3.DropdownMenuItem(text = { Text("Tüm mağazalar", fontWeight = FontWeight.Bold, color = c.acc) },
+                    leadingIcon = { Icon(Icons.Filled.Store, null, tint = c.acc) },
+                    modifier = Modifier.clip(itemShape),
+                    onClick = { open = false; vm.showOverview = true })
+                androidx.compose.material3.HorizontalDivider(color = c.line, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+            }
             vm.account?.branches?.forEach { b ->
-                androidx.compose.material3.DropdownMenuItem(text = { Text(b.name, fontWeight = if (b.id == vm.branch) FontWeight.Bold else null) }, onClick = {
-                    open = false
-                    if (b.id != vm.branch) { busy = true; scope.launch { vm.switchBranch(b.id); busy = false } }
-                })
+                val sel = b.id == vm.branch
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text(b.name, fontWeight = if (sel) FontWeight.Bold else null, color = if (sel) c.acc else c.ink) },
+                    trailingIcon = { if (sel) Icon(Icons.Filled.Check, "Açık", tint = c.acc) },
+                    modifier = Modifier.clip(itemShape).background(if (sel) c.st[1].second else Color.Transparent),
+                    onClick = {
+                        open = false
+                        if (b.id != vm.branch) { busy = true; scope.launch { vm.switchBranch(b.id); busy = false } }
+                    })
             }
         }
     }
