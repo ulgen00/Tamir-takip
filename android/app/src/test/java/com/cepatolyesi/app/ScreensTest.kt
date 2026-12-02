@@ -198,7 +198,7 @@ class ScreensTest {
     /** Alt çubukta basılı tutup sürükleyince sekmenin yeri değişir ve kaydedilir; menü de aynı sırayı kullanır */
     @Test fun reorderBottomTabs() {
         val vm = androidx.lifecycle.ViewModelProvider(rule.activity)[AppViewModel::class.java]
-        rule.runOnUiThread { vm.updateNav(NavMode.BOTTOM); vm.updateMode(ShopMode.BOTH); vm.updateTabOrder(emptyList()); vm.store.fromJson("{}") }
+        rule.runOnUiThread { vm.updateNav(NavMode.BOTTOM); vm.updateMode(ShopMode.BOTH); vm.updateTabOrder(emptyList()); vm.store.fromJson("{}"); vm.updateFeatCari(false) }
         rule.waitForIdle()
         // Yalnızca alt çubuktaki sekmeler (menü satırları da sekme sayılır)
         fun tabsInBar() = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab))
@@ -221,6 +221,8 @@ class ScreensTest {
         // Varsayılan sıraya dön
         rule.runOnUiThread { vm.updateTabOrder(emptyList()) }; rule.waitForIdle()
         assertEquals(listOf("Tamir", "Al-Sat", "Stok", "Kasa", "Özet", "IMEI", "Ayarlar"), tabsInBar())
+        rule.runOnUiThread { vm.updateFeatCari(true); vm.updateTabOrder(emptyList()) }; rule.waitForIdle()
+        assertEquals(listOf("Tamir", "Al-Sat", "Stok", "Kasa", "Cari", "Özet", "IMEI", "Ayarlar"), tabsInBar())   // 8 sekme de sığar
         rule.runOnUiThread { vm.updateNav(NavMode.DRAWER) }   // sonraki testler soldan menüyle başlasın
     }
 }

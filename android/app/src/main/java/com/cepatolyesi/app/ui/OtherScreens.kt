@@ -421,7 +421,7 @@ private fun FeatureSection(vm: AppViewModel) {
         FeatureSwitch("Garanti", "Teslimde verilen garanti süresi ve garanti uyarıları", vm.featWarranty) { vm.updateFeatWarranty(it) }
         FeatureSwitch("Değişen parçalar", "Tamir kaydında değişen parçaları (ekran, batarya, kasa…) tikle seçme; listede olmayanı elle yazma", vm.featChanged) { vm.updateFeatChanged(it) }
         FeatureSwitch("Müşteri durum sayfası", "Müşteri cihazının durumunu ve ücretini cihazio.com'daki bağlantıdan görür; WhatsApp mesajlarına bağlantı eklenir (çevrimiçi hesapla)", vm.featStatus) { vm.updateFeatStatus(it) }
-        FeatureSwitch("Cari hesap", "Veresiye müşteriler ve toptancı borçları için ayrı sekme; tamiri veresiye teslim etme", vm.featCari) { vm.updateFeatCari(it) }
+        FeatureSwitch("Cari hesap sekmesi", "Veresiye müşteriler ve toptancı borçları için ayrı sekme; tamiri veresiye teslim etme", vm.featCari) { vm.updateFeatCari(it) }
         FeatureSwitch("Kimlik fotoğrafı", "Telefon alırken satanın kimlik kartını ön ve arka yüzüyle çekme (kart görülünce kendiliğinden çekilir)", vm.featIdPhoto) { vm.updateFeatIdPhoto(it) }
     }
 }

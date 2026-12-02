@@ -68,7 +68,7 @@ class StockTest {
         assertEquals(1, vm.store.tx.size)
         rule.onNodeWithText("Şarj adaptörü 20W").performClick()
         rule.onNodeWithText("Sat").performScrollTo().performClick()
-        sf(6).performTextReplacement("2")
+        sf(7).performTextReplacement("2")   // 6: barkod
         rule.onNodeWithText("Toplam 500 ₺").performScrollTo().assertExists()
         shot("82-urun-sat")
         rule.onNodeWithText("Satışı kaydet").performScrollTo().performClick(); rule.onNodeWithText("Evet").performClick(); rule.waitForIdle()

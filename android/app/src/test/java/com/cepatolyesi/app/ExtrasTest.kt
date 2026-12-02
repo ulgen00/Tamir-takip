@@ -36,6 +36,10 @@ import java.util.zip.ZipInputStream
 @Config(sdk = [34], qualifiers = "w393dp-h852dp-xxhdpi")
 class ExtrasTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    /** FileProvider kökleri JVM boyunca önbellekte; her testin önbellek klasörü farklı olduğundan temizlenir */
+    @org.junit.Before fun resetFileProvider() {
+        runCatching { androidx.core.content.FileProvider::class.java.getDeclaredField("sCache").apply { isAccessible = true }.let { (it.get(null) as MutableMap<*, *>).clear() } }
+    }
     private fun shot(n: String) { rule.waitForIdle(); captureScreenRoboImage("build/ekranlar/$n.png") }
     private val vm get() = androidx.lifecycle.ViewModelProvider(rule.activity)[AppViewModel::class.java]
     private fun start(block: Store.() -> Unit = {}) {
