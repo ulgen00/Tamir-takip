@@ -1,4 +1,4 @@
-// Tamirix iPhone: Android uygulamasının kaynaklarını Kotlin/Native ile derler (Compose Multiplatform)
+// Cihazio iPhone: Android uygulamasının kaynaklarını Kotlin/Native ile derler (Compose Multiplatform)
 pluginManagement { repositories { gradlePluginPortal(); mavenCentral(); google() } }
 dependencyResolutionManagement { repositories { mavenCentral(); google() } }
-rootProject.name = "tamirix-ios"
+rootProject.name = "cihazio-ios"

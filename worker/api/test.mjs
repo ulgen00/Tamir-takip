@@ -58,7 +58,7 @@ ok("yarım kalmış kaydın yenilenmesi");
 // Çalışan daveti: davet kodu gider, çalışan kodla şifresini belirler
 r = await call("POST", "/api/users", { email: "usta@ornek.com", name: "Usta" }, owner);
 assert.equal(r.status, 200); const ustaId = r.body.user.id; assert.equal(r.body.user.verified, false);
-const inv = mails.at(-1); assert.equal(inv.purpose, "invite"); assert.equal(inv.to, "usta@ornek.com"); assert.match(inv.subject, /sizi Tamirix'e davet etti/);
+const inv = mails.at(-1); assert.equal(inv.purpose, "invite"); assert.equal(inv.to, "usta@ornek.com"); assert.match(inv.subject, /sizi Cihazio'ya davet etti/);
 assert.equal((await call("POST", "/api/login", { email: "usta@ornek.com", password: "" })).status, 401);   // şifresiz giriş yok
 assert.equal((await call("POST", "/api/register", { shopName: "U", email: "usta@ornek.com", password: "123456" })).status, 409);
 r = await call("POST", "/api/reset", { email: "usta@ornek.com", code: inv.code, password: "usta1234" });

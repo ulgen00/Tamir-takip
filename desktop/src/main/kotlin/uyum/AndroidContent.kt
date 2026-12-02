@@ -17,15 +17,15 @@ open class Context {
         const val CONNECTIVITY_SERVICE = "connectivity"
         const val JOB_SCHEDULER_SERVICE = "jobscheduler"
     }
-    /** Uygulama verisi: Mac'te ~/Library/Application Support/Tamirix, diğerlerinde ~/.tamirix */
+    /** Uygulama verisi: Mac'te ~/Library/Application Support/Cihazio, diğerlerinde ~/.cihazio */
     open val filesDir: File by lazy {
         val home = System.getProperty("user.home")
-        val d = System.getProperty("tamirix.veri")?.let(::File)
-            ?: if (System.getProperty("os.name").lowercase().contains("mac")) File(home, "Library/Application Support/Tamirix") else File(home, ".tamirix")
+        val d = System.getProperty("cihazio.veri")?.let(::File)
+            ?: if (System.getProperty("os.name").lowercase().contains("mac")) File(home, "Library/Application Support/Cihazio") else File(home, ".cihazio")
         d.apply { mkdirs() }
     }
     open val cacheDir: File get() = File(filesDir, "gecici").apply { mkdirs() }
-    open val packageName: String get() = "com.tamirix.app"
+    open val packageName: String get() = "com.cihazio.app"
     val assets = AssetManager()
     val contentResolver = ContentResolver()
     private val prefsCache = HashMap<String, SharedPreferences>()

@@ -32,11 +32,11 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.tamirix.app"
+        applicationId = "com.cihazio.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 47
-        versionName = "6.6"
+        versionCode = 48
+        versionName = "6.7"
         // Telefon işlemcileri (x86 yalnızca emülatörde kullanılır; çıkarınca APK yarıya iner)
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }

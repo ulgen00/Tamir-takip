@@ -44,7 +44,7 @@ dependencies {
 
 tasks.test {
     // Testler bilgisayarda gerçek pencere açmadan çalışır; veriler geçici klasöre
-    systemProperty("tamirix.veri", layout.buildDirectory.dir("test-veri").get().asFile.path)
+    systemProperty("cihazio.veri", layout.buildDirectory.dir("test-veri").get().asFile.path)
     systemProperty("cep.girisSiz", "0")
     workingDir = projectDir
 }

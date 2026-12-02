@@ -105,7 +105,7 @@ Settings > Variables and Secrets):
 | `BREVO_KEY` | Secret | Brevo > SMTP & API > API Keys'te oluşturulan anahtar |
 | `MAIL_FROM` | Text | Brevo > Senders'ta doğrulanmış gönderici adresi |
 
-İsteğe bağlı `MAIL_NAME` (Text): mailde görünen gönderici adı (varsayılan "Tamirix"). Bu ayarlar yokken kayıt
+İsteğe bağlı `MAIL_NAME` (Text): mailde görünen gönderici adı (varsayılan "Cihazio"). Bu ayarlar yokken kayıt
 "E-posta gönderilemedi" hatası verir.
 
 ## Android uygulaması (APK)
@@ -114,7 +114,7 @@ Settings > Variables and Secrets):
 Siteye bağlı değildir; internetsiz çalışır (internet yalnızca e-Devlet IMEI sorgusu için gerekir).
 Geliştirmeye bu uygulama üzerinden devam ediliyor; iPhone için web sürümü (`index.html`) kullanılmaya devam ediyor.
 
-- Hazır APK: `apk/tamirix.apk` (Pages açıksa: `https://ulgen00.github.io/Tamir-takip/apk/tamirix.apk`)
+- Hazır APK: `apk/cihazio.apk` (Pages açıksa: `https://ulgen00.github.io/Tamir-takip/apk/cihazio.apk`)
 - Sayfalar: Tamir, Alım-Satım, Stok, Kasa, Özet, IMEI Sorgula, Ayarlar. İşletme adı (sol üst ve etiketteki {dukkan}) Ayarlar’dan değişir. Soldan menü ya da alt çubuk (Ayarlar'dan), güneş/ay ile tema.
 - Alım-Satım: ikinci el telefon alışı (model, IMEI ile model ve e-Devlet kaydı, özellikler, kondisyon, alış fiyatı,
   satan kişi, telefonu, TC kimlik no) Kasa'ya "Telefon alışı" gideri olarak yazılır; satış (fiyat, alan kişi, garanti)
@@ -210,7 +210,7 @@ kurulabilmesi için hep aynı anahtar kullanılmalı. Simgeler `python3 tools/ma
 cd desktop
 gradle run                 # bilgisayarda çalıştır
 gradle test                # masaüstü testi (giriş, tamir kaydı, eşitleme, etiket, sekmeler)
-./paketle-mac.sh           # Mac paketleri: build/mac/Tamirix-Mac-AppleSilicon-*.zip ve -Intel-*.zip (Java gömülü)
+./paketle-mac.sh           # Mac paketleri: build/mac/Cihazio-Mac-AppleSilicon-*.zip ve -Intel-*.zip (Java gömülü)
 ```
 
 Kurulum talimatı: `desktop/MAC-KURULUM.md`.

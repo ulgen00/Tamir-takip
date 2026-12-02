@@ -1,5 +1,5 @@
 #!/bin/bash
-# Tamirix Mac paketi (.app, zip) — Linux'ta da çalışır. Apple Silicon ve Intel için Java gömülü.
+# Cihazio Mac paketi (.app, zip) — Linux'ta da çalışır. Apple Silicon ve Intel için Java gömülü.
 # Kullanım: desktop/ klasöründe  ./paketle-mac.sh [jre-klasörü]
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -45,37 +45,37 @@ PY
 # Her işlemci için ayrı paket: Apple Silicon (aarch64) ve Intel (x64)
 for a in aarch64 x64; do
   if [ $a = aarch64 ]; then NAME=AppleSilicon; SK=macos-arm64; else NAME=Intel; SK=macos-x64; fi
-  APP=$OUT/$NAME/Tamirix.app; C=$APP/Contents
+  APP=$OUT/$NAME/Cihazio.app; C=$APP/Contents
   mkdir -p "$C/MacOS" "$C/Resources" "$C/app" "$C/runtime"
   cp "$OUT"/jars/*.jar "$C/app/"
   rm -f "$C"/app/skiko-awt-runtime-macos-*.jar; cp "$OUT"/jars/skiko-awt-runtime-$SK-*.jar "$C/app/"
   tar xzf "$JRE_DIR/OpenJDK21U-jre_${a}_mac_hotspot_${JV}.tar.gz" -C "$C/runtime" --strip-components=3 --wildcards '*/Contents/Home/*'
 # Simge (1024 → icns)
-python3 - "$C/Resources/Tamirix.icns" <<'PY'
+python3 - "$C/Resources/Cihazio.icns" <<'PY'
 import sys
 from PIL import Image
 im = Image.open("src/main/resources/simge.png").convert("RGBA").resize((1024, 1024), Image.LANCZOS)
 im.save(sys.argv[1], sizes=[(16,16),(32,32),(64,64),(128,128),(256,256),(512,512),(1024,1024)])
 PY
 
-cat > "$C/MacOS/Tamirix" <<'SH'
+cat > "$C/MacOS/Cihazio" <<'SH'
 #!/bin/bash
 DIR="$(cd "$(dirname "$0")/.." && pwd)"
-exec "$DIR/runtime/bin/java" -Xdock:name=Tamirix -Xdock:icon="$DIR/Resources/Tamirix.icns" \
-  -Dapple.awt.application.name=Tamirix -Dapple.awt.application.appearance=system -Dfile.encoding=UTF-8 \
+exec "$DIR/runtime/bin/java" -Xdock:name=Cihazio -Xdock:icon="$DIR/Resources/Cihazio.icns" \
+  -Dapple.awt.application.name=Cihazio -Dapple.awt.application.appearance=system -Dfile.encoding=UTF-8 \
   -Xmx768m -cp "$DIR/app/*" com.cepatolyesi.app.DesktopMainKt
 SH
-chmod 755 "$C/MacOS/Tamirix"
+chmod 755 "$C/MacOS/Cihazio"
 
 cat > "$C/Info.plist" <<PL
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-  <key>CFBundleName</key><string>Tamirix</string>
-  <key>CFBundleDisplayName</key><string>Tamirix</string>
-  <key>CFBundleIdentifier</key><string>com.tamirix.app</string>
-  <key>CFBundleExecutable</key><string>Tamirix</string>
-  <key>CFBundleIconFile</key><string>Tamirix</string>
+  <key>CFBundleName</key><string>Cihazio</string>
+  <key>CFBundleDisplayName</key><string>Cihazio</string>
+  <key>CFBundleIdentifier</key><string>com.cihazio.app</string>
+  <key>CFBundleExecutable</key><string>Cihazio</string>
+  <key>CFBundleIconFile</key><string>Cihazio</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$VER</string>
   <key>CFBundleVersion</key><string>$VER</string>
@@ -87,7 +87,7 @@ cat > "$C/Info.plist" <<PL
 </dict></plist>
 PL
 
-  (cd "$OUT/$NAME" && zip -qry9 "../Tamirix-Mac-$NAME-$VER.zip" Tamirix.app)
+  (cd "$OUT/$NAME" && zip -qry9 "../Cihazio-Mac-$NAME-$VER.zip" Cihazio.app)
 done
 rm -rf "$OUT/jars"
 ls -la "$OUT"/*.zip

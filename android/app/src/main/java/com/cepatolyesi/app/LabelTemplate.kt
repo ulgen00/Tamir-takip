@@ -15,7 +15,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-const val DEFAULT_SHOP = "Tamirix"
+const val DEFAULT_SHOP = "Cihazio"
 
 /** Etiket türü: tamire alınan cihaz ya da satılık/satılan telefon */
 enum class LabelKind { REPAIR, SALE }
