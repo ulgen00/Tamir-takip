@@ -49,7 +49,8 @@ class DeviceTestTest {
         rule.onNodeWithText("Cihazı test et").performScrollTo().performClick()
         runCatching { rule.waitUntil(60_000) { has("Sonuç bekleniyor") } }.onFailure {
             val roots = rule.onAllNodes(androidx.compose.ui.test.isRoot()); val n = roots.fetchSemanticsNodes().size
-            java.io.File("build/hata-cihaz-testi.txt").writeText((0 until n).joinToString("\n=====\n") { roots[it].printToString(40) }); throw it
+            java.io.File("build/hata-cihaz-testi.txt").writeText((0 until n).joinToString("\n=====\n") { roots[it].printToString(40) } +
+                "\n#####\n" + Thread.getAllStackTraces().entries.joinToString("\n\n") { (t, st) -> t.name + " " + t.state + "\n" + st.take(25).joinToString("\n") { "   $it" } }); throw it
         }
         rule.onNodeWithText("Sonuç bekleniyor", substring = true).assertExists()   // QR'ın gösterildiği bölüm
         // Test edilen telefon testi bitirip sonucu gönderir (test sayfasının yaptığı)

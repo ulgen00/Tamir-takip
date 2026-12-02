@@ -19,7 +19,7 @@ object WhatsApp {
     }
 
     /** Hazır mesajlar: (başlık, metin) */
-    fun messages(r: Repair, shop: String): List<Pair<String, String>> {
+    fun messages(r: Repair, shop: String, showChanged: Boolean = true): List<Pair<String, String>> {
         val ad = r.name.split(" ").firstOrNull()?.ifBlank { null } ?: r.name
         val no = LabelPrinter.jobNo(r.id)
         val ucret = if (r.price > 0) money(r.price) else "belirlenince bildirilecek"
@@ -33,6 +33,7 @@ object WhatsApp {
                 (if (t.failed.isNotEmpty()) ", sorunlu: ${t.failed.joinToString(", ") { it.t }}" else ", sorun bulunmadı") + ". Kayıt no: $no – $shop"
         }) + listOf(
             "Cihazınız hazır" to "Merhaba $ad, ${r.model} cihazınız hazır. " +
+                (if (showChanged && r.changed.isNotEmpty()) "Değişen parçalar: ${r.changed.joinToString(", ")}. " else "") +
                 (if (r.left > 0) "Ödenecek tutar: ${money(r.left)}${if (r.deposit > 0) " (ön ödeme düşüldü)" else ""}. " else "") +
                 "Teslim almak için bekliyoruz. Kayıt no: $no – $shop",
         )

@@ -11,8 +11,11 @@ object TestServer {
         val script = listOf("../../worker/api/dev-server.mjs", "../worker/api/dev-server.mjs").map(::File).first { it.exists() }
         val p = ProcessBuilder("node", "--no-warnings", script.path, port.toString()).redirectErrorStream(true).start()
         Runtime.getRuntime().addShutdownHook(Thread { p.destroy() })
-        val line = p.inputStream.bufferedReader().readLine()
+        val out = p.inputStream.bufferedReader()
+        val line = out.readLine()
         check(line?.startsWith("hazır") == true) { "Sunucu açılmadı: $line" }
+        // Sunucunun sonraki çıktısı (hata kayıtları) okunmazsa boru dolar ve sunucu donar: arka planda boşalt
+        Thread { runCatching { while (out.readLine() != null) Unit } }.apply { isDaemon = true; start() }
         "http://127.0.0.1:$port"
     }
     private var n = 0

@@ -323,7 +323,7 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                         // "Hazır"a geçti: müşteriye WhatsApp ile haber verilsin mi?
                         if (r.st == 2 && old?.st != 2 && com.cepatolyesi.app.WhatsApp.number(r.phone) != null) {
                             ask = Triple("Cihaz hazır. Müşteriye WhatsApp ile haber verilsin mi?", {
-                                ask = null; com.cepatolyesi.app.WhatsApp.open(ctx, r.phone, com.cepatolyesi.app.WhatsApp.messages(r, vm.shopTitle).last().second); onClose()
+                                ask = null; com.cepatolyesi.app.WhatsApp.open(ctx, r.phone, com.cepatolyesi.app.WhatsApp.messages(r, vm.shopTitle, vm.featChanged).last().second); onClose()
                             }, { ask = null; onClose() })
                         } else onClose()
                     }
@@ -351,7 +351,7 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                 if (com.cepatolyesi.app.WhatsApp.number(phone.text) != null) Box {
                     OutlinedButton(onClick = { waMenu = true }) { Text("WhatsApp") }
                     androidx.compose.material3.DropdownMenu(waMenu, { waMenu = false }) {
-                        com.cepatolyesi.app.WhatsApp.messages(build(), vm.shopTitle).forEach { (title, text) ->
+                        com.cepatolyesi.app.WhatsApp.messages(build(), vm.shopTitle, vm.featChanged).forEach { (title, text) ->
                             androidx.compose.material3.DropdownMenuItem(text = { Text(title) }, onClick = {
                                 waMenu = false
                                 if (!com.cepatolyesi.app.WhatsApp.open(ctx, phone.text, text)) ask = Triple("WhatsApp açılamadı.", { ask = null }, null)

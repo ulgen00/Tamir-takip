@@ -58,6 +58,11 @@ class FeaturesTest {
         assertEquals("Merhaba Ali, iPhone 13 cihazınız hazır. Ödenecek tutar: 1.000 ₺ (ön ödeme düşüldü). Teslim almak için bekliyoruz. Kayıt no: AB12CD34 – Tamirix".replace("AB12CD34", LabelPrinter.jobNo(r.id)), m["Cihazınız hazır"])
         assertTrue(m["Teslim alındı"]!!.contains("Alınan ön ödeme: 500 ₺"))
         assertTrue(m["Fiyat teklifi"]!!.contains("tamir ücreti 1.500 ₺"))
+        // Değişen parçalar "Cihazınız hazır" mesajında ve etikette; özellik kapalıyken mesajda yazmaz
+        val rc = r.copy(changed = listOf("Ekran", "Batarya"))
+        assertTrue(WhatsApp.messages(rc, "Tamirix").last().second.startsWith("Merhaba Ali, iPhone 13 cihazınız hazır. Değişen parçalar: Ekran, Batarya. Ödenecek tutar"))
+        assertTrue(!WhatsApp.messages(rc, "Tamirix", showChanged = false).last().second.contains("Değişen"))
+        assertEquals("Değişen: Ekran, Batarya", LabelTemplate.fill("Değişen: {degisen}", rc))
     }
 
     @Test fun repairFlow() {

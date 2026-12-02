@@ -57,6 +57,7 @@ data class LabelTemplate(val items: List<LabelItem>) {
             "İşletme" to "{dukkan}", "Müşteri" to "{ad}", "Telefon" to "{telefon}", "Model" to "{model}", "Arıza" to "{ariza}", "IMEI" to "{imei}",
             "Tarih" to "{tarih}", "Kayıt no" to "{kayitno}", "Ücret" to "{ucret}", "Durum" to "{durum}", "Toptancı" to "{toptanci}",
             "Kilit" to "{sifre}", "Ön ödeme" to "{kapora}", "Kalan" to "{kalan}", "Garanti" to "{garanti}",
+            "Değişen parçalar" to "{degisen}",
         )
         /** Satış etiketi alanları */
         val SALE_FIELDS = listOf(
@@ -73,6 +74,7 @@ data class LabelTemplate(val items: List<LabelItem>) {
             "{sifre}" to lockText(r.lockType, r.lock),
             "{kapora}" to if (r.deposit > 0) money(r.deposit) else "", "{kalan}" to if (r.deposit > 0) money(r.left) else "",
             "{garanti}" to if (r.warranty > 0) "${r.warranty} ay garanti" else "",
+            "{degisen}" to r.changed.joinToString(", "),
         ), r.lockType, r.lock)
 
         /** Satış etiketi: satıldıysa satış fiyatı/tarihi, stoktaysa etiket fiyatı/alış tarihi */
