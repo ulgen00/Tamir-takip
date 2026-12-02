@@ -341,6 +341,34 @@ if (process.env.ESKI_SEMA) {
   ok("cihaz testi (QR)");
 }
 
+// Müşteri cihaz durumu sayfası: kayıttaki "pub" kodu eşitlemede bağlanır; ilk ad, durum, ücret görünür; telefon, IMEI, kilit görünmez
+{
+  const reg = async (email, shop) => { await call("POST", "/api/register", { shopName: shop, email, password: "123456" }); return (await call("POST", "/api/verify", { email, code: lastCode(email, "verify") })).body.token; };
+  const t = await reg("durum@ornek.com", "Durum Telekom");
+  const pub = "0123456789abcdef0123";
+  const rec = { id: "rd1", date: "2026-12-01", name: "Ayşe Yılmaz", phone: "05321234567", model: "iPhone 13", issue: "Ekran kırık", imei: "356015060194519",
+    price: 2500, deposit: 500, st: 4, lockType: "pin", lock: "4321", changed: ["Ekran", "Flex kablo"], pub };
+  await call("POST", "/api/sync", { since: 0, changes: [{ c: "repairs", i: "rd1", d: JSON.stringify(rec) }] }, t);
+  let res = await worker.fetch(new Request("https://cihazio.com/d/" + pub), env);
+  assert.equal(res.status, 200); let html = await res.text();
+  for (const s of ["Merhaba Ayşe", "Durum Telekom", "iPhone 13", "Parça bekleniyor", "2.500 ₺", "Teslimde ödenecek", "2.000 ₺", "Flex kablo"]) assert.ok(html.includes(s), s);
+  for (const s of ["Yılmaz", "0532", "356015060194519", "4321"]) assert.ok(!html.includes(s), "gizli: " + s);
+  // Durum değişince sayfa da değişir; teslimde garanti görünür
+  await call("POST", "/api/sync", { since: 0, changes: [{ c: "repairs", i: "rd1", d: JSON.stringify({ ...rec, st: 3, doneDate: "2026-12-05", warranty: 3 }) }] }, t);
+  html = await (await worker.fetch(new Request("https://cihazio.com/d/" + pub), env)).text();
+  assert.match(html, /Teslim edildi/); assert.match(html, /05\.03\.2027 tarihine kadar/); assert.doesNotMatch(html, /Teslimde ödenecek/);
+  // Başka işletme aynı kodu kendi kaydına bağlayamaz
+  const t2 = await reg("korsan@ornek.com", "Korsan");
+  await call("POST", "/api/sync", { since: 0, changes: [{ c: "repairs", i: "x1", d: JSON.stringify({ id: "x1", model: "Sahte", name: "Kötü", pub }) }] }, t2);
+  html = await (await worker.fetch(new Request("https://cihazio.com/d/" + pub), env)).text();
+  assert.match(html, /iPhone 13/); assert.doesNotMatch(html, /Sahte/);
+  // Kayıt silinince ya da kod bilinmiyorsa sayfa açılmaz
+  await call("POST", "/api/sync", { since: 0, changes: [{ c: "repairs", i: "rd1", d: null }] }, t);
+  assert.equal((await worker.fetch(new Request("https://cihazio.com/d/" + pub), env)).status, 404);
+  assert.equal((await worker.fetch(new Request("https://cihazio.com/d/ffffffffffffffffffff"), env)).status, 404);
+  ok("müşteri cihaz durumu sayfası");
+}
+
 // Mail gönderilemezse kayıt hata verir (gerçek ortamda anahtar yoksa)
 const env2 = { DB: fakeD1() };
 const r2 = await worker.fetch(new Request("https://x.test/api/register", { method: "POST", body: JSON.stringify({ shopName: "A", email: "a@ornek.com", password: "123456" }) }), env2);

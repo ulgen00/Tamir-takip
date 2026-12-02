@@ -71,6 +71,8 @@ data class Repair(
     val stDate: String = "",
     /** Değişen parçalar (listeden işaretlenen ya da "Diğer"e elle yazılan adlar) */
     val changed: List<String> = emptyList(),
+    /** Müşteri durum sayfasının kodu (cihazio.com/d/<pub>); tahmin edilemez, eşitlemede sunucuda kayda bağlanır */
+    val pub: String = "",
     /** Alınan ön ödeme; kasaya hemen gelir yazılır, teslimde kalanı tahsil edilir */
     val deposit: Double = 0.0,
     /** Tamir garantisi (ay) ve teslim günü */
@@ -149,6 +151,9 @@ data class StockItem(
     val id: String, val kind: String, val name: String, val qty: Int, val cost: Double, val price: Double = 0.0,
     val min: Int = 0, val note: String = "",
 ) { val low get() = min > 0 && qty <= min }
+
+/** Müşteri durum sayfası kodu: 20 haneli rastgele (tahmin edilemez) */
+fun newPub(): String = java.security.SecureRandom().let { r -> ByteArray(10).also(r::nextBytes) }.joinToString("") { "%02x".format(it) }
 
 fun uid(): String = java.lang.Long.toString(System.currentTimeMillis(), 36) + java.lang.Long.toString((Math.random() * 1679616).toLong(), 36)
 fun today(): String = LocalDate.now().toString()
@@ -402,6 +407,7 @@ class Store(var file: File?) {
             if (by.isNotEmpty()) put("by", by)
             if (photos.isNotEmpty()) put("photos", JSONArray(photos))
             if (changed.isNotEmpty()) put("changed", JSONArray(changed))
+            if (pub.isNotEmpty()) put("pub", pub)
             if (tests.isNotEmpty()) put("tests", JSONArray().apply { tests.forEach { put(it.toJson()) } })
             if (parts.isNotEmpty()) put("parts", JSONArray().apply { parts.forEach { u -> put(JSONObject().put("id", u.stockId).put("name", u.name).put("qty", u.qty).put("cost", u.cost)) } })
             edv?.let { e -> put("edv", JSONObject().apply {
@@ -455,6 +461,7 @@ class Store(var file: File?) {
             stDate = o.optString("stDate"), deposit = o.optDouble("deposit", 0.0).let { if (it.isNaN()) 0.0 else it },
             warranty = o.optInt("warranty"), doneDate = o.optString("doneDate"), by = o.optString("by"),
             photos = o.optJSONArray("photos")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
+            pub = o.optString("pub").takeIf { Regex("^[0-9a-f]{16,32}$").matches(it) } ?: "",
             changed = o.optJSONArray("changed")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() } } ?: emptyList(),
             tests = o.optJSONArray("tests")?.let { a -> (0 until a.length()).mapNotNull { k -> a.optJSONObject(k)?.let { deviceTestOf(it) } } } ?: emptyList(),
             parts = o.optJSONArray("parts")?.let { a -> (0 until a.length()).map { k -> a.getJSONObject(k).let { u ->

@@ -9,6 +9,7 @@
 
 import { testPage, testGone } from "./test-sayfasi.js";
 import { sitePage, siteImage } from "./site.js";
+import { statusHtml, statusGone } from "./durum-sayfasi.js";
 
 const ITER = 100000;                       // PBKDF2 tur sayısı (Workers'ın izin verdiği en yüksek değer)
 const SESSION_DAYS = 90;
@@ -544,6 +545,8 @@ async function deleteAccountData(env, u) {
       env.DB.prepare("DELETE FROM sessions WHERE shop_id = ?").bind(u.shop_id),
       env.DB.prepare("DELETE FROM records WHERE shop_id = ?").bind(u.shop_id),
       env.DB.prepare("DELETE FROM photos WHERE shop_id = ?").bind(u.shop_id),
+      env.DB.prepare("DELETE FROM links WHERE shop_id = ?").bind(u.shop_id),
+      env.DB.prepare("DELETE FROM tests WHERE shop_id = ?").bind(u.shop_id),
       env.DB.prepare("DELETE FROM branches WHERE shop_id = ?").bind(u.shop_id),
       env.DB.prepare("DELETE FROM meta WHERE shop_id = ?").bind(u.shop_id),
       env.DB.prepare("DELETE FROM codes WHERE email IN (SELECT value FROM json_each(?))").bind(JSON.stringify(emails)),
@@ -719,6 +722,7 @@ async function sync(req, env, s) {
   const mine = await branchesFor(env, s.shop_id, s.role, s.branches);
   if (!mine.some((x) => x.id === branch)) return fail("Bu mağazaya erişiminiz yok.", 403);
   await writeRows(env, s.shop_id, s.email, rows.map((r) => ({ ...r, b: branch })));
+  await linkRows(env, s.shop_id, branch, rows);
   const r = await env.DB.prepare("SELECT coll AS c, id AS i, data AS d, deleted, seq AS s FROM records WHERE shop_id = ? AND branch = ? AND seq > ? ORDER BY seq LIMIT ?")
     .bind(s.shop_id, branch, since, PULL_LIMIT + 1).all();
   const list = r.results.slice(0, PULL_LIMIT).map((x) => ({ c: x.c, i: x.i, d: x.deleted ? null : x.d, s: x.s }));
@@ -726,6 +730,29 @@ async function sync(req, env, s) {
   const seq = list.length ? list[list.length - 1].s : since;
   // Yetkiler ve mağazalar değişmiş olabilir: her eşitlemede güncel hali gider
   return json({ seq, changes: list, more, me: { role: s.role, perms: permsOf(s.perms), branches: mine } });
+}
+
+// ---- Müşteri cihaz durumu (cihazio.com/d/<token>) ----
+const LINK_RE = /^[0-9a-f]{16,32}$/;
+/** Tamir kaydındaki "pub" kodunu kayda bağlar (aynı kod başka işletmenin kaydına bağlanamaz) */
+async function linkRows(env, shop, branch, rows) {
+  const st = [];
+  for (const r of rows) {
+    if (r.c !== "repairs" || !r.d) continue;
+    let pub = ""; try { pub = String(JSON.parse(r.d).pub || ""); } catch {}
+    if (LINK_RE.test(pub)) st.push(env.DB.prepare("INSERT INTO links (token, shop_id, branch, coll, id, created) VALUES (?, ?, ?, 'repairs', ?, ?) ON CONFLICT(token) DO UPDATE SET branch = excluded.branch WHERE links.shop_id = excluded.shop_id AND links.id = excluded.id")
+      .bind(pub, shop, branch, r.i, now()));
+  }
+  if (st.length) await env.DB.batch(st);
+}
+async function statusPage(env, token) {
+  const l = await env.DB.prepare("SELECT * FROM links WHERE token = ?").bind(token).first();
+  const rec = l && await env.DB.prepare("SELECT data FROM records WHERE shop_id = ? AND branch = ? AND coll = ? AND id = ? AND deleted = 0").bind(l.shop_id, l.branch, l.coll, l.id).first();
+  let r = null; try { r = rec && JSON.parse(rec.data); } catch {}
+  if (!r || r.pub !== token) return statusGone();
+  const br = (await env.DB.prepare("SELECT name FROM branches WHERE shop_id = ? AND id = ?").bind(l.shop_id, l.branch).first())?.name;
+  const shopName = await shopNameOf(env, l.shop_id);
+  return statusHtml(br && br !== "Merkez" ? `${shopName} – ${br}` : shopName, r);
 }
 
 export default {
@@ -743,6 +770,8 @@ export default {
       if ((p === "/gizlilik" || p === "/privacy") && req.method === "GET") return privacyPage(env);
       if ((p === "/hesap-sil" || p === "/delete-account") && req.method === "GET") return deletePage();
       // Cihaz testi sayfası ve sonucu (giriş gerekmez; 2 saat geçerli kodla)
+      const dm = p.match(/^\/d\/([0-9a-f]{16,32})$/);
+      if (dm && req.method === "GET") return await statusPage(env, dm[1]);
       const tm = p.match(/^\/t\/([0-9a-f]{20})(\/sonuc)?$/);
       if (tm && !tm[2] && req.method === "GET") return await openTestPage(env, tm[1]);
       if (tm && tm[2] && req.method === "POST") return await submitTest(req, env, tm[1]);

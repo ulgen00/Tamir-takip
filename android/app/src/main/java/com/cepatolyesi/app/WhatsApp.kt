@@ -19,15 +19,16 @@ object WhatsApp {
     }
 
     /** Hazır mesajlar: (başlık, metin) */
-    fun messages(r: Repair, shop: String, showChanged: Boolean = true): List<Pair<String, String>> {
+    fun messages(r: Repair, shop: String, showChanged: Boolean = true, statusUrl: String? = null): List<Pair<String, String>> {
+        val takip = statusUrl?.let { " Cihazınızın durumunu buradan takip edebilirsiniz: $it" } ?: ""
         val ad = r.name.split(" ").firstOrNull()?.ifBlank { null } ?: r.name
         val no = LabelPrinter.jobNo(r.id)
         val ucret = if (r.price > 0) money(r.price) else "belirlenince bildirilecek"
         return listOf(
             "Teslim alındı" to "Merhaba $ad, ${r.model} cihazınızı teslim aldık. Kayıt no: $no." +
                 (if (r.issue.isNotBlank()) " Yapılacak iş: ${r.issue.replace('\n', ' ')}." else "") +
-                (if (r.deposit > 0) " Alınan ön ödeme: ${money(r.deposit)}." else "") + " – $shop",
-            "Fiyat teklifi" to "Merhaba $ad, ${r.model} cihazınızın tamir ücreti $ucret. Onaylıyor musunuz? Kayıt no: $no – $shop",
+                (if (r.deposit > 0) " Alınan ön ödeme: ${money(r.deposit)}." else "") + takip + " – $shop",
+            "Fiyat teklifi" to "Merhaba $ad, ${r.model} cihazınızın tamir ücreti $ucret. Onaylıyor musunuz? Kayıt no: $no.$takip – $shop",
         ) + listOfNotNull(r.tests.lastOrNull()?.let { t ->
             "Test sonuçları" to "Merhaba $ad, ${r.model} cihazınızın testi yapıldı: ${t.passed} madde geçti" +
                 (if (t.failed.isNotEmpty()) ", sorunlu: ${t.failed.joinToString(", ") { it.t }}" else ", sorun bulunmadı") + ". Kayıt no: $no – $shop"

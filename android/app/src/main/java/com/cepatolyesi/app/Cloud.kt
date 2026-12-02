@@ -15,6 +15,8 @@ const val API_BASE = "https://api.cihazio.com"
 const val SITE_URL = "https://cihazio.com"
 const val PRIVACY_URL = "$SITE_URL/gizlilik"
 const val DELETE_ACCOUNT_URL = "$SITE_URL/hesap-sil"
+/** Müşterinin cihaz durumu sayfası */
+fun statusUrl(pub: String) = "$SITE_URL/d/$pub"
 
 /** Giriş yapmış kullanıcı */
 data class Account(

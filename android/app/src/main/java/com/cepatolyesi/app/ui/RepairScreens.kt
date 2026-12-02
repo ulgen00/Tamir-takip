@@ -25,6 +25,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.QrCode2
@@ -180,6 +184,8 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
     var fromSup by remember { mutableStateOf(old?.parts.isNullOrEmpty()) }
     var parts by remember { mutableStateOf(old?.parts ?: emptyList()) }
     var changed by remember { mutableStateOf(old?.changed ?: emptyList()) }
+    val pub = remember { old?.pub?.ifEmpty { null } ?: com.cepatolyesi.app.newPub() }
+    var showLink by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf(old?.st ?: 0) }
     var deposit by remember { mutableStateOf(amountText(old?.deposit ?: 0.0)) }
     var warranty by remember { mutableStateOf(old?.warranty?.takeIf { it > 0 }?.toString() ?: "") }
@@ -212,7 +218,7 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
         st = status, edv = imei.edvFor(imei.imei) ?: old?.edv?.takeIf { it.imei == imei.imei },
         parts = if (fromSup) emptyList() else parts,
         lockType = lockType, lock = when (lockType) { "pin" -> lockPin.trim(); "sifre" -> lockPass; "desen" -> lockPat; else -> "" },
-        stDate = old?.stDate ?: "", changed = changed, deposit = parseAmount(deposit), warranty = warranty.toIntOrNull() ?: 0, doneDate = old?.doneDate ?: "",
+        stDate = old?.stDate ?: "", changed = changed, pub = pub, deposit = parseAmount(deposit), warranty = warranty.toIntOrNull() ?: 0, doneDate = old?.doneDate ?: "",
         by = old?.by ?: (vm.account?.let { it.name.ifBlank { it.email } } ?: ""), photos = photos, tests = tests,
     ).let { if (it.lock.isEmpty()) it.copy(lockType = "") else it }
     fun validate(): Boolean {
@@ -323,7 +329,7 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                         // "Hazır"a geçti: müşteriye WhatsApp ile haber verilsin mi?
                         if (r.st == 2 && old?.st != 2 && com.cepatolyesi.app.WhatsApp.number(r.phone) != null) {
                             ask = Triple("Cihaz hazır. Müşteriye WhatsApp ile haber verilsin mi?", {
-                                ask = null; com.cepatolyesi.app.WhatsApp.open(ctx, r.phone, com.cepatolyesi.app.WhatsApp.messages(r, vm.shopTitle, vm.featChanged).last().second); onClose()
+                                ask = null; com.cepatolyesi.app.WhatsApp.open(ctx, r.phone, com.cepatolyesi.app.WhatsApp.messages(r, vm.shopTitle, vm.featChanged, vm.statusLink(r)).last().second); onClose()
                             }, { ask = null; onClose() })
                         } else onClose()
                     }
@@ -338,6 +344,13 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                 if (canEdit && vm.account != null) OutlinedButton(onClick = { testing = true }) {
                     Icon(Icons.Filled.QrCode2, null, Modifier.padding(end = 6.dp)); Text("Cihazı test et")
                 }
+                if (old != null && vm.featStatus && vm.account != null) OutlinedButton(onClick = {
+                    // Eski kayıtlarda kod yoksa şimdi eklenir; bir sonraki eşitlemede bağlantı açılır
+                    st.repairs.firstOrNull { it.id == old.id }?.let { cur -> if (cur.pub.isEmpty()) st.upsertRepair(cur.copy(pub = pub)) }
+                    showLink = true
+                }) {
+                    Icon(Icons.Filled.QrCode2, null, Modifier.padding(end = 6.dp)); Text("Durum bağlantısı")
+                }
                 if (old != null && com.cepatolyesi.app.isOpen(old.st) && vm.can(com.cepatolyesi.app.Perm.REPAIR_DELIVER)) OutlinedButton(onClick = {
                     val r = build()
                     ask = Triple(if (r.deposit > 0) "Ön ödeme (${money(r.deposit)}) düşülerek ${money(r.left)} tahsil edilip kasaya gelir olarak eklensin mi?"
@@ -351,7 +364,7 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                 if (com.cepatolyesi.app.WhatsApp.number(phone.text) != null) Box {
                     OutlinedButton(onClick = { waMenu = true }) { Text("WhatsApp") }
                     androidx.compose.material3.DropdownMenu(waMenu, { waMenu = false }) {
-                        com.cepatolyesi.app.WhatsApp.messages(build(), vm.shopTitle, vm.featChanged).forEach { (title, text) ->
+                        com.cepatolyesi.app.WhatsApp.messages(build(), vm.shopTitle, vm.featChanged, vm.statusLink(build())).forEach { (title, text) ->
                             androidx.compose.material3.DropdownMenuItem(text = { Text(title) }, onClick = {
                                 waMenu = false
                                 if (!com.cepatolyesi.app.WhatsApp.open(ctx, phone.text, text)) ask = Triple("WhatsApp açılamadı.", { ask = null }, null)
@@ -372,7 +385,33 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
         // Kayıtlı cihazsa sonuç hemen kayda yazılır (form kaydedilmese de kaybolmaz)
         st.repairs.firstOrNull { it.id == recId }?.let { cur -> st.upsertRepair(cur.copy(tests = cur.tests + t)) }
     }) { testing = false }
+    if (showLink) StatusLinkDialog(com.cepatolyesi.app.statusUrl(pub), phone.text, name.trim().split(" ").firstOrNull().orEmpty(), vm.shopTitle) { showLink = false }
     ask?.let { (t, yes, no) -> AskDialog(t, yes, no) }
+}
+
+/** Müşterinin cihaz durumu bağlantısı: QR (müşteri okutur) + WhatsApp ile gönder / paylaş */
+@Composable
+fun StatusLinkDialog(url: String, phone: String, firstName: String, shop: String, onClose: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val text = "Merhaba${if (firstName.isNotEmpty()) " $firstName" else ""}, cihazınızın durumunu buradan takip edebilirsiniz: $url – $shop"
+    AlertDialog(onDismissRequest = onClose, title = { Text("Durum bağlantısı") }, text = {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            QrImage(url, Modifier.size(220.dp))
+            Text("Müşteri QR'ı okutarak cihazın durumunu, ücretini ve garantisini görür. Telefon, IMEI ve kilit bilgisi gösterilmez.",
+                style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 10.dp))
+            Text(url, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
+        }
+    }, confirmButton = {
+        TextButton(onClick = { com.cepatolyesi.app.WhatsApp.open(ctx, phone, text) }, enabled = phone.isNotBlank()) { Text("WhatsApp") }
+    }, dismissButton = {
+        Row {
+            TextButton(onClick = {
+                val i = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text)
+                runCatching { ctx.startActivity(android.content.Intent.createChooser(i, "Paylaş")) }
+            }) { Text("Paylaş") }
+            TextButton(onClick = onClose) { Text("Kapat") }
+        }
+    })
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

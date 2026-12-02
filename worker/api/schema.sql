@@ -107,3 +107,12 @@ CREATE TABLE IF NOT EXISTS tests (
   model TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS tests_shop ON tests(shop_id, repair_id);
+CREATE TABLE IF NOT EXISTS links (
+  token TEXT PRIMARY KEY,
+  shop_id TEXT NOT NULL,
+  branch TEXT NOT NULL,
+  coll TEXT NOT NULL,
+  id TEXT NOT NULL,
+  created INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS links_shop ON links(shop_id);

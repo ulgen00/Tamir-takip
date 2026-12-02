@@ -62,6 +62,14 @@ class FeaturesTest {
         val rc = r.copy(changed = listOf("Ekran", "Batarya"))
         assertTrue(WhatsApp.messages(rc, "Cihazio").last().second.startsWith("Merhaba Ali, iPhone 13 cihazınız hazır. Değişen parçalar: Ekran, Batarya. Ödenecek tutar"))
         assertTrue(!WhatsApp.messages(rc, "Cihazio", showChanged = false).last().second.contains("Değişen"))
+        // Durum bağlantısı: "Teslim alındı" ve "Fiyat teklifi" mesajlarında, kod JSON'da korunur
+        val pub = newPub()
+        assertTrue(Regex("^[0-9a-f]{20}$").matches(pub))
+        val withLink = WhatsApp.messages(rc.copy(pub = pub), "Cihazio", statusUrl = statusUrl(pub)).toMap()
+        assertTrue(withLink["Teslim alındı"]!!.contains("https://cihazio.com/d/$pub"))
+        assertTrue(withLink["Fiyat teklifi"]!!.contains("https://cihazio.com/d/$pub"))
+        assertTrue(!m["Teslim alındı"]!!.contains("cihazio.com/d/"))
+        with(Store.Companion) { assertEquals(pub, repairOf(rc.copy(pub = pub).toJson()).pub); assertEquals("", repairOf(rc.copy(pub = "<script>").toJson()).pub) }
         assertEquals("Değişen: Ekran, Batarya", LabelTemplate.fill("Değişen: {degisen}", rc))
     }
 
@@ -187,11 +195,11 @@ class FeaturesTest {
         rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Ayarlar").performClick()
         rule.onNodeWithText("Uygulama ayarları").performClick(); rule.waitForIdle()
         rule.onNodeWithText("Açılıp kapanabilen özellikler").performScrollTo().performClick(); rule.waitForIdle()
-        rule.onNodeWithText("Fotoğraf, Ön ödeme, Garanti, Değişen parçalar, Kimlik açık").assertExists()
-        for (t in listOf("Cihaz fotoğrafları", "Ön ödeme", "Garanti", "Değişen parçalar", "Kimlik fotoğrafı")) rule.onNodeWithText(t).performScrollTo().performClick()
+        rule.onNodeWithText("Fotoğraf, Ön ödeme, Garanti, Değişen parçalar, Durum sayfası, Kimlik açık").assertExists()
+        for (t in listOf("Cihaz fotoğrafları", "Ön ödeme", "Garanti", "Değişen parçalar", "Müşteri durum sayfası", "Kimlik fotoğrafı")) rule.onNodeWithText(t).performScrollTo().performClick()
         rule.onNodeWithText("Hepsi kapalı").performScrollTo()
         shot("150-ozellikler")
-        assertTrue(!vm.featPhotos && !vm.featDeposit && !vm.featWarranty && !vm.featIdPhoto && !vm.featChanged)
+        assertTrue(!vm.featPhotos && !vm.featDeposit && !vm.featWarranty && !vm.featIdPhoto && !vm.featChanged && !vm.featStatus)
         // Tamir formunda ve listede görünmez; kayıtlı bilgi silinmez
         rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Tamir").performClick(); rule.waitForIdle()
         assertTrue(rule.onAllNodes(hasText("Garanti:", substring = true)).fetchSemanticsNodes().isEmpty())

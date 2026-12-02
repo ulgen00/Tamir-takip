@@ -53,6 +53,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Tamir formunda değişen parçalar listesi */
     var featChanged by mutableStateOf(prefs.getBoolean("ozellik_degisen", true)); private set
     fun updateFeatChanged(on: Boolean) { featChanged = on; prefs.edit().putBoolean("ozellik_degisen", on).apply() }
+    /** Müşteri durum sayfası (cihazio.com/d/...): WhatsApp mesajında bağlantı, formda QR */
+    var featStatus by mutableStateOf(prefs.getBoolean("ozellik_durum", true)); private set
+    fun updateFeatStatus(on: Boolean) { featStatus = on; prefs.edit().putBoolean("ozellik_durum", on).apply() }
+    /** Durum bağlantısı (çevrimiçi hesap ve özellik açıksa) */
+    fun statusLink(r: Repair): String? = if (featStatus && account != null && r.pub.isNotEmpty()) statusUrl(r.pub) else null
     /** Alım-satımda satanın kimlik kartı fotoğrafı */
     var featIdPhoto by mutableStateOf(prefs.getBoolean("ozellik_kimlik", true)); private set
     fun updateFeatIdPhoto(on: Boolean) { featIdPhoto = on; prefs.edit().putBoolean("ozellik_kimlik", on).apply() }
