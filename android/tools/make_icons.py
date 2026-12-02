@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tamirix uygulama simgelerini üretir (kahverengi zemin, ortada krem telefon).
+"""Cihazio uygulama simgelerini üretir (kahverengi zemin, ortada krem telefon).
 Kullanım: python3 tools/make_icons.py   (android/ klasöründen)"""
 import os
 from PIL import Image, ImageDraw

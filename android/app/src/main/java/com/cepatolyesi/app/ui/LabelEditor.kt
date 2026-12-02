@@ -79,7 +79,7 @@ fun sampleData(k: LabelKind, shop: String, maskImei: Boolean = false): LabelData
     if (k == LabelKind.SALE) LabelTemplate.phoneData(SAMPLE_PHONE, shop, maskImei) else LabelTemplate.repairData(SAMPLE_REPAIR, shop)
 
 /** Önizlemede kullanılan örnek kayıt */
-val SAMPLE_REPAIR = Repair("K7M2Q9", today(), "Ayşe Yılmaz", "05321234567", "Samsung Galaxy A54", "Ekran değişimi", "356015060194519", "Ahmet Telekom", 1500.0, 400.0, 1, null, lockType = "desen", lock = "14789")
+val SAMPLE_REPAIR = Repair("K7M2Q9", today(), "Ayşe Yılmaz", "05321234567", "Samsung Galaxy A54", "Ekran değişimi", "356015060194519", "Ahmet Telekom", 1500.0, 400.0, 1, null, lockType = "desen", lock = "14789", changed = listOf("Ekran", "Batarya"))
 
 /**
  * Etiket tasarım ekranı: önizlemede öğeye dokunarak seç, sürükleyerek taşı; altta seçili öğenin ayarları.

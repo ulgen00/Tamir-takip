@@ -17,7 +17,7 @@
 		A20000000000000000000002 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A20000000000000000000003 /* tac */ = {isa = PBXFileReference; lastKnownFileType = folder; name = tac; path = ../../tac; sourceTree = SOURCE_ROOT; };
 		A20000000000000000000004 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		A20000000000000000000005 /* Tamirix.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Tamirix.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A20000000000000000000005 /* Cihazio.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Cihazio.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -53,7 +53,7 @@
 		A40000000000000000000003 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				A20000000000000000000005 /* Tamirix.app */,
+				A20000000000000000000005 /* Cihazio.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -76,7 +76,7 @@
 			);
 			name = iosApp;
 			productName = iosApp;
-			productReference = A20000000000000000000005 /* Tamirix.app */;
+			productReference = A20000000000000000000005 /* Cihazio.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -214,9 +214,9 @@
 				INFOPLIST_FILE = iosApp/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				MARKETING_VERSION = 6.0;
-				OTHER_LDFLAGS = "$(inherited) -framework TamirixKit";
-				PRODUCT_BUNDLE_IDENTIFIER = com.tamirix.app;
-				PRODUCT_NAME = Tamirix;
+				OTHER_LDFLAGS = "$(inherited) -framework CihazioKit";
+				PRODUCT_BUNDLE_IDENTIFIER = com.cihazio.app;
+				PRODUCT_NAME = Cihazio;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				TARGETED_DEVICE_FAMILY = 1;
 			};
@@ -235,9 +235,9 @@
 				INFOPLIST_FILE = iosApp/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				MARKETING_VERSION = 6.0;
-				OTHER_LDFLAGS = "$(inherited) -framework TamirixKit";
-				PRODUCT_BUNDLE_IDENTIFIER = com.tamirix.app;
-				PRODUCT_NAME = Tamirix;
+				OTHER_LDFLAGS = "$(inherited) -framework CihazioKit";
+				PRODUCT_BUNDLE_IDENTIFIER = com.cihazio.app;
+				PRODUCT_NAME = Cihazio;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				TARGETED_DEVICE_FAMILY = 1;
 			};

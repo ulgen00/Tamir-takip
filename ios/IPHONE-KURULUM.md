@@ -1,16 +1,16 @@
-# Tamirix – iPhone'a yükleme (Mac + Xcode)
+# Cihazio – iPhone'a yükleme (Mac + Xcode)
 
 Gerekenler: Xcode (App Store'dan, ücretsiz), Apple hesabı (ücretsiz), iPhone ve kablosu.
 
 ## 1. Projeyi açın
-1. `Tamirix-iPhone-proje.zip` dosyasını Mac'te açın (ya da depoyu indirin).
+1. `Cihazio-iPhone-proje.zip` dosyasını Mac'te açın (ya da depoyu indirin).
 2. `ios/iosApp/iosApp.xcodeproj` dosyasına çift tıklayın; Xcode açılır.
 
 ## 2. İmza (bir kez)
 1. Xcode › **Settings › Accounts** › sol alttaki **+** › **Apple ID** ile kendi Apple hesabınızla girin.
 2. Soldaki listede en üstteki **iosApp**'e, ortadaki **TARGETS › iosApp**'e, üstteki **Signing & Capabilities** sekmesine tıklayın.
 3. **Team** kutusundan adınızın yanında "(Personal Team)" yazanı seçin.
-4. "Bundle identifier ... is not available" derse **Bundle Identifier**'ı `com.tamirix.app.adiniz` gibi değiştirin.
+4. "Bundle identifier ... is not available" derse **Bundle Identifier**'ı `com.cihazio.app.adiniz` gibi değiştirin.
 
 ## 3. iPhone'u hazırlayın (bir kez)
 1. iPhone'u kabloyla Mac'e takın, "Bu bilgisayara güvenilsin mi?" sorusuna **Güven** deyin.
@@ -20,7 +20,7 @@ Gerekenler: Xcode (App Store'dan, ücretsiz), Apple hesabı (ücretsiz), iPhone 
 1. Xcode'un üstündeki cihaz listesinden kendi iPhone'unuzu seçin.
 2. Sol üstteki **▶ (Run)** düğmesine basın.
    - İlk derleme **10–20 dakika** sürebilir: gerekli Java ve Kotlin araçları bir kez indirilir. Sonrakiler birkaç dakika.
-3. Telefonda "Güvenilmeyen Geliştirici" derse: **Ayarlar › Genel › VPN ve Cihaz Yönetimi** › Apple hesabınız › **Güven**. Sonra Tamirix'i açın.
+3. Telefonda "Güvenilmeyen Geliştirici" derse: **Ayarlar › Genel › VPN ve Cihaz Yönetimi** › Apple hesabınız › **Güven**. Sonra Cihazio'yu açın.
 
 ## Bilinmesi gerekenler
 - Ücretsiz Apple hesabıyla yüklenen uygulama **7 gün** çalışır; sonra iPhone'u takıp ▶'ye yeniden basmak yeterlidir (kayıtlar silinmez, sunucuda da durur).

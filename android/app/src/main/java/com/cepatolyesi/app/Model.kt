@@ -55,6 +55,10 @@ data class Edv(val imei: String, val durum: String, val sinif: String, val kayna
     }
 }
 
+/** Tamir formunda tikle seçilen ana parçalar ("Diğer" ayrıca elle yazılır) */
+val CHANGE_PARTS = listOf("Ekran", "Batarya", "Kasa", "Arka kapak", "Şarj soketi", "Ön kamera", "Arka kamera", "Kamera camı",
+    "Hoparlör", "Ahize", "Mikrofon", "Güç / ses tuşu", "Titreşim motoru", "Face ID / parmak izi", "Anakart")
+
 data class Repair(
     val id: String, val date: String, val name: String, val phone: String, val model: String,
     val issue: String, val imei: String, val sup: String, val price: Double, val cost: Double,
@@ -65,6 +69,8 @@ data class Repair(
     val parts: List<UsedPart> = emptyList(),
     /** Durumun son değiştiği gün (bekleyen iş uyarıları için); boşsa kayıt günü */
     val stDate: String = "",
+    /** Değişen parçalar (listeden işaretlenen ya da "Diğer"e elle yazılan adlar) */
+    val changed: List<String> = emptyList(),
     /** Alınan ön ödeme; kasaya hemen gelir yazılır, teslimde kalanı tahsil edilir */
     val deposit: Double = 0.0,
     /** Tamir garantisi (ay) ve teslim günü */
@@ -395,6 +401,7 @@ class Store(var file: File?) {
             if (doneDate.isNotEmpty()) put("doneDate", doneDate)
             if (by.isNotEmpty()) put("by", by)
             if (photos.isNotEmpty()) put("photos", JSONArray(photos))
+            if (changed.isNotEmpty()) put("changed", JSONArray(changed))
             if (tests.isNotEmpty()) put("tests", JSONArray().apply { tests.forEach { put(it.toJson()) } })
             if (parts.isNotEmpty()) put("parts", JSONArray().apply { parts.forEach { u -> put(JSONObject().put("id", u.stockId).put("name", u.name).put("qty", u.qty).put("cost", u.cost)) } })
             edv?.let { e -> put("edv", JSONObject().apply {
@@ -448,6 +455,7 @@ class Store(var file: File?) {
             stDate = o.optString("stDate"), deposit = o.optDouble("deposit", 0.0).let { if (it.isNaN()) 0.0 else it },
             warranty = o.optInt("warranty"), doneDate = o.optString("doneDate"), by = o.optString("by"),
             photos = o.optJSONArray("photos")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
+            changed = o.optJSONArray("changed")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() } } ?: emptyList(),
             tests = o.optJSONArray("tests")?.let { a -> (0 until a.length()).mapNotNull { k -> a.optJSONObject(k)?.let { deviceTestOf(it) } } } ?: emptyList(),
             parts = o.optJSONArray("parts")?.let { a -> (0 until a.length()).map { k -> a.getJSONObject(k).let { u ->
                 UsedPart(u.optString("id"), u.optString("name"), u.optInt("qty", 1), u.optDouble("cost", 0.0).let { c -> if (c.isNaN()) 0.0 else c })

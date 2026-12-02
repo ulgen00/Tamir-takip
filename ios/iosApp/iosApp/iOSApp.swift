@@ -1,7 +1,7 @@
 import SwiftUI
-import TamirixKit
+import CihazioKit
 
-// Tamirix iPhone: ekranların tamamı Kotlin (Compose) tarafında; burası yalnızca açar
+// Cihazio iPhone: ekranların tamamı Kotlin (Compose) tarafında; burası yalnızca açar
 @main
 struct iOSApp: App {
     var body: some Scene {

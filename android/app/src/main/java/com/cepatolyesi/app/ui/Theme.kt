@@ -13,7 +13,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-/** Tamirix renkleri (web sürümüyle aynı). st: durum etiketleri (yazı, zemin) */
+/** Cihazio renkleri (web sürümüyle aynı). st: durum etiketleri (yazı, zemin) */
 data class AppColors(
     val bg: Color, val surf: Color, val ink: Color, val mut: Color, val line: Color,
     val acc: Color, val onAcc: Color, val inc: Color, val out: Color, val badBg: Color,

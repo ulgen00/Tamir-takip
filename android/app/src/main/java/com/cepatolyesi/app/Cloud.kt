@@ -11,9 +11,10 @@ import java.net.URL
 import kotlin.coroutines.CoroutineContext
 
 /** Online sistemin adresi (Cloudflare Worker + D1, worker/api) */
-const val API_BASE = "https://cep-atolyesi-api.hvt8b9y5zt.workers.dev"
-const val PRIVACY_URL = "$API_BASE/gizlilik"
-const val DELETE_ACCOUNT_URL = "$API_BASE/hesap-sil"
+const val API_BASE = "https://api.cihazio.com"
+const val SITE_URL = "https://cihazio.com"
+const val PRIVACY_URL = "$SITE_URL/gizlilik"
+const val DELETE_ACCOUNT_URL = "$SITE_URL/hesap-sil"
 
 /** Giriş yapmış kullanıcı */
 data class Account(

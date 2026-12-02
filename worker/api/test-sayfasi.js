@@ -45,20 +45,34 @@ function karar(k,t,soru){const d=$('<div class="kart"><p>'+soru+'</p><button cla
 // ---- Adımlar ----
 STEPS.push({run(){app.append($('<h1>Cihaz testi</h1><p class="not"><b>'+esc(SHOP)+'</b>'+(MODEL?' · '+esc(MODEL):'')+'</p><div class="kart"><p>Bu sayfa telefonun ekranını, sesini, kamerasını ve sensörlerini sırayla dener. Her adımda ne yapacağınız yazar; sonunda sonuçlar mağazaya gönderilir.</p><p class="not">Telefonun sessiz modunu kapatın ve sesi açın. Kamera ve mikrofon için izin sorulursa <b>İzin ver</b> deyin. Hiçbir şey kaydedilmez; yalnızca sonuçlar (çalışıyor / çalışmıyor) gönderilir.</p><p class="not">Cihaz: '+esc(cihaz())+'</p><button id="b">Teste başla</button></div>'));document.getElementById('b').onclick=sonraki}});
 
-// Dokunmatik: ekranı kare kare tarama
+// Dokunmatik: ekranı kare kare tarama. Hızlı kaydırmada aradaki kareler de sayılır;
+// düğme parmağın olmadığı yarıya geçer (altında kalan kareler de boyanabilsin).
 STEPS.push({run(){
- app.append($(baslik('Dokunmatik','Parmağınızı ekranda gezdirip bütün kareleri yeşile boyayın. Bitince otomatik geçer.')+'<button id="b">Başla</button> <button class="ikinci" id="a">Atla</button>'));
+ app.append($(baslik('Dokunmatik','Parmağınızı ekranda gezdirip bütün kareleri yeşile boyayın. Bitince otomatik geçer. Kenardaki karelere tek tek dokunabilirsiniz.')+'<button id="b">Başla</button> <button class="ikinci" id="a">Atla</button>'));
  document.getElementById('a').onclick=()=>{kaydet('dokunmatik','Dokunmatik','skip');sonraki()};
  document.getElementById('b').onclick=()=>{
   const c=document.createElement('canvas');c.className='tam';document.body.append(c);
-  const dpr=devicePixelRatio||1,W=innerWidth,H=innerHeight;c.width=W*dpr;c.height=H*dpr;const g=c.getContext('2d');g.scale(dpr,dpr);
-  const cols=6,rows=Math.max(10,Math.round(cols*H/W)),cw=W/cols,ch=H/rows,dolu=new Set();
-  function ciz(){g.fillStyle='#fff';g.fillRect(0,0,W,H);for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){g.fillStyle=dolu.has(y*cols+x)?'#43A047':'#ECEFF1';g.fillRect(x*cw+1,y*ch+1,cw-2,ch-2)}}
-  ciz();const ust=$('<div class="ust"><button class="kotu" id="k">Bazı yerler çalışmıyor</button></div>').firstElementChild;ust.className='ust';document.body.append(ust);
-  ust.querySelector('#k').onclick=()=>{kaydet('dokunmatik','Dokunmatik','fail','Ekranın %'+Math.round(100*dolu.size/(cols*rows))+' kadarı dokunmaya cevap verdi');c.remove();ust.remove();sonraki()};
-  function dok(e){e.preventDefault();for(const t of e.touches){const x=Math.floor(t.clientX/cw),y=Math.floor(t.clientY/ch);if(x>=0&&x<cols&&y>=0&&y<rows)dolu.add(y*cols+x)}ciz();
-   if(dolu.size===cols*rows){kaydet('dokunmatik','Dokunmatik','ok');c.remove();ust.remove();sonraki()}}
+  const g=c.getContext('2d'),dolu=new Set(),son={};let W,H,cw,ch,bitti=false,altta=false;
+  const cols=6,rows=Math.max(10,Math.round(cols*innerHeight/innerWidth));
+  function boyut(){const dpr=devicePixelRatio||1;W=innerWidth;H=innerHeight;cw=W/cols;ch=H/rows;c.width=Math.round(W*dpr);c.height=Math.round(H*dpr);c.style.width=W+'px';c.style.height=H+'px';g.setTransform(dpr,0,0,dpr,0,0);ciz()}
+  function ciz(){g.fillStyle='#fff';g.fillRect(0,0,W,H);for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){g.fillStyle=dolu.has(y*cols+x)?'#43A047':'#ECEFF1';g.fillRect(x*cw+1,y*ch+1,cw-2,ch-2)}
+   if(ust)ust.querySelector('#y').textContent='%'+Math.floor(100*dolu.size/(cols*rows))}
+  const ust=$('<div class="ust"><span id="y" style="background:#263238;color:#fff;border-radius:10px;padding:9px 10px;font-weight:700;font-size:14px">%0</span><button class="kotu" id="k">Bazı yerler çalışmıyor</button></div>').firstElementChild;ust.className='ust';document.body.append(ust);
+  function yer(){ust.style.top=altta?'auto':'';ust.style.bottom=altta?'calc(8px + env(safe-area-inset-bottom))':''}
+  function bitir(r,n){if(bitti)return;bitti=true;removeEventListener('resize',boyut);kaydet('dokunmatik','Dokunmatik',r,n);c.remove();ust.remove();sonraki()}
+  ust.querySelector('#k').onclick=()=>{const y=Math.round(100*dolu.size/(cols*rows));if(confirm('Ekranın %'+y+' kadarı boyandı. Dokunmatik testi "sorunlu" olarak bitirilsin mi?'))bitir('fail','Ekranın %'+y+' kadarı dokunmaya cevap verdi')};
+  function isaretle(px,py){const x=Math.floor(px/cw),y=Math.floor(py/ch);if(x>=0&&x<cols&&y>=0&&y<rows)dolu.add(y*cols+x)}
+  function dok(e){e.preventDefault();
+   for(const t of e.changedTouches){const x=t.clientX,y=t.clientY,o=son[t.identifier];
+    if(o){const d=Math.hypot(x-o[0],y-o[1]),n=Math.ceil(d/(Math.min(cw,ch)/3));for(let i=1;i<=n;i++)isaretle(o[0]+(x-o[0])*i/n,o[1]+(y-o[1])*i/n)}
+    isaretle(x,y);son[t.identifier]=[x,y];
+    // Düğme parmağın bulunduğu yarıdaysa öbür yarıya geç
+    const a=y<H/2;if(a!==altta){altta=a;yer()}}
+   ciz();if(dolu.size===cols*rows)bitir('ok')}
+  function kalk(e){for(const t of e.changedTouches)delete son[t.identifier]}
   c.addEventListener('touchstart',dok,{passive:false});c.addEventListener('touchmove',dok,{passive:false});
+  c.addEventListener('touchend',kalk);c.addEventListener('touchcancel',kalk);
+  addEventListener('resize',boyut);boyut();
  }}});
 
 // Çoklu dokunma

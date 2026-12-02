@@ -1,4 +1,4 @@
-// Tamirix online sistem sunucusu (Cloudflare Worker + D1)
+// Cihazio online sistem sunucusu (Cloudflare Worker + D1)
 //
 // İşletme sahibi uygulamadan e-postayla kaydolur, e-postasına gelen kodla doğrular. Çalışanları e-postayla davet eder;
 // çalışan e-postasına gelen davet koduyla kendi şifresini belirler. Herkes e-posta ve şifreyle girer.
@@ -8,6 +8,7 @@
 // Aynı kayıt iki yerden değişirse sunucuya son ulaşan geçerli olur.
 
 import { testPage, testGone } from "./test-sayfasi.js";
+import { sitePage, siteImage } from "./site.js";
 
 const ITER = 100000;                       // PBKDF2 tur sayısı (Workers'ın izin verdiği en yüksek değer)
 const SESSION_DAYS = 90;
@@ -58,19 +59,19 @@ async function body(req) { try { return await req.json(); } catch { return null;
 // ---- E-posta ----
 function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
 function mailText(purpose, code, shopName) {
-  const shop = shopName || "Tamirix";
+  const shop = shopName || "Cihazio";
   if (purpose === "invite") return {
-    subject: `${shop} sizi Tamirix'e davet etti`,
-    lines: [`${shop} işletmesi sizi Tamirix uygulamasına çalışan olarak ekledi.`,
+    subject: `${shop} sizi Cihazio'ya davet etti`,
+    lines: [`${shop} işletmesi sizi Cihazio uygulamasına çalışan olarak ekledi.`,
       `Uygulamada giriş ekranındaki "Şifremi unuttum / Davet kodum var" bağlantısına dokunun, bu e-posta adresini ve aşağıdaki kodu yazıp kendi şifrenizi belirleyin.`,
       `Kod 7 gün geçerlidir.`],
   };
   if (purpose === "reset") return {
-    subject: "Tamirix şifre yenileme kodu",
+    subject: "Cihazio şifre yenileme kodu",
     lines: ["Şifrenizi yenilemek için uygulamaya aşağıdaki kodu yazın.", "Kod 30 dakika geçerlidir. Bu isteği siz yapmadıysanız bu e-postayı dikkate almayın."],
   };
   return {
-    subject: "Tamirix e-posta doğrulama kodu",
+    subject: "Cihazio e-posta doğrulama kodu",
     lines: [`${shop} hesabınızı doğrulamak için uygulamaya aşağıdaki kodu yazın.`, "Kod 30 dakika geçerlidir. Bu kaydı siz yapmadıysanız bu e-postayı dikkate almayın."],
   };
 }
@@ -85,7 +86,7 @@ async function sendMail(env, to, purpose, code, shopName) {
     method: "POST",
     headers: { "api-key": env.BREVO_KEY, "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify({
-      sender: { name: env.MAIL_NAME || "Tamirix", email: env.MAIL_FROM }, to: [{ email: to }], subject: m.subject,
+      sender: { name: env.MAIL_NAME || "Cihazio", email: env.MAIL_FROM }, to: [{ email: to }], subject: m.subject,
       htmlContent: html, textContent: m.lines[0] + "\n\nKod: " + code + "\n\n" + m.lines.slice(1).join("\n"),
     }),
   });
@@ -581,8 +582,9 @@ async function deleteAccountWeb(req, env) {
 }
 
 // ---- Web sayfaları: gizlilik politikası ve hesap silme ----
+const SITE_HOST = "cihazio.com";
 const page = (title, inner) => new Response(`<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${title} – Tamirix</title><style>
+<title>${title} – Cihazio</title><style>
 body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#F3EBDD;color:#2b211b;margin:0;line-height:1.6}
 main{max-width:720px;margin:0 auto;padding:24px 18px 48px}h1{color:#7A4A2A;font-size:26px}h2{font-size:18px;margin-top:28px}
 .kart{background:#FBF6EE;border:1px solid #E2D6C4;border-radius:14px;padding:18px}label{display:block;margin-top:12px;font-weight:600}
@@ -592,7 +594,7 @@ button{margin-top:16px;background:#B3261E;color:#fff;border:0;border-radius:24px
 </style></head><body><main>${inner}</main></body></html>`, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
 
 function deletePage() {
-  return page("Hesap silme", `<h1>Tamirix hesabını silme</h1>
+  return page("Hesap silme", `<h1>Cihazio hesabını silme</h1>
 <p>Hesabınızı uygulamadan da silebilirsiniz: <b>Ayarlar › Hesap › Hesabı sil</b>. Uygulamaya ulaşamıyorsanız bu sayfayı kullanın.</p>
 <div class="kart"><form id="f"><label for="e">E-posta</label><input id="e" type="email" autocomplete="username" required>
 <label for="p">Şifre</label><input id="p" type="password" autocomplete="current-password" required>
@@ -607,8 +609,8 @@ const j=await r.json();o.style.color=r.ok?'#2E7D32':'#B3261E';o.textContent=r.ok
 
 function privacyPage(env) {
   const mail = env.MAIL_FROM || "";
-  return page("Gizlilik politikası", `<h1>Tamirix gizlilik politikası</h1><p class="not">Son güncelleme: 29 Kasım 2026</p>
-<p>Tamirix, telefon tamir ve alım-satım işletmelerinin kayıtlarını tutmaları için hazırlanmış bir uygulamadır. Bu sayfa hangi bilgilerin toplandığını, nerede saklandığını ve nasıl silindiğini anlatır.</p>
+  return page("Gizlilik politikası", `<h1>Cihazio gizlilik politikası</h1><p class="not">Son güncelleme: 29 Kasım 2026</p>
+<p>Cihazio, telefon tamir ve alım-satım işletmelerinin kayıtlarını tutmaları için hazırlanmış bir uygulamadır. Bu sayfa hangi bilgilerin toplandığını, nerede saklandığını ve nasıl silindiğini anlatır.</p>
 <h2>Toplanan bilgiler</h2><ul>
 <li><b>Hesap bilgileri:</b> e-posta adresi, ad, işletme ve mağaza adları. Şifreler açık olarak saklanmaz; geri döndürülemez biçimde (PBKDF2) saklanır.</li>
 <li><b>İşletmenin girdiği kayıtlar:</b> müşteri adı ve telefon numarası, cihaz modeli, IMEI, arıza, ekran kilidi (PIN, şifre ya da desen; yalnızca işletme girerse), ücret, ön ödeme, garanti, stok, alım-satım (satan kişinin TC kimlik numarası ve kimlik kartı fotoğrafı dahil, girilirse), kasa kayıtları ve cihaz fotoğrafları. Kimlik kartındaki yazı yalnızca telefonda, uygulamanın içinde okunur; hiçbir yere gönderilmez. Bu bilgileri işletme girer; işletme, müşterilerine karşı bu bilgilerden sorumludur.</li>
@@ -617,7 +619,7 @@ function privacyPage(env) {
 <h2>Saklama ve hizmet sağlayıcılar</h2><ul>
 <li>Kayıtlar <b>Cloudflare</b> sunucularında (Workers ve D1 veritabanı) saklanır; sunucular Türkiye dışında olabilir. Uygulama ile sunucu arasındaki bütün bağlantılar şifrelidir (HTTPS).</li>
 <li>Doğrulama, şifre yenileme ve davet e-postaları <b>Brevo</b> üzerinden gönderilir; Brevo'ya yalnızca alıcı e-posta adresi ve kod iletilir.</li>
-<li>IMEI ile kayıt durumu sorgulandığında IMEI, herkese açık e-Devlet sorgu sayfasına sunucumuz üzerinden iletilir; sonuç sunucuda saklanmaz. <b>Tamirix, T.C. devleti, e-Devlet Kapısı ya da herhangi bir kamu kurumuyla bağlantılı değildir.</b></li>
+<li>IMEI ile kayıt durumu sorgulandığında IMEI, herkese açık e-Devlet sorgu sayfasına sunucumuz üzerinden iletilir; sonuç sunucuda saklanmaz. <b>Cihazio, T.C. devleti, e-Devlet Kapısı ya da herhangi bir kamu kurumuyla bağlantılı değildir.</b></li>
 <li>Barkod okuma telefonun içinde yapılır (Google ML Kit); kamera görüntüsü gönderilmez.</li>
 <li>Kayıtların bir kopyası, çevrimdışı çalışabilmek için işletmenin telefonlarında da tutulur.</li></ul>
 <h2>Saklama süresi ve silme</h2><p>Kayıtlar, işletme silene ya da hesap silinene kadar saklanır. Hesabınızı uygulamada <b>Ayarlar › Hesap › Hesabı sil</b> ile ya da <a href="/hesap-sil">hesap silme sayfasından</a> silebilirsiniz. İşletme sahibi hesabı silindiğinde işletmenin bütün kayıtları, fotoğrafları ve çalışan hesapları hemen silinir; teknik yedeklerden en geç 30 gün içinde kalkar.</p>
@@ -642,7 +644,10 @@ async function createTest(req, env, s) {
   const token = hex(rand(10)); const exp = now() + TEST_MIN * 60000;
   await env.DB.prepare("INSERT INTO tests (token, shop_id, branch, repair_id, created, expires, kind, model) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
     .bind(token, s.shop_id, branch, repair, now(), exp, kind, model).run();
-  return json({ token, url: new URL(req.url).origin + "/t/" + token, expires: exp });
+  // Test bağlantısı: cihazio.com adresinden (uygulama api.cihazio.com'a bağlansa da); başka adreste (test, workers.dev) o adres
+  const o = new URL(req.url);
+  const base = o.hostname.endsWith(SITE_HOST) || o.hostname.endsWith(".workers.dev") ? "https://" + SITE_HOST : o.origin;
+  return json({ token, url: base + "/t/" + token, expires: exp });
 }
 /** Uygulama sonucu bekler: waiting | done */
 async function getTest(env, s, token) {
@@ -728,7 +733,12 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
     const url = new URL(req.url);
     const p = url.pathname.replace(/\/+$/, "");
+    // www.cihazio.com -> cihazio.com
+    if (url.hostname === "www." + SITE_HOST) return Response.redirect("https://" + SITE_HOST + url.pathname + url.search, 301);
     try {
+      if (p === "" && req.method === "GET") return sitePage(env);
+      const im = p.match(/^\/img\/([a-z]+)\.jpg$/);
+      if (im && req.method === "GET") return siteImage(im[1]) || fail("Bulunamadı.", 404);
       if (p === "/api/health") return json({ ok: true });
       if ((p === "/gizlilik" || p === "/privacy") && req.method === "GET") return privacyPage(env);
       if ((p === "/hesap-sil" || p === "/delete-account") && req.method === "GET") return deletePage();

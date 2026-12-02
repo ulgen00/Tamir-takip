@@ -43,7 +43,7 @@ fun main() = application {
     val vm = remember { AppViewModel(DesktopApp) }
     val state = rememberWindowState(size = DpSize(460.dp, 900.dp), position = WindowPosition(Alignment.Center))
     val icon = remember { runCatching { BitmapPainter(DesktopApp::class.java.getResourceAsStream("/simge.png")!!.use { loadImageBitmap(it) }) }.getOrNull() }
-    Window(onCloseRequest = ::exitApplication, state = state, title = "Tamirix", icon = icon) {
+    Window(onCloseRequest = ::exitApplication, state = state, title = "Cihazio", icon = icon) {
         window.minimumSize = java.awt.Dimension(380, 600)
         // Pencere açıkken düzenli eşitleme (telefondaki "uygulama önde" gibi)
         DisposableEffect(Unit) { vm.foreground(true); onDispose { vm.foreground(false) } }

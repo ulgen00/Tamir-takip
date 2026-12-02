@@ -1,4 +1,4 @@
--- Tamirix online sistem veritabanı (Cloudflare D1 / SQLite)
+-- Cihazio online sistem veritabanı (Cloudflare D1 / SQLite)
 
 CREATE TABLE IF NOT EXISTS shops (
   id TEXT PRIMARY KEY,

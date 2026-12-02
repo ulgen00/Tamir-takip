@@ -39,7 +39,7 @@ class DesktopTest {
         private var server: Process? = null
         var base = ""
         @BeforeClass @JvmStatic fun start() {
-            File(System.getProperty("tamirix.veri")).deleteRecursively()
+            File(System.getProperty("cihazio.veri")).deleteRecursively()
             val port = ServerSocket(0).use { it.localPort }
             server = ProcessBuilder("node", "--no-warnings", "../worker/api/dev-server.mjs", "$port").redirectErrorStream(true).start()
             base = "http://127.0.0.1:$port"

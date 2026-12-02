@@ -148,7 +148,7 @@ class ScreensTest {
     @Test fun shopName() {
         val vm = androidx.lifecycle.ViewModelProvider(rule.activity)[AppViewModel::class.java]
         rule.runOnUiThread { vm.updateNav(NavMode.DRAWER); vm.updateShopName("") }
-        rule.onNodeWithText("Tamirix").assertExists()                  // varsayılan
+        rule.onNodeWithText("Cihazio").assertExists()                  // varsayılan
         rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Ayarlar").performClick()
         field(0).performTextInput("Yıldız Telekom")
         rule.waitForIdle()
@@ -160,7 +160,7 @@ class ScreensTest {
         // Silinince varsayılana döner
         field(0).performTextReplacement("")
         rule.waitForIdle()
-        assertEquals("Tamirix", vm.shopTitle)
+        assertEquals("Cihazio", vm.shopTitle)
     }
 
     @Test fun tabsAndSettings() {

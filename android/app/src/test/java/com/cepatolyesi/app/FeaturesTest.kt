@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import org.junit.Assert.assertEquals
@@ -53,10 +54,15 @@ class FeaturesTest {
         assertEquals("905321234567", WhatsApp.number("5321234567"))
         assertNull(WhatsApp.number("12345"))
         val r = repair("ab12cd34", "Ali Veli").copy(deposit = 500.0)
-        val m = WhatsApp.messages(r, "Tamirix").toMap()
-        assertEquals("Merhaba Ali, iPhone 13 cihazınız hazır. Ödenecek tutar: 1.000 ₺ (ön ödeme düşüldü). Teslim almak için bekliyoruz. Kayıt no: AB12CD34 – Tamirix".replace("AB12CD34", LabelPrinter.jobNo(r.id)), m["Cihazınız hazır"])
+        val m = WhatsApp.messages(r, "Cihazio").toMap()
+        assertEquals("Merhaba Ali, iPhone 13 cihazınız hazır. Ödenecek tutar: 1.000 ₺ (ön ödeme düşüldü). Teslim almak için bekliyoruz. Kayıt no: AB12CD34 – Cihazio".replace("AB12CD34", LabelPrinter.jobNo(r.id)), m["Cihazınız hazır"])
         assertTrue(m["Teslim alındı"]!!.contains("Alınan ön ödeme: 500 ₺"))
         assertTrue(m["Fiyat teklifi"]!!.contains("tamir ücreti 1.500 ₺"))
+        // Değişen parçalar "Cihazınız hazır" mesajında ve etikette; özellik kapalıyken mesajda yazmaz
+        val rc = r.copy(changed = listOf("Ekran", "Batarya"))
+        assertTrue(WhatsApp.messages(rc, "Cihazio").last().second.startsWith("Merhaba Ali, iPhone 13 cihazınız hazır. Değişen parçalar: Ekran, Batarya. Ödenecek tutar"))
+        assertTrue(!WhatsApp.messages(rc, "Cihazio", showChanged = false).last().second.contains("Değişen"))
+        assertEquals("Değişen: Ekran, Batarya", LabelTemplate.fill("Değişen: {degisen}", rc))
     }
 
     @Test fun repairFlow() {
@@ -181,21 +187,44 @@ class FeaturesTest {
         rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Ayarlar").performClick()
         rule.onNodeWithText("Uygulama ayarları").performClick(); rule.waitForIdle()
         rule.onNodeWithText("Açılıp kapanabilen özellikler").performScrollTo().performClick(); rule.waitForIdle()
-        rule.onNodeWithText("Fotoğraf, Ön ödeme, Garanti, Kimlik açık").assertExists()
-        for (t in listOf("Cihaz fotoğrafları", "Ön ödeme", "Garanti", "Kimlik fotoğrafı")) rule.onNodeWithText(t).performScrollTo().performClick()
+        rule.onNodeWithText("Fotoğraf, Ön ödeme, Garanti, Değişen parçalar, Kimlik açık").assertExists()
+        for (t in listOf("Cihaz fotoğrafları", "Ön ödeme", "Garanti", "Değişen parçalar", "Kimlik fotoğrafı")) rule.onNodeWithText(t).performScrollTo().performClick()
         rule.onNodeWithText("Hepsi kapalı").performScrollTo()
         shot("150-ozellikler")
-        assertTrue(!vm.featPhotos && !vm.featDeposit && !vm.featWarranty && !vm.featIdPhoto)
+        assertTrue(!vm.featPhotos && !vm.featDeposit && !vm.featWarranty && !vm.featIdPhoto && !vm.featChanged)
         // Tamir formunda ve listede görünmez; kayıtlı bilgi silinmez
         rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Tamir").performClick(); rule.waitForIdle()
         assertTrue(rule.onAllNodes(hasText("Garanti:", substring = true)).fetchSemanticsNodes().isEmpty())
         rule.onNodeWithContentDescription("Yeni kayıt ekle").performClick(); rule.waitForIdle()
-        for (t in listOf("Ön ödeme (₺)", "Garanti (ay)", "Fotoğraf çek", "Galeriden")) assertTrue(t, !has(t))
+        for (t in listOf("Ön ödeme (₺)", "Garanti (ay)", "Fotoğraf çek", "Galeriden", "Değişen parçalar", "Batarya")) assertTrue(t, !has(t))
         shot("151-ozellikler-kapali-form")
         assertEquals(500.0, vm.store.repairs.single().deposit, 0.0)
         // Tekrar aç: form alanları geri gelir
-        rule.runOnUiThread { vm.updateFeatPhotos(true); vm.updateFeatDeposit(true); vm.updateFeatWarranty(true); vm.updateFeatIdPhoto(true) }
+        rule.runOnUiThread { vm.updateFeatPhotos(true); vm.updateFeatDeposit(true); vm.updateFeatWarranty(true); vm.updateFeatIdPhoto(true); vm.updateFeatChanged(true) }
         rule.waitForIdle()
         assertTrue(has("Ön ödeme (₺)") && has("Garanti (ay)"))
+    }
+
+    @Test fun changedParts() {
+        start { upsertRepair(repair("c1", "Ali").copy(changed = listOf("Ekran", "Flex kablo"))) }
+        rule.onNodeWithText("Değişen: Ekran, Flex kablo").assertExists()   // listedeki kartta
+        rule.onNodeWithText("Ali ·", substring = true).performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Değişen parçalar").performScrollTo().assertExists()
+        // Listede olmayan parça "Diğer" kutusunda gelir
+        rule.onNodeWithText("Flex kablo").assertExists()
+        rule.onNodeWithText("Batarya").performScrollTo().performClick()
+        rule.onNodeWithText("Arka kapak").performScrollTo().performClick()
+        rule.onNodeWithText("Ekran").performScrollTo().performClick()   // işareti kaldır
+        rule.onNodeWithText("Flex kablo").performTextReplacement("Flex kablo, NFC anteni")
+        shot("156-degisen-parcalar")
+        rule.onNodeWithText("Kaydet").performScrollTo().performClick(); rule.waitForIdle()
+        assertEquals(listOf("Batarya", "Arka kapak", "Flex kablo", "NFC anteni"), vm.store.repairs.single().changed)
+        // "Diğer" kapatılınca elle yazılanlar çıkar
+        rule.onNodeWithText("Ali ·", substring = true).performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Diğer").performScrollTo().performClick()
+        rule.onNodeWithText("Kaydet").performScrollTo().performClick(); rule.waitForIdle()
+        assertEquals(listOf("Batarya", "Arka kapak"), vm.store.repairs.single().changed)
+        val s2 = Store(null); s2.fromJson(vm.store.toJson()); assertEquals(listOf("Batarya", "Arka kapak"), s2.repairs.single().changed)
+        rule.runOnUiThread { vm.store.fromJson("{}"); vm.store.save() }
     }
 }

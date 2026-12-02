@@ -26,13 +26,13 @@ open class Context {
         const val CONNECTIVITY_SERVICE = "connectivity"
         const val JOB_SCHEDULER_SERVICE = "jobscheduler"
     }
-    /** Uygulama verisi: Application Support/Tamirix (yedeklenir, kullanıcıya görünmez) */
+    /** Uygulama verisi: Application Support/Cihazio (yedeklenir, kullanıcıya görünmez) */
     open val filesDir: File by lazy {
         val base = NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, true).firstOrNull() as? String ?: NSTemporaryDirectory()
-        File(base, "Tamirix").apply { if (!exists()) mkdirs() }
+        File(base, "Cihazio").apply { if (!exists()) mkdirs() }
     }
     open val cacheDir: File get() = File(NSTemporaryDirectory())
-    open val packageName: String get() = "com.tamirix.app"
+    open val packageName: String get() = "com.cihazio.app"
     val assets = AssetManager()
     val contentResolver = ContentResolver()
     private val prefsCache = HashMap<String, SharedPreferences>()

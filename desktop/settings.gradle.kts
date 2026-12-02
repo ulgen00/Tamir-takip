@@ -1,4 +1,4 @@
-// Tamirix masaüstü (Mac/Windows/Linux): Android uygulamasının kaynaklarını kullanır
+// Cihazio masaüstü (Mac/Windows/Linux): Android uygulamasının kaynaklarını kullanır
 pluginManagement { repositories { gradlePluginPortal(); mavenCentral(); google() } }
 dependencyResolutionManagement { repositories { mavenCentral(); google() } }
-rootProject.name = "tamirix-desktop"
+rootProject.name = "cihazio-desktop"

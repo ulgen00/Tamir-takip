@@ -107,7 +107,7 @@ fun RepairsScreen(vm: AppViewModel, padding: PaddingValues, onOpen: (String?) ->
         if (list.isEmpty()) item {
             Text("Henüz cihaz yok. Sağ alttaki + ile ilk cihazı kaydedin.", style = mutStyle, modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
-        items(list, key = { it.id }) { r -> RepairCard(r, vm.featDeposit, vm.featWarranty) { onOpen(r.id) } }
+        items(list, key = { it.id }) { r -> RepairCard(r, vm.featDeposit, vm.featWarranty, vm.featChanged) { onOpen(r.id) } }
     }
 }
 
@@ -137,7 +137,7 @@ private fun AlertCard(text: String, on: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun RepairCard(r: Repair, showDeposit: Boolean, showWarranty: Boolean, onClick: () -> Unit) {
+private fun RepairCard(r: Repair, showDeposit: Boolean, showWarranty: Boolean, showChanged: Boolean, onClick: () -> Unit) {
     AppCard(onClick = onClick) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(r.model, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); StatusPill(r.st)
@@ -151,6 +151,7 @@ private fun RepairCard(r: Repair, showDeposit: Boolean, showWarranty: Boolean, o
         }
         if (showDeposit && r.deposit > 0 && com.cepatolyesi.app.isOpen(r.st)) Text("Ön ödeme ${money(r.deposit)} · Kalan ${money(r.left)}", style = mutStyle)
         if (showWarranty) r.warrantyUntil?.let { u -> if (r.st == 3) Text("Garanti: ${dfmt(u)} tarihine kadar", style = mutStyle) }
+        if (showChanged && r.changed.isNotEmpty()) Text("Değişen: " + r.changed.joinToString(", "), style = mutStyle)
         if (r.parts.isNotEmpty()) Text("Parça: " + r.parts.joinToString(", ") { if (it.qty > 1) "${it.name} ×${it.qty}" else it.name }, style = mutStyle)
         if (r.imei.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
             Text("IMEI ${r.imei}", style = mutStyle); r.edv?.let { Spacer(Modifier.padding(start = 6.dp)); EdvPill(it) }
@@ -178,6 +179,7 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
     var sup by remember { mutableStateOf(old?.sup ?: "") }
     var fromSup by remember { mutableStateOf(old?.parts.isNullOrEmpty()) }
     var parts by remember { mutableStateOf(old?.parts ?: emptyList()) }
+    var changed by remember { mutableStateOf(old?.changed ?: emptyList()) }
     var status by remember { mutableStateOf(old?.st ?: 0) }
     var deposit by remember { mutableStateOf(amountText(old?.deposit ?: 0.0)) }
     var warranty by remember { mutableStateOf(old?.warranty?.takeIf { it > 0 }?.toString() ?: "") }
@@ -210,7 +212,7 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
         st = status, edv = imei.edvFor(imei.imei) ?: old?.edv?.takeIf { it.imei == imei.imei },
         parts = if (fromSup) emptyList() else parts,
         lockType = lockType, lock = when (lockType) { "pin" -> lockPin.trim(); "sifre" -> lockPass; "desen" -> lockPat; else -> "" },
-        stDate = old?.stDate ?: "", deposit = parseAmount(deposit), warranty = warranty.toIntOrNull() ?: 0, doneDate = old?.doneDate ?: "",
+        stDate = old?.stDate ?: "", changed = changed, deposit = parseAmount(deposit), warranty = warranty.toIntOrNull() ?: 0, doneDate = old?.doneDate ?: "",
         by = old?.by ?: (vm.account?.let { it.name.ifBlank { it.email } } ?: ""), photos = photos, tests = tests,
     ).let { if (it.lock.isEmpty()) it.copy(lockType = "") else it }
     fun validate(): Boolean {
@@ -301,6 +303,7 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
             } else PartsPicker(st.stock, old?.parts ?: emptyList(), parts) { l ->
                 parts = l; cost = amountText(l.sumOf { it.qty * it.cost })   // parça maliyeti seçilen parçalardan
             }
+            if (vm.featChanged) ChangedParts(changed) { changed = it }
             Label("Durum")
             StatusField(status) { status = it }
             if (vm.featPhotos) PhotoStrip(vm, photos, canEdit) { photos = it }
@@ -320,7 +323,7 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                         // "Hazır"a geçti: müşteriye WhatsApp ile haber verilsin mi?
                         if (r.st == 2 && old?.st != 2 && com.cepatolyesi.app.WhatsApp.number(r.phone) != null) {
                             ask = Triple("Cihaz hazır. Müşteriye WhatsApp ile haber verilsin mi?", {
-                                ask = null; com.cepatolyesi.app.WhatsApp.open(ctx, r.phone, com.cepatolyesi.app.WhatsApp.messages(r, vm.shopTitle).last().second); onClose()
+                                ask = null; com.cepatolyesi.app.WhatsApp.open(ctx, r.phone, com.cepatolyesi.app.WhatsApp.messages(r, vm.shopTitle, vm.featChanged).last().second); onClose()
                             }, { ask = null; onClose() })
                         } else onClose()
                     }
@@ -348,7 +351,7 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                 if (com.cepatolyesi.app.WhatsApp.number(phone.text) != null) Box {
                     OutlinedButton(onClick = { waMenu = true }) { Text("WhatsApp") }
                     androidx.compose.material3.DropdownMenu(waMenu, { waMenu = false }) {
-                        com.cepatolyesi.app.WhatsApp.messages(build(), vm.shopTitle).forEach { (title, text) ->
+                        com.cepatolyesi.app.WhatsApp.messages(build(), vm.shopTitle, vm.featChanged).forEach { (title, text) ->
                             androidx.compose.material3.DropdownMenuItem(text = { Text(title) }, onClick = {
                                 waMenu = false
                                 if (!com.cepatolyesi.app.WhatsApp.open(ctx, phone.text, text)) ask = Triple("WhatsApp açılamadı.", { ask = null }, null)

@@ -1,11 +1,11 @@
-# Google Play'e yükleme rehberi – Tamirix
+# Google Play'e yükleme rehberi – Cihazio
 
 Bu klasörde mağaza için gereken her şey var. Uygulama tarafında yapılması gerekenler tamam:
 
 - **Hedef sürüm:** Android 16 (API 36) – Google Play'in istediği en yeni sürüm.
 - **Yükleme dosyası (AAB):** Geliştirme bitince, yayından hemen önce imzalı olarak üretilecek (`gradle bundleRelease`). Play Console'a APK değil bu dosya yüklenir.
-- **Hesap silme:** Uygulamada *Ayarlar › Hesap › Hesabı sil*; web'de https://cep-atolyesi-api.hvt8b9y5zt.workers.dev/hesap-sil
-- **Gizlilik politikası:** https://cep-atolyesi-api.hvt8b9y5zt.workers.dev/gizlilik
+- **Hesap silme:** Uygulamada *Ayarlar › Hesap › Hesabı sil*; web'de https://cihazio.com/hesap-sil
+- **Gizlilik politikası:** https://cihazio.com/gizlilik
 - **e-Devlet açıklaması:** IMEI sonucunun altında, Ayarlar › Hakkında'da ve gizlilik politikasında "T.C. devleti ile bağlantılı değildir, bilgi e-Devlet'in herkese açık sorgusundan alınır" yazıyor.
 
 ## Dosyalar
@@ -26,8 +26,8 @@ Bu klasörde mağaza için gereken her şey var. Uygulama tarafında yapılması
 ## 2. Uygulamayı oluşturma
 
 *Tüm uygulamalar › Uygulama oluştur*
-- Uygulama adı (Play'de görünen başlık, en fazla 30 karakter): **Tamirix: Tamir, Stok ve Kasa**
-- Paket adı (uygulama kimliği): `com.tamirix.app` — ilk yüklemeden sonra değiştirilemez
+- Uygulama adı (Play'de görünen başlık, en fazla 30 karakter): **Cihazio: Tamir, Stok ve Kasa**
+- Paket adı (uygulama kimliği): `com.cihazio.app` — ilk yüklemeden sonra değiştirilemez
 - Varsayılan dil: **Türkçe – tr-TR**
 - Uygulama mı oyun mu: **Uygulama**
 - Ücretsiz mi ücretli mi: **Ücretsiz**
@@ -40,7 +40,7 @@ Bu klasörde mağaza için gereken her şey var. Uygulama tarafında yapılması
 
 **Tam açıklama:**
 
-> Tamirix, telefon tamir ve ikinci el alım-satım mağazaları için hazırlanmış bir iş defteridir. Tamire gelen cihazlar, alınıp satılan telefonlar, parça stoğu ve kasa tek uygulamada; mağazadaki bütün telefonlarda aynı anda güncel.
+> Cihazio, telefon tamir ve ikinci el alım-satım mağazaları için hazırlanmış bir iş defteridir. Tamire gelen cihazlar, alınıp satılan telefonlar, parça stoğu ve kasa tek uygulamada; mağazadaki bütün telefonlarda aynı anda güncel.
 >
 > TAMİR TAKİBİ
 > • Müşteri, cihaz, arıza, ücret ve ön ödeme kaydı; rehberden müşteri seçme
@@ -73,11 +73,11 @@ Bu klasörde mağaza için gereken her şey var. Uygulama tarafında yapılması
 > BARKOD VE IMEI
 > • Kutudaki barkodu kamerayla ya da ekran görüntüsünden okuyun
 >
-> Not: Tamirix T.C. devleti, e-Devlet Kapısı ya da herhangi bir kamu kurumuyla bağlantılı değildir. IMEI kayıt durumu, e-Devlet Kapısı'nın (turkiye.gov.tr) herkese açık IMEI sorgusundan alınır ve resmî belge yerine geçmez.
+> Not: Cihazio T.C. devleti, e-Devlet Kapısı ya da herhangi bir kamu kurumuyla bağlantılı değildir. IMEI kayıt durumu, e-Devlet Kapısı'nın (turkiye.gov.tr) herkese açık IMEI sorgusundan alınır ve resmî belge yerine geçmez.
 
 - Uygulama kategorisi: **İş** (Business)
 - E-posta: destek için kullanacağınız e-posta
-- Gizlilik politikası URL'si: https://cep-atolyesi-api.hvt8b9y5zt.workers.dev/gizlilik
+- Gizlilik politikası URL'si: https://cihazio.com/gizlilik
 
 ## 4. Uygulama içeriği formları (Politika › Uygulama içeriği)
 
@@ -102,7 +102,7 @@ Google'ın inceleyicisi için bir işletme hesabı açıp e-postasını ve şifr
 
 - Uygulama kullanıcı verisi topluyor ya da paylaşıyor mu? **Evet**
 - Aktarılan bütün veriler şifreleniyor mu? **Evet** (HTTPS)
-- Kullanıcılar verilerinin silinmesini isteyebilir mi? **Evet** → Hesap silme URL'si: https://cep-atolyesi-api.hvt8b9y5zt.workers.dev/hesap-sil
+- Kullanıcılar verilerinin silinmesini isteyebilir mi? **Evet** → Hesap silme URL'si: https://cihazio.com/hesap-sil
 
 İşaretlenecek veri türleri (hepsi: **Toplanıyor**, **Paylaşılmıyor**, işleme **Zorunlu**, amaç **Uygulama işlevselliği** ve **Hesap yönetimi**):
 

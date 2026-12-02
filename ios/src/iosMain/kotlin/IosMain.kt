@@ -36,7 +36,7 @@ const val IOS_VERSION = "6.0"
 
 private val vm by lazy { AppViewModel(IosApp) }
 
-/** Xcode'daki Swift kodu bu ekranı açar (TamirixKit.MainViewControllerKt.MainViewController()) */
+/** Xcode'daki Swift kodu bu ekranı açar (CihazioKit.MainViewControllerKt.MainViewController()) */
 fun MainViewController(): UIViewController = ComposeUIViewController {
     // Uygulama öndeyken düzenli eşitleme
     DisposableEffect(Unit) { vm.foreground(true); onDispose { vm.foreground(false) } }
