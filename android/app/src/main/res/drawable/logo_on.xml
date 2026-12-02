@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cihazio logosu (ön yüz): krem telefon, ekranda kahverengi C ve bakır nokta. 108dp tuval, içerik ortadaki güvenli alanda. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.76" android:scaleY="0.76">
+        <path android:fillColor="#FBF6EE" android:pathData="M45,25 H63 A9,9 0 0 1 72,34 V74 A9,9 0 0 1 63,83 H45 A9,9 0 0 1 36,74 V34 A9,9 0 0 1 45,25 Z" />
+        <path android:strokeColor="#7A4A2A" android:strokeWidth="5.2" android:strokeLineCap="round"
+            android:pathData="M61.07,45.93 A10,10 0 1,0 61.07,60.07" />
+        <path android:fillColor="#D9935A" android:pathData="M60.5,53 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0 Z" />
+        <path android:fillColor="#C9B79F" android:pathData="M50.1,76 H57.9 A1.1,1.1 0 0 1 57.9,78.2 H50.1 A1.1,1.1 0 0 1 50.1,76 Z" />
+    </group>
+</vector>

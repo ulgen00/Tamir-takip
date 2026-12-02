@@ -217,7 +217,7 @@ IMEI'den model, teslim, kasa, sekmeler, tema ve gerçek bir e-Devlet sorgusu.
 
 İmza: `android/keystore.properties` dosyası (depoya eklenmez) `storeFile`, `storePassword`, `keyAlias`,
 `keyPassword` içerir. Dosya yoksa APK hata ayıklama anahtarıyla imzalanır. Güncellemelerin telefona
-kurulabilmesi için hep aynı anahtar kullanılmalı. Simgeler `python3 tools/make_icons.py` ile üretilir.
+kurulabilmesi için hep aynı anahtar kullanılmalı. Logo: uygulama simgesi `res/drawable/logo_on.xml` (ön yüz), `logo_arka.xml` (degrade zemin) ve `logo_tek_renk.xml` (Android 13 temalı simge) vektörleridir. Ana çizim `branding/cihazio-logo.svg`; mağaza simgesi ve öne çıkan grafik `node branding/uret.mjs` ile üretilir.
 
 ## Mac (ve Windows/Linux) sürümü
 

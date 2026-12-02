@@ -687,9 +687,15 @@ private fun AppIconSection(vm: AppViewModel, inline: Boolean = false, say: (Stri
                     .clickable(onClickLabel = com.cepatolyesi.app.AppIcons.NAMES[n] + " simgesini seç") {
                         if (n != sel) { com.cepatolyesi.app.AppIcons.select(ctx, n); sel = n; say("Simge “${com.cepatolyesi.app.AppIcons.NAMES[n]}” oldu. Uygulama menüsünde birkaç saniye içinde değişir.") }
                     }.padding(8.dp)) {
-                    androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.cepatolyesi.app.AppIcons.foreground(n)),
-                        com.cepatolyesi.app.AppIcons.NAMES[n],
-                        Modifier.size(56.dp).clip(androidx.compose.foundation.shape.CircleShape).background(androidx.compose.ui.res.colorResource(com.cepatolyesi.app.AppIcons.background(n))))
+                    // Telefondaki gibi: 108dp katmanın ortadaki 72dp'si görünür (1,5 kat büyütülür); Cihazio logosunun zemini degrade
+                    val bgCol = androidx.compose.ui.res.colorResource(com.cepatolyesi.app.AppIcons.background(n))
+                    androidx.compose.foundation.layout.Box(Modifier.size(56.dp).clip(androidx.compose.foundation.shape.CircleShape).let {
+                        if (n == 0) it.background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0xFF9A6038), androidx.compose.ui.graphics.Color(0xFF5A341C))))
+                        else it.background(bgCol)
+                    }) {
+                        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.cepatolyesi.app.AppIcons.foreground(n)),
+                            com.cepatolyesi.app.AppIcons.NAMES[n], Modifier.matchParentSize().graphicsLayer { scaleX = 1.5f; scaleY = 1.5f })
+                    }
                     Text(com.cepatolyesi.app.AppIcons.NAMES[n], style = mutStyle, modifier = Modifier.padding(top = 4.dp))
                 }
             }

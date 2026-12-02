@@ -3,8 +3,8 @@ import { IMAGES } from "./site-gorseller.js";
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-// Logo: kahverengi zemin, ortada krem telefon (uygulama simgesiyle aynı)
-const LOGO = `<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="15" fill="#7A4A2A"/><rect x="21" y="11" width="22" height="42" rx="5" fill="#FBF6EE"/><rect x="24.5" y="15.5" width="15" height="28" rx="1.5" fill="#7A4A2A"/><circle cx="32" cy="48" r="2.4" fill="#D9A877"/></svg>`;
+// Logo: kahverengi zemin, krem telefon, ekranda C (uygulama simgesiyle aynı; kaynak branding/cihazio-logo.svg)
+const LOGO = `<svg viewBox="0 0 108 108" aria-hidden="true"><defs><linearGradient id="lz" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9A6038"/><stop offset="1" stop-color="#5A341C"/></linearGradient></defs><rect width="108" height="108" rx="25" fill="url(#lz)"/><g transform="translate(54 54) scale(0.86) translate(-54 -54)"><rect x="36" y="25" width="36" height="58" rx="9" fill="#FBF6EE"/><path d="M61.07 45.93A10 10 0 1 0 61.07 60.07" fill="none" stroke="#7A4A2A" stroke-width="5.2" stroke-linecap="round"/><circle cx="63.5" cy="53" r="3" fill="#D9935A"/><rect x="49" y="76" width="10" height="2.2" rx="1.1" fill="#C9B79F"/></g></svg>`;
 
 const FEATURES = [
   ["Tamir takibi", "Gelen cihaz, arıza, ücret, ön ödeme ve durum tek ekranda. Bekleyen ve uzun süredir hazır duran cihazlar için uyarı."],

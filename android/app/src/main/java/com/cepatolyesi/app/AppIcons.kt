@@ -14,7 +14,7 @@ import androidx.core.graphics.drawable.IconCompat
  * kısayolda kullanılır.
  */
 object AppIcons {
-    val NAMES = listOf("Klasik", "Telefon", "Mikroskop", "Havya", "Cımbız", "Şarj", "Çip", "Kalkan")
+    val NAMES = listOf("Cihazio", "Telefon", "Mikroskop", "Havya", "Cımbız", "Şarj", "Çip", "Kalkan")
     val COUNT = NAMES.size
 
     private fun component(ctx: Context, n: Int) = ComponentName(ctx.packageName, "com.cepatolyesi.app.Simge$n")
@@ -23,7 +23,7 @@ object AppIcons {
         5 -> R.mipmap.simge_5; 6 -> R.mipmap.simge_6; else -> R.mipmap.simge_7
     }
     fun foreground(n: Int) = when (n) {
-        0 -> R.mipmap.ic_launcher_foreground; 1 -> R.drawable.simge_on_1; 2 -> R.drawable.simge_on_2; 3 -> R.drawable.simge_on_3
+        0 -> R.drawable.logo_on; 1 -> R.drawable.simge_on_1; 2 -> R.drawable.simge_on_2; 3 -> R.drawable.simge_on_3
         4 -> R.drawable.simge_on_4; 5 -> R.drawable.simge_on_5; 6 -> R.drawable.simge_on_6; else -> R.drawable.simge_on_7
     }
     fun background(n: Int) = when (n) {
