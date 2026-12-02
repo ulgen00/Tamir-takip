@@ -8,6 +8,7 @@
 // Aynı kayıt iki yerden değişirse sunucuya son ulaşan geçerli olur.
 
 import { testPage, testGone } from "./test-sayfasi.js";
+import { sitePage, siteImage } from "./site.js";
 
 const ITER = 100000;                       // PBKDF2 tur sayısı (Workers'ın izin verdiği en yüksek değer)
 const SESSION_DAYS = 90;
@@ -581,6 +582,7 @@ async function deleteAccountWeb(req, env) {
 }
 
 // ---- Web sayfaları: gizlilik politikası ve hesap silme ----
+const SITE_HOST = "cihazio.com";
 const page = (title, inner) => new Response(`<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${title} – Cihazio</title><style>
 body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#F3EBDD;color:#2b211b;margin:0;line-height:1.6}
@@ -642,7 +644,10 @@ async function createTest(req, env, s) {
   const token = hex(rand(10)); const exp = now() + TEST_MIN * 60000;
   await env.DB.prepare("INSERT INTO tests (token, shop_id, branch, repair_id, created, expires, kind, model) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
     .bind(token, s.shop_id, branch, repair, now(), exp, kind, model).run();
-  return json({ token, url: new URL(req.url).origin + "/t/" + token, expires: exp });
+  // Test bağlantısı: cihazio.com adresinden (uygulama api.cihazio.com'a bağlansa da); başka adreste (test, workers.dev) o adres
+  const o = new URL(req.url);
+  const base = o.hostname.endsWith(SITE_HOST) || o.hostname.endsWith(".workers.dev") ? "https://" + SITE_HOST : o.origin;
+  return json({ token, url: base + "/t/" + token, expires: exp });
 }
 /** Uygulama sonucu bekler: waiting | done */
 async function getTest(env, s, token) {
@@ -728,7 +733,12 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
     const url = new URL(req.url);
     const p = url.pathname.replace(/\/+$/, "");
+    // www.cihazio.com -> cihazio.com
+    if (url.hostname === "www." + SITE_HOST) return Response.redirect("https://" + SITE_HOST + url.pathname + url.search, 301);
     try {
+      if (p === "" && req.method === "GET") return sitePage(env);
+      const im = p.match(/^\/img\/([a-z]+)\.jpg$/);
+      if (im && req.method === "GET") return siteImage(im[1]) || fail("Bulunamadı.", 404);
       if (p === "/api/health") return json({ ok: true });
       if ((p === "/gizlilik" || p === "/privacy") && req.method === "GET") return privacyPage(env);
       if ((p === "/hesap-sil" || p === "/delete-account") && req.method === "GET") return deletePage();

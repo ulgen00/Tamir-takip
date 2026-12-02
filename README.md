@@ -85,7 +85,7 @@ sunucuda tutulur, işletme sahibi ve çalışanları kendi e-posta adresi ve şi
 - Var olan bir işletmeye, telefonda başka kayıtlar varken girilirse "İşletmeye ekle / Telefondan sil" diye sorulur.
 - Çıkışta telefondaki kayıtlar silinir (tekrar girince sunucudan iner); gönderilemeyen değişiklik varsa uyarır.
 
-Sunucu: `worker/api/` (Cloudflare Worker + D1 veritabanı), adres `https://cep-atolyesi-api.hvt8b9y5zt.workers.dev`.
+Sunucu: `worker/api/` (Cloudflare Worker + D1 veritabanı), adres `https://api.cihazio.com` (eski adres `https://cep-atolyesi-api.hvt8b9y5zt.workers.dev` de çalışır). Tanıtım sitesi, gizlilik, hesap silme ve QR test sayfaları: `https://cihazio.com` (`worker/api/site.js`; ekran görüntüleri `site-gorseller.py` ile gömülür).
 Şifreler PBKDF2-SHA256 (100.000 tur) ile saklanır; oturum anahtarının ve e-posta kodlarının yalnızca özeti tutulur;
 kod 30 dakika (davet 7 gün) geçerli, en fazla 5 deneme, iki kod arasında en az 60 sn; 10 hatalı girişte hesap
 15 dakika kilitlenir; şifre değişince diğer telefonlardaki oturumlar kapanır. "Şifremi unuttum" kayıtlı olmayan

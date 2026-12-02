@@ -299,6 +299,12 @@ if (process.env.ESKI_SEMA) {
     assert.equal(res.status, 200); assert.match(res.headers.get("Content-Type"), /text\/html/);
     const html = await res.text(); assert.match(html, path === "/gizlilik" ? /bağlantılı değildir/ : /Hesabımı kalıcı olarak sil/);
   }
+  // Tanıtım sitesi: ana sayfa, ekran görüntüleri, www yönlendirmesi
+  { const res = await worker.fetch(new Request("https://cihazio.com/"), env); assert.equal(res.status, 200); assert.match(await res.text(), /mağazanızın <span>defteri/); }
+  { const res = await worker.fetch(new Request("https://cihazio.com/img/tamir.jpg"), env); assert.equal(res.status, 200); assert.equal(res.headers.get("Content-Type"), "image/jpeg");
+    const b = new Uint8Array(await res.arrayBuffer()); assert.deepEqual([b[0], b[1]], [0xff, 0xd8]); }
+  assert.equal((await worker.fetch(new Request("https://cihazio.com/img/yok.jpg"), env)).status, 404);
+  { const res = await worker.fetch(new Request("https://www.cihazio.com/gizlilik?a=1"), env); assert.equal(res.status, 301); assert.equal(res.headers.get("Location"), "https://cihazio.com/gizlilik?a=1"); }
   ok("hesap silme ve web sayfaları");
 }
 

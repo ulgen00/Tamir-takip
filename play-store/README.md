@@ -4,8 +4,8 @@ Bu klasörde mağaza için gereken her şey var. Uygulama tarafında yapılması
 
 - **Hedef sürüm:** Android 16 (API 36) – Google Play'in istediği en yeni sürüm.
 - **Yükleme dosyası (AAB):** Geliştirme bitince, yayından hemen önce imzalı olarak üretilecek (`gradle bundleRelease`). Play Console'a APK değil bu dosya yüklenir.
-- **Hesap silme:** Uygulamada *Ayarlar › Hesap › Hesabı sil*; web'de https://cep-atolyesi-api.hvt8b9y5zt.workers.dev/hesap-sil
-- **Gizlilik politikası:** https://cep-atolyesi-api.hvt8b9y5zt.workers.dev/gizlilik
+- **Hesap silme:** Uygulamada *Ayarlar › Hesap › Hesabı sil*; web'de https://cihazio.com/hesap-sil
+- **Gizlilik politikası:** https://cihazio.com/gizlilik
 - **e-Devlet açıklaması:** IMEI sonucunun altında, Ayarlar › Hakkında'da ve gizlilik politikasında "T.C. devleti ile bağlantılı değildir, bilgi e-Devlet'in herkese açık sorgusundan alınır" yazıyor.
 
 ## Dosyalar
@@ -77,7 +77,7 @@ Bu klasörde mağaza için gereken her şey var. Uygulama tarafında yapılması
 
 - Uygulama kategorisi: **İş** (Business)
 - E-posta: destek için kullanacağınız e-posta
-- Gizlilik politikası URL'si: https://cep-atolyesi-api.hvt8b9y5zt.workers.dev/gizlilik
+- Gizlilik politikası URL'si: https://cihazio.com/gizlilik
 
 ## 4. Uygulama içeriği formları (Politika › Uygulama içeriği)
 
@@ -102,7 +102,7 @@ Google'ın inceleyicisi için bir işletme hesabı açıp e-postasını ve şifr
 
 - Uygulama kullanıcı verisi topluyor ya da paylaşıyor mu? **Evet**
 - Aktarılan bütün veriler şifreleniyor mu? **Evet** (HTTPS)
-- Kullanıcılar verilerinin silinmesini isteyebilir mi? **Evet** → Hesap silme URL'si: https://cep-atolyesi-api.hvt8b9y5zt.workers.dev/hesap-sil
+- Kullanıcılar verilerinin silinmesini isteyebilir mi? **Evet** → Hesap silme URL'si: https://cihazio.com/hesap-sil
 
 İşaretlenecek veri türleri (hepsi: **Toplanıyor**, **Paylaşılmıyor**, işleme **Zorunlu**, amaç **Uygulama işlevselliği** ve **Hesap yönetimi**):
 
