@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BarChart
@@ -95,6 +96,7 @@ enum class Tab(val title: String, val short: String, val icon: ImageVector) {
     PHONES("Alım-Satım", "Al-Sat", Icons.Filled.PhoneAndroid),
     STOCK("Stok", "Stok", Icons.Filled.Inventory2),
     CASH("Kasa", "Kasa", Icons.Filled.AccountBalanceWallet),
+    CARI("Cari hesap", "Cari", Icons.Filled.People),
     SUM("Özet", "Özet", Icons.Filled.BarChart),
     IMEI("IMEI Sorgula", "IMEI", Icons.Filled.QrCodeScanner),
     SETTINGS("Ayarlar", "Ayarlar", Icons.Filled.Settings),
@@ -119,7 +121,7 @@ private data class SheetReq(val kind: Int, val id: String?)
 fun AppRoot(vm: AppViewModel, dark: Boolean) {
     val c = LocalColors.current
     // Kasa ve Özet: kârı görme yetkisi olmayan çalışana gizli
-    val tabs = orderTabs(visibleTabs(vm.mode).filter { (it != Tab.CASH && it != Tab.SUM) || vm.can(com.cepatolyesi.app.Perm.CASH_VIEW) }, vm.tabOrder)
+    val tabs = orderTabs(visibleTabs(vm.mode).filter { (it != Tab.CASH && it != Tab.SUM && it != Tab.CARI) || vm.can(com.cepatolyesi.app.Perm.CASH_VIEW) }.filter { it != Tab.CARI || vm.featCari }, vm.tabOrder)
     val home = if (Tab.REPAIRS in tabs) Tab.REPAIRS else tabs.first()   // Tamir; yalnızca alım-satım açıksa Alım-Satım (sekme sırası değişse de)
     var tab by rememberSaveable { mutableStateOf(home) }
     // Ayardan bir bölüm kapatılırsa o sekmede kalınmaz
@@ -202,11 +204,11 @@ fun AppRoot(vm: AppViewModel, dark: Boolean) {
             },
             floatingActionButton = {
                 val canAdd = when (tab) {
-                    Tab.REPAIRS -> vm.can(com.cepatolyesi.app.Perm.REPAIR_EDIT); Tab.CASH -> vm.can(com.cepatolyesi.app.Perm.CASH_EDIT)
+                    Tab.REPAIRS -> vm.can(com.cepatolyesi.app.Perm.REPAIR_EDIT); Tab.CASH, Tab.CARI -> vm.can(com.cepatolyesi.app.Perm.CASH_EDIT)
                     Tab.PHONES -> vm.can(com.cepatolyesi.app.Perm.PHONE_BUY); Tab.STOCK -> vm.can(com.cepatolyesi.app.Perm.STOCK_ADD); else -> false
                 }
-                if (canAdd) FloatingActionButton(onClick = { sheet = SheetReq(when (tab) { Tab.CASH -> 1; Tab.PHONES -> 2; Tab.STOCK -> 3; else -> 0 }, null) }, containerColor = c.acc, contentColor = c.onAcc, shape = CircleShape) {
-                    Icon(Icons.Filled.Add, when (tab) { Tab.PHONES -> "Telefon al"; Tab.STOCK -> "Stoğa ekle"; else -> "Yeni kayıt ekle" })
+                if (canAdd) FloatingActionButton(onClick = { sheet = SheetReq(when (tab) { Tab.CASH -> 1; Tab.PHONES -> 2; Tab.STOCK -> 3; Tab.CARI -> 4; else -> 0 }, null) }, containerColor = c.acc, contentColor = c.onAcc, shape = CircleShape) {
+                    Icon(Icons.Filled.Add, when (tab) { Tab.PHONES -> "Telefon al"; Tab.STOCK -> "Stoğa ekle"; Tab.CARI -> "Cari hesap ekle"; else -> "Yeni kayıt ekle" })
                 }
             },
         ) { padding ->
@@ -220,6 +222,7 @@ fun AppRoot(vm: AppViewModel, dark: Boolean) {
                     Tab.PHONES -> PhonesScreen(vm, padding) { sheet = SheetReq(2, it) }
                     Tab.STOCK -> StockScreen(vm, padding, { sheet = SheetReq(3, it) }) { sheet = SheetReq(2, it) }
                     Tab.CASH -> CashScreen(vm, padding) { sheet = SheetReq(1, it) }
+                    Tab.CARI -> CariScreen(vm, padding) { sheet = SheetReq(4, it) }
                     Tab.SUM -> SummaryScreen(vm, padding)
                     Tab.IMEI -> ImeiScreen(vm, padding)
                     Tab.SETTINGS -> SettingsScreen(vm, padding)
@@ -249,7 +252,7 @@ fun AppRoot(vm: AppViewModel, dark: Boolean) {
     if (vm.showOverview && vm.account?.isOwner == true) OverviewScreen(vm)
 
     sheet?.let { s ->
-        when (s.kind) { 1 -> TxSheet(vm, s.id) { sheet = null }; 2 -> PhoneSheet(vm, s.id) { sheet = null }; 3 -> StockSheet(vm, s.id) { sheet = null }; else -> RepairSheet(vm, s.id) { sheet = null } }
+        when (s.kind) { 1 -> TxSheet(vm, s.id) { sheet = null }; 2 -> PhoneSheet(vm, s.id) { sheet = null }; 3 -> StockSheet(vm, s.id) { sheet = null }; 4 -> CariSheet(vm, s.id) { sheet = null }; else -> RepairSheet(vm, s.id) { sheet = null } }
     }
 }
 

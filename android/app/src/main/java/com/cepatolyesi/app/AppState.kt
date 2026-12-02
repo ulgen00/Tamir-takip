@@ -53,6 +53,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Tamir formunda değişen parçalar listesi */
     var featChanged by mutableStateOf(prefs.getBoolean("ozellik_degisen", true)); private set
     fun updateFeatChanged(on: Boolean) { featChanged = on; prefs.edit().putBoolean("ozellik_degisen", on).apply() }
+    /** Cari hesap sekmesinde gösterilen tür (müşteri / toptancı) */
+    var cariKind by mutableStateOf(CARI_CUSTOMER)
+    /** Cari hesap sekmesi */
+    var featCari by mutableStateOf(prefs.getBoolean("ozellik_cari", true)); private set
+    fun updateFeatCari(on: Boolean) { featCari = on; prefs.edit().putBoolean("ozellik_cari", on).apply() }
     /** Teslim alma fişi ve alış belgesindeki koşullar metni */
     var receiptTerms by mutableStateOf(prefs.getString("fis_kosullari", null) ?: Receipt.DEFAULT_TERMS); private set
     var phoneTerms by mutableStateOf(prefs.getString("alis_beyani", null) ?: Receipt.DEFAULT_PHONE_TERMS); private set

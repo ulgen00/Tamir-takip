@@ -156,6 +156,19 @@ data class StockItem(
     val min: Int = 0, val note: String = "",
 ) { val low get() = min > 0 && qty <= min }
 
+/** Cari hesap: veresiye müşteri ya da toptancı */
+const val CARI_CUSTOMER = "musteri"
+const val CARI_SUPPLIER = "toptanci"
+data class Cari(val id: String, val kind: String, val name: String, val phone: String = "", val note: String = "")
+/**
+ * Cari hareket: kind "borc" bakiyeyi artırır (müşteri bize / biz toptancıya borçlandık), "odeme" azaltır.
+ * Ödeme kasaya işlendiyse kasa kaydının kimliği "cari-<id>"dir. rid: bağlı tamir kaydı.
+ */
+data class CariMove(val id: String, val cid: String, val date: String, val kind: String, val amt: Double, val note: String = "", val rid: String = "")
+const val CARI_DEBT = "borc"
+const val CARI_PAY = "odeme"
+fun cariTxId(moveId: String) = "cari-$moveId"
+
 /** Müşteri durum sayfası kodu: 20 haneli rastgele (tahmin edilemez) */
 fun newPub(): String = java.security.SecureRandom().let { r -> ByteArray(10).also(r::nextBytes) }.joinToString("") { "%02x".format(it) }
 
@@ -177,6 +190,9 @@ class Store(var file: File?) {
     val stockLog = mutableStateListOf<StockMove>()
     /** IMEI'nin ilk 8 hanesi -> bu işletmede kaydedilen model adı */
     val tac = mutableStateMapOf<String, String>()
+    /** Cari hesaplar (veresiye müşteriler, toptancılar) ve hareketleri */
+    val cari = mutableStateListOf<Cari>()
+    val cariLog = mutableStateListOf<CariMove>()
 
     /** Dosyadan okur; dosya yoksa boş başlar (mağaza değişince önceki mağazanın kayıtları kalmasın) */
     fun load() {
@@ -207,8 +223,10 @@ class Store(var file: File?) {
         "stock" to stock.associate { it.id to it.toJson().toString() },
         "stockLog" to stockLog.associate { it.id to it.toJson().toString() },
         "tac" to tac.entries.associate { it.key to JSONObject.quote(it.value) },
+        "cari" to cari.associate { it.id to it.toJson().toString() },
+        "cariLog" to cariLog.associate { it.id to it.toJson().toString() },
     )
-    fun isEmptyData() = repairs.isEmpty() && tx.isEmpty() && phones.isEmpty() && stock.isEmpty() && stockLog.isEmpty()
+    fun isEmptyData() = repairs.isEmpty() && tx.isEmpty() && phones.isEmpty() && stock.isEmpty() && stockLog.isEmpty() && cari.isEmpty() && cariLog.isEmpty()
 
     /** Sunucudan gelen kayıtları yazar (d == null: silindi). Yan etkisi yoktur (stok düşme vb. yapılmaz), eşitlemeyi tetiklemez. */
     fun applyRemote(changes: List<Triple<String, String, String?>>) {
@@ -224,6 +242,8 @@ class Store(var file: File?) {
                 "phones" -> put(phones, id, { it.id }, o?.let { phoneOf(it) })
                 "stock" -> put(stock, id, { it.id }, o?.let { stockOf(it) })
                 "stockLog" -> put(stockLog, id, { it.id }, o?.let { moveOf(it) })
+                "cari" -> put(cari, id, { it.id }, o?.let { cariOf(it) })
+                "cariLog" -> put(cariLog, id, { it.id }, o?.let { cariMoveOf(it) })
                 "tac" -> if (d == null) tac.remove(id) else tac[id] = org.json.JSONTokener(d).nextValue().toString()
             }
         }
@@ -238,6 +258,8 @@ class Store(var file: File?) {
         put("stock", JSONArray().apply { stock.forEach { put(it.toJson()) } })
         put("stockLog", JSONArray().apply { stockLog.forEach { put(it.toJson()) } })
         put("tac", JSONObject().apply { tac.forEach { (k, v) -> put(k, v) } })
+        put("cari", JSONArray().apply { cari.forEach { put(it.toJson()) } })
+        put("cariLog", JSONArray().apply { cariLog.forEach { put(it.toJson()) } })
     }.toString()
 
     /** Yedeği/kaydı okur ve mevcut kayıtların yerine koyar. Biçim hatalıysa istisna atar, hiçbir şey değişmez. */
@@ -254,12 +276,41 @@ class Store(var file: File?) {
         val newL = (0 until sl.length()).map { moveOf(sl.getJSONObject(it)) }
         val newS = (0 until sk.length()).map { stockOf(sk.getJSONObject(it)) }
         val tc = o.optJSONObject("tac")
+        val newC = o.optJSONArray("cari")?.let { a -> (0 until a.length()).map { cariOf(a.getJSONObject(it)) } } ?: emptyList()
+        val newCl = o.optJSONArray("cariLog")?.let { a -> (0 until a.length()).map { cariMoveOf(a.getJSONObject(it)) } } ?: emptyList()
         repairs.clear(); repairs.addAll(newR)
         tx.clear(); tx.addAll(newT)
         phones.clear(); phones.addAll(newP)
         stock.clear(); stock.addAll(newS)
         stockLog.clear(); stockLog.addAll(newL)
         tac.clear(); tc?.keys()?.forEach { k -> tac[k] = tc.optString(k) }
+        cari.clear(); cari.addAll(newC)
+        cariLog.clear(); cariLog.addAll(newCl)
+    }
+
+    // ---- Cari hesap ----
+    /** Bakiye: borçlar - ödemeler (müşteride alacağımız, toptancıda borcumuz) */
+    fun balance(cid: String): Double = cariLog.filter { it.cid == cid }.sumOf { if (it.kind == CARI_DEBT) it.amt else -it.amt }
+    fun upsertCari(c: Cari) { val i = cari.indexOfFirst { it.id == c.id }; if (i >= 0) cari[i] = c else cari.add(c); save() }
+    /** Hesap silinince hareketleri de silinir; kasaya işlenmiş ödemeler kasada kalır */
+    fun deleteCari(id: String) { cari.removeAll { it.id == id }; cariLog.removeAll { it.cid == id }; save() }
+    /** Hareket ekler; ödeme ve toCash ise kasaya da yazılır (müşteriden tahsilat gelir, toptancıya ödeme gider) */
+    fun addCariMove(m: CariMove, toCash: Boolean) {
+        cariLog.add(m)
+        val c = cari.firstOrNull { it.id == m.cid }
+        if (toCash && m.kind == CARI_PAY && c != null) {
+            val cust = c.kind == CARI_CUSTOMER
+            tx.add(Tx(cariTxId(m.id), if (cust) "in" else "out", m.amt, if (cust) "Veresiye tahsilatı" else "Toptancı ödemesi", m.date,
+                c.name + if (m.note.isNotBlank()) " - " + m.note else "", null))
+        }
+        save()
+    }
+    fun deleteCariMove(id: String) { cariLog.removeAll { it.id == id }; tx.removeAll { it.id == cariTxId(id) }; save() }
+    /** Telefon numarasına göre veresiye müşteri hesabı; yoksa açılır */
+    fun customerCari(name: String, phone: String): Cari {
+        val d = phone.filter(Char::isDigit).takeLast(10)
+        cari.firstOrNull { it.kind == CARI_CUSTOMER && ((d.length == 10 && it.phone.filter(Char::isDigit).takeLast(10) == d) || (d.length < 10 && it.name.equals(name.trim(), true))) }?.let { return it }
+        return Cari(uid(), CARI_CUSTOMER, name.trim().ifEmpty { "Müşteri" }, phone.trim()).also { cari.add(it) }
     }
 
     fun upsertRepair(r0: Repair) {
@@ -386,14 +437,18 @@ class Store(var file: File?) {
     fun deleteStock(id: String) { stock.removeAll { it.id == id }; stockLog.removeAll { it.stockId == id }; save() }
 
     /** Teslim: durumu "Teslim edildi" yapar; ücreti gelir, parça maliyetini gider olarak kasaya yazar. */
-    fun deliver(r: Repair) {
+    /** credit: kalan tutar kasaya gelir yazılmaz, müşterinin cari hesabına borç yazılır (veresiye) */
+    fun deliver(r: Repair, credit: Boolean = false) {
         val d = r.copy(st = ST_DELIVERED, stDate = today(), doneDate = today())
         val i = repairs.indexOfFirst { it.id == r.id }
         applyParts(if (i >= 0) repairs[i].parts else emptyList(), d)
         syncDeposit(d)
         if (i >= 0) repairs[i] = d else repairs.add(d)
         // Ön ödeme alındıysa teslimde yalnızca kalanı tahsil edilir
-        if (d.left > 0) tx.add(Tx(uid(), "in", d.left, "Tamir", today(), r.model + " - " + r.name + if (d.deposit > 0) " (kalan)" else "", r.id))
+        if (credit && d.left > 0) {
+            val c = customerCari(r.name, r.phone)
+            cariLog.add(CariMove(uid(), c.id, today(), CARI_DEBT, d.left, "Tamir: " + r.model, r.id))
+        } else if (d.left > 0) tx.add(Tx(uid(), "in", d.left, "Tamir", today(), r.model + " - " + r.name + if (d.deposit > 0) " (kalan)" else "", r.id))
         // Stoktan takılan parçanın gideri stoğa eklenirken yazılır; burada yalnızca toptancıdan alınan parça gider olur
         if (r.cost > 0 && r.parts.isEmpty()) tx.add(Tx(uid(), "out", r.cost, "Parça", today(), r.model + if (r.sup.isNotBlank()) " - " + r.sup else "", r.id))
         save()
@@ -446,6 +501,12 @@ class Store(var file: File?) {
             idFront = o.optString("idFront"), idBack = o.optString("idBack"),
             sellerSign = o.optString("sellerSign"), buyerSign = o.optString("buyerSign"),
         )
+        fun Cari.toJson() = JSONObject().put("id", id).put("kind", kind).put("name", name).put("phone", phone).put("note", note)
+        fun cariOf(o: JSONObject) = Cari(o.optString("id").ifEmpty { uid() }, if (o.optString("kind") == CARI_SUPPLIER) CARI_SUPPLIER else CARI_CUSTOMER,
+            o.optString("name"), o.optString("phone"), o.optString("note"))
+        fun CariMove.toJson() = JSONObject().put("id", id).put("cid", cid).put("date", date).put("kind", kind).put("amt", amt).put("note", note).put("rid", rid)
+        fun cariMoveOf(o: JSONObject) = CariMove(o.optString("id").ifEmpty { uid() }, o.optString("cid"), o.optString("date").ifEmpty { today() },
+            if (o.optString("kind") == CARI_PAY) CARI_PAY else CARI_DEBT, num(o, "amt"), o.optString("note"), o.optString("rid"))
         fun StockItem.toJson() = JSONObject().apply {
             put("id", id); put("kind", kind); put("name", name); put("qty", qty); put("cost", cost); put("price", price); put("min", min); put("note", note)
         }

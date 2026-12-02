@@ -364,6 +364,13 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                         ask = null; st.deliver(r); onClose()
                     }, { ask = null })
                 }) { Text("Teslim et ve tahsil et") }
+                if (old != null && com.cepatolyesi.app.isOpen(old.st) && vm.featCari && vm.can(com.cepatolyesi.app.Perm.REPAIR_DELIVER)) OutlinedButton(onClick = {
+                    val r = build()
+                    if (r.left <= 0) { ask = Triple("Ödenecek tutar yok; “Teslim et ve tahsil et” ile teslim edin.", { ask = null }, null); return@OutlinedButton }
+                    ask = Triple("Cihaz teslim edilsin, ${money(r.left)} ${r.name.ifBlank { "müşteri" }} adına veresiye (cari hesaba borç) yazılsın mı? Kasaya gelir yazılmaz.", {
+                        ask = null; st.deliver(r, credit = true); onClose()
+                    }, { ask = null })
+                }) { Text("Veresiye teslim et") }
                 if (old != null && phone.text.isNotBlank()) OutlinedButton(onClick = {
                     runCatching { ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + phone.text.filter { it.isDigit() || it == '+' }))) }
                 }) { Text("Ara") }
