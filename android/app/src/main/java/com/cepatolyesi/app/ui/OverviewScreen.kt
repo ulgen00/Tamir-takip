@@ -189,5 +189,5 @@ fun OverviewScreen(vm: AppViewModel) {
 
 private fun moveKind(k: String) = when (k) {
     "ekle" -> "Stoğa eklendi"; "sat" -> "Satıldı"; "tak" -> "Cihaza takıldı"; "iade" -> "Cihazdan döndü"
-    "transfer" -> "Transfer"; "duzelt", "elle" -> "Düzeltme"; else -> ""
+    "transfer" -> "Transfer"; "duzelt", "elle" -> "Düzeltme"; "sayim" -> "Sayım"; else -> ""
 }

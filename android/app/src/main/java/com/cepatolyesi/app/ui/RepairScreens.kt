@@ -97,7 +97,11 @@ fun RepairsScreen(vm: AppViewModel, padding: PaddingValues, onOpen: (String?) ->
     var flt by rememberSaveable { mutableStateOf(-1) }   // -1 hepsi, 0..5 durum, -2 uzun süredir hazır, -3 uzun süredir parça bekliyor
     val readyLong = st.repairs.filter { it.st == 2 && daysSince(it.stSince) >= READY_DAYS }
     val partsLong = st.repairs.filter { it.st == 4 && daysSince(it.stSince) >= PARTS_DAYS }
-    val list = when (flt) { -1 -> st.repairs.toList(); -2 -> readyLong; -3 -> partsLong; else -> st.repairs.filter { it.st == flt } }.sortedByDescending { it.date }
+    // Garantisi önümüzdeki WARRANTY_SOON_DAYS gün içinde bitecek teslim edilmiş tamirler
+    val soon = java.time.LocalDate.now().plusDays(WARRANTY_SOON_DAYS).toString()
+    val warrantyEnding = if (vm.featWarranty) st.repairs.filter { it.st == com.cepatolyesi.app.ST_DELIVERED && (it.warrantyUntil ?: "") in today()..soon } else emptyList()
+    val list = when (flt) { -1 -> st.repairs.toList(); -2 -> readyLong; -3 -> partsLong; -4 -> warrantyEnding; else -> st.repairs.filter { it.st == flt } }.sortedByDescending { it.date }
+    val ctx = LocalContext.current
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = padding.calculateTopPadding() + 6.dp, bottom = padding.calculateBottomPadding() + 96.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item { Text("Tamire gelen cihazlar", style = androidx.compose.material3.MaterialTheme.typography.titleLarge) }
         item {
@@ -109,6 +113,23 @@ fun RepairsScreen(vm: AppViewModel, padding: PaddingValues, onOpen: (String?) ->
         // Bekleyen iş uyarıları: dokununca yalnızca o cihazlar listelenir
         if (readyLong.isNotEmpty()) item { AlertCard("${readyLong.size} cihaz hazır, $READY_DAYS günden uzun süredir teslim alınmadı", flt == -2) { flt = if (flt == -2) -1 else -2 } }
         if (partsLong.isNotEmpty()) item { AlertCard("${partsLong.size} cihaz $PARTS_DAYS günden uzun süredir parça bekliyor", flt == -3) { flt = if (flt == -3) -1 else -3 } }
+        if (warrantyEnding.isNotEmpty()) item { AlertCard("${warrantyEnding.size} cihazın garantisi $WARRANTY_SOON_DAYS gün içinde bitiyor", flt == -4) { flt = if (flt == -4) -1 else -4 } }
+        // Hatırlatma: müşteriye hazır WhatsApp mesajı
+        if (flt == -2 || flt == -4) items(list.filter { com.cepatolyesi.app.WhatsApp.number(it.phone) != null }, key = { "h" + it.id }) { r ->
+            AppCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("${r.name} · ${r.model}", fontWeight = FontWeight.Bold)
+                        Text(if (flt == -2) "${daysSince(r.stSince)} gündür hazır" else "Garanti ${dfmt(r.warrantyUntil ?: "")} tarihinde bitiyor", style = mutStyle)
+                    }
+                    OutlinedButton(onClick = {
+                        com.cepatolyesi.app.WhatsApp.open(ctx, r.phone, if (flt == -2) com.cepatolyesi.app.WhatsApp.reminderReady(r, daysSince(r.stSince), vm.shopTitle)
+                            else com.cepatolyesi.app.WhatsApp.reminderWarranty(r, vm.shopTitle))
+                    }) { Text("Hatırlat") }
+                }
+            }
+        }
+        if (flt == -2 || flt == -4) item { Text("Kayıtlar", style = mutStyle, modifier = Modifier.padding(top = 6.dp)) }
         if (list.isEmpty()) item {
             Text("Henüz cihaz yok. Sağ alttaki + ile ilk cihazı kaydedin.", style = mutStyle, modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
@@ -127,6 +148,7 @@ fun FChip(text: String, on: Boolean, onClick: () -> Unit) {
 /** Hazır olup teslim alınmayan / parça bekleyen cihaz için uyarı eşiği (gün) */
 const val READY_DAYS = 7
 const val PARTS_DAYS = 3
+const val WARRANTY_SOON_DAYS = 7L
 fun daysSince(day: String): Long = runCatching { java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.parse(day), java.time.LocalDate.now()) }.getOrDefault(0)
 
 @Composable
@@ -281,6 +303,19 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
             Label("Arıza / yapılacak iş")
             OutlinedTextField(issue, { issue = it }, Modifier.fillMaxWidth(), minLines = 2, colors = fieldColors(),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
+            // Fiyat listesinden bu modele uyan işler: dokununca ücret (arıza boşsa iş de) yazılır
+            val sugg = if (canPrice) com.cepatolyesi.app.pricesFor(st.prices, model) else emptyList()
+            if (sugg.isNotEmpty()) {
+                Label("Fiyat listesi")
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(sugg, key = { it.id }) { p ->
+                        FChip("${p.job} · ${money(p.price)}", parseAmount(price) == p.price && issue.contains(p.job, true)) {
+                            price = amountText(p.price)
+                            if (issue.isBlank()) issue = p.job else if (!issue.contains(p.job, true)) issue = issue.trimEnd() + ", " + p.job
+                        }
+                    }
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f)) {
                     Label("Ücret (₺)")

@@ -135,7 +135,24 @@ Geliştirmeye bu uygulama üzerinden devam ediliyor; iPhone için web sürümü 
   "N cihaz 3 günden uzun süredir parça bekliyor" (dokununca yalnızca onlar listelenir); kartta "N gündür hazır".
   Durumun değiştiği gün kayıtta tutulur (`stDate`).
 - **Raporlar (Özet):** son 6 ayın gelir-gider sütun grafiği, ayın en çok gelen arızaları ve modelleri, çalışanlara göre
-  cihaz kaydı (kaydı açan kişi `by`).
+  cihaz kaydı (kaydı açan kişi `by`), en çok değişen parçalar, geçen aya göre karşılaştırma, çalışanlara göre teslim
+  edilen iş / ciro / kâr.
+- **Müşteri durum sayfası:** her tamir kaydının tahmin edilemez bir kodu (`pub`) vardır; eşitlenince
+  `https://cihazio.com/d/<kod>` müşterinin ilk adını, cihazı, durumu, ücreti, değişen parçaları ve garantiyi gösterir
+  (telefon, IMEI, kilit, soyad gösterilmez). "Teslim alındı" ve "Fiyat teklifi" WhatsApp mesajlarına bağlantı eklenir;
+  formda "Durum bağlantısı" QR gösterir. Ayarlardan kapatılabilir.
+- **Fiş ve belgeler:** tamir formunda "Fiş" (teslim alma fişi; hazır/teslimde teslim fişi), alım-satımda "Alış belgesi" /
+  "Belgeler" (satış belgesi). Müşteri ekranda imzalar (imza kayda yazılır, eşitlenir); PDF WhatsApp'a gönderilir,
+  paylaşılır ya da yazdırılır. Koşul metinleri Ayarlar > Uygulama ayarları > "Fiş ve belge yazıları".
+- **Cari hesap:** "Cari hesap" sekmesinde veresiye müşteriler ve toptancılar; borç / ödeme hareketleri, ödeme isteğe
+  bağlı kasaya işlenir. Tamir formunda "Veresiye teslim et" kalan tutarı müşterinin hesabına borç yazar.
+- **Fiyat listesi:** Ayarlar > "Fiyat listesi" (model + iş + ücret; modeli boş olan bütün modellerde). Tamir formunda
+  modele uyan işler çıkar, dokununca ücret yazılır.
+- **Hatırlatmalar:** 7 günden uzun süredir hazır duran ve garantisi 7 gün içinde bitecek cihazlar için uyarı kartı;
+  dokununca her müşteri için hazır WhatsApp mesajıyla "Hatırlat".
+- **Excel'e aktar:** Ayarlar > "Excel dosyası oluştur" — tamirler, kasa, stok, telefonlar, cari hesap ayrı sayfalarda.
+- **Stok sayımı:** Stok > "Stok sayımı"; barkod okutarak (ürün barkodu ya da kalemin kodu) ya da −/+ ile sayılır,
+  fark raporu gösterilir, "Farkları stoğa işle" ile "Sayım" hareketi yazılır. Stok kaleminde "Barkod" alanı vardır.
 - **Cihaz fotoğrafları:** cihaz formunda "Fotoğraf çek" (kamera) ve "Galeriden" (birden çok); uzun kenarı 1280 piksel
   JPEG olarak telefonda saklanır, eşitlemede sunucuya yüklenir (internet yokken bekler), başka telefonda açılınca
   indirilir. Büyütüp bakma ve silme. Sunucuda `photos` tablosu (D1, fotoğraf başına en fazla ~1 MB).

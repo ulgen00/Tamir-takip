@@ -12,8 +12,12 @@ const FEATURES = [
   ["Etiket yazdırma", "Barkodlu tamir ve satış etiketleri ağdaki etiket yazıcısından basılır; etiketi kendiniz tasarlarsınız."],
   ["QR ile cihaz testi", "Müşterinin telefonu QR'ı okutur; dokunmatik, ekran, hoparlör, mikrofon, kamera ve sensörler sırayla test edilir, sonuç kayda gelir."],
   ["Alım-satım", "IMEI'den marka/model, e-Devlet kayıt durumu ve çalıntı, yurt dışı, yenilenmiş gibi durumlarda uyarı. Satanın kimliği kamerayla kendiliğinden çekilir."],
-  ["Stok ve kasa", "Parça ve ürün stoğu, tamirde kullanılan parçalar stoktan düşer. Gelir, gider ve aylık net kâr özeti."],
+  ["Stok ve kasa", "Parça ve ürün stoğu, tamirde kullanılan parçalar stoktan düşer, barkod okutarak stok sayımı. Gelir, gider ve aylık net kâr özeti."],
   ["Birden çok mağaza", "Mağazalar arası stok transferi, bütün işletmenin toplu özeti, çalışanlara mağaza ve yetki tanımlama."],
+  ["Müşteri durum sayfası", "Müşteri WhatsApp'tan gelen bağlantıyla cihazının durumunu, ücretini ve garantisini görür; sizi aramasına gerek kalmaz."],
+  ["Fiş ve imza", "Teslim alma ve teslim fişi, telefon alış ve satış belgesi PDF olarak hazırlanır; müşteri ekranda imzalar, WhatsApp'tan gönderilir ya da yazdırılır."],
+  ["Cari hesap", "Veresiye müşteriler ve toptancı borçları; ödemeler kasaya işlenir, borçlu müşteriye tek dokunuşla hatırlatma."],
+  ["Raporlar ve Excel", "Çalışan başına iş ve kâr, en çok değişen parçalar, geçen aya göre karşılaştırma. Bütün kayıtlar tek Excel dosyasında."],
   ["Bulutta eşitleme", "Kayıtlar bütün telefonlarda aynı; telefon değişse de kaybolmaz. İnternet yokken de çalışır, bağlanınca eşitlenir."],
 ];
 

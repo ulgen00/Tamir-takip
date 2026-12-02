@@ -46,4 +46,17 @@ object WhatsApp {
             ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$n?text=" + Uri.encode(text))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }.isSuccess
     }
+
+    /** Hazır olup teslim alınmayan cihaz için hatırlatma */
+    fun reminderReady(r: Repair, days: Long, shop: String): String {
+        val ad = r.name.trim().split(" ").firstOrNull().orEmpty()
+        return "Merhaba${if (ad.isNotEmpty()) " $ad" else ""}, ${r.model} cihazınız $days gündür hazır, mağazamızdan teslim alabilirsiniz." +
+            (if (r.left > 0) " Ödenecek tutar: ${money(r.left)}." else "") + " – $shop"
+    }
+    /** Garantisi bitmek üzere olan tamir için hatırlatma */
+    fun reminderWarranty(r: Repair, shop: String): String {
+        val ad = r.name.trim().split(" ").firstOrNull().orEmpty()
+        return "Merhaba${if (ad.isNotEmpty()) " $ad" else ""}, ${r.model} cihazınızın tamir garantisi ${dfmt(r.warrantyUntil ?: "")} tarihinde bitiyor. " +
+            "Cihazınızda bir sorun varsa garanti bitmeden mağazamıza uğrayabilirsiniz. – $shop"
+    }
 }

@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -80,6 +81,7 @@ fun StockScreen(vm: AppViewModel, padding: PaddingValues, onOpen: (String) -> Un
     val both = vm.showTech && vm.showSales
     var flt by rememberSaveable { mutableStateOf(0) }   // 0 hepsi, 1 tamir parçaları, 2 satış ürünleri, 3 azalanlar
     var q by rememberSaveable { mutableStateOf("") }
+    var counting by rememberSaveable { mutableStateOf(false) }
     if (!both && (flt == 1 || flt == 2)) flt = 0
     val showParts = vm.showTech && flt != 2
     val showSale = vm.showSales && flt != 1
@@ -112,6 +114,11 @@ fun StockScreen(vm: AppViewModel, padding: PaddingValues, onOpen: (String) -> Un
                     Text("${sale.sumOf { it.qty }} ürün · ${phones.size} telefon", fontWeight = FontWeight.Bold)
                     if (vm.can(com.cepatolyesi.app.Perm.CASH_VIEW)) Text("Değer ${money(sale.sumOf { it.qty * it.cost } + phones.sumOf { it.buyPrice })}", style = mutStyle)
                 }
+            }
+        }
+        if (vm.can(com.cepatolyesi.app.Perm.STOCK_QTY) && lowAll.isNotEmpty()) item {
+            androidx.compose.material3.OutlinedButton(onClick = { counting = true }, Modifier.fillMaxWidth()) {
+                Icon(Icons.Filled.QrCodeScanner, null, Modifier.padding(end = 6.dp)); Text("Stok sayımı")
             }
         }
         item {
@@ -148,6 +155,7 @@ fun StockScreen(vm: AppViewModel, padding: PaddingValues, onOpen: (String) -> Un
             }
         }
     }
+    if (counting) StockCountDialog(vm, lowAll) { counting = false }
 }
 
 @Composable
@@ -202,6 +210,8 @@ fun StockSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
     var cost by remember { mutableStateOf(amountText(old?.cost ?: 0.0)) }
     var price by remember { mutableStateOf(amountText(old?.price ?: 0.0)) }
     var note by remember { mutableStateOf(old?.note ?: "") }
+    var barcode by remember { mutableStateOf(old?.barcode ?: "") }
+    var scanning by remember { mutableStateOf(false) }
     var toCash by remember { mutableStateOf(true) }
     // Yetkiler: yeni üründe adet ve fiyat yazmak serbest (stoğa ekleme yetkisiyle); kayıtlıda ayrı yetkiler
     val canAdd = vm.can(com.cepatolyesi.app.Perm.STOCK_ADD)
@@ -215,7 +225,7 @@ fun StockSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
     var ask by remember { mutableStateOf<Triple<String, () -> Unit, (() -> Unit)?>?>(null) }
     val fName = remember { FocusRequester() }; val fSell = remember { FocusRequester() }
 
-    fun build() = StockItem(old?.id ?: uid(), kind, name.trim(), qty.toIntOrNull() ?: 0, parseAmount(cost), parseAmount(price), min.toIntOrNull() ?: 0, note.trim())
+    fun build() = StockItem(old?.id ?: uid(), kind, name.trim(), qty.toIntOrNull() ?: 0, parseAmount(cost), parseAmount(price), min.toIntOrNull() ?: 0, note.trim(), barcode.trim())
     fun warn(t: String, f: FocusRequester) { ask = Triple(t, { ask = null; runCatching { f.requestFocus() } }, null) }
 
     ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = c.bg) {
@@ -260,6 +270,9 @@ fun StockSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                 }
                 Label("Not")
                 OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), singleLine = true, colors = fieldColors(), placeholder = { Text("Örn. raf 3, toptancı adı") })
+                Label("Barkod")
+                OutlinedTextField(barcode, { barcode = it }, Modifier.fillMaxWidth(), singleLine = true, colors = fieldColors(), placeholder = { Text("Ürünün barkodu (stok sayımında okutulur)") },
+                    trailingIcon = { IconButton(onClick = { scanning = true }) { Icon(Icons.Filled.QrCodeScanner, "Barkodu okut") } })
                 if (old == null) Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Alışı kasaya gider yaz")
@@ -318,6 +331,7 @@ fun StockSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
         }
     }
     if (sending && old != null) TransferDialog(vm, old, { sending = false }) { msg -> sending = false; ask = Triple(msg, { ask = null; onClose() }, null) }
+    if (scanning) BarcodeScanDialog("Ürünün barkodunu çerçeveye getirin", onCode = { barcode = it; scanning = false }) { scanning = false }
     ask?.let { (t, yes, no) -> AskDialog(t, yes, no) }
 }
 

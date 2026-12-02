@@ -26,6 +26,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Sell
 import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Apps
@@ -264,6 +267,9 @@ fun SummaryScreen(vm: AppViewModel, padding: PaddingValues) {
         item { MonthlyChart(vm) }
         item { TopList("En çok gelen arızalar", vm.store.repairs.filter { inMonth(it.date, vm.month) }.map { it.issue.lineSequence().firstOrNull().orEmpty().trim() }) }
         item { TopList("En çok gelen modeller", vm.store.repairs.filter { inMonth(it.date, vm.month) }.map { it.model.trim() }) }
+        if (vm.showTech) item { TopList("En çok değişen parçalar", vm.store.repairs.filter { inMonth(it.date, vm.month) }.flatMap { it.changed }, unit = "adet") }
+        item { MonthCompare(vm) }
+        if (vm.account != null && vm.showTech) item { StaffReport(vm) }
         if (vm.account != null) item {
             TopList("Çalışanlara göre cihaz kaydı", vm.store.repairs.filter { inMonth(it.date, vm.month) }.map { it.by.ifBlank { "Belirtilmemiş" } }, unit = "cihaz", groupCase = false)
         }
@@ -349,13 +355,24 @@ fun SettingsScreen(vm: AppViewModel, padding: PaddingValues) {
         }
 
         PrinterSection(vm) { t -> ask = Triple(t, { ask = null }, null) }
+        if (vm.showTech) PriceListSection(vm)
 
 
         Text("Yedekleme", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
         Text("Kayıtlar sunucuda saklanır ve telefonlar arasında eşitlenir. İsterseniz ayrıca bir yedek dosyası alabilirsiniz.", style = mutStyle)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { export.launch("cep-atolyesi-yedek-${today()}.json") }) { Text("Yedeği kaydet") }
+            Button(onClick = { export.launch("cihazio-yedek-${today()}.json") }) { Text("Yedeği kaydet") }
             if (vm.can(com.cepatolyesi.app.Perm.BACKUP_RESTORE)) OutlinedButton(onClick = { import.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }) { Text("Yedekten yükle") }
+        }
+        if (vm.can(com.cepatolyesi.app.Perm.CASH_VIEW)) {
+            Text("Excel'e aktar", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
+            Text("Tamirler, kasa, stok, telefonlar ve cari hesap ayrı sayfalarda tek Excel dosyasına yazılır; muhasebeciye gönderebilir ya da Drive'a kaydedebilirsiniz.", style = mutStyle)
+            OutlinedButton(onClick = {
+                val f = java.io.File(java.io.File(ctx.cacheDir, "belgeler").apply { mkdirs() }, "cihazio-${today()}.xlsx")
+                runCatching { f.writeBytes(com.cepatolyesi.app.Xlsx.export(vm.store, vm.showTech, vm.showSales)) }
+                    .onSuccess { com.cepatolyesi.app.Receipt.share(ctx, f, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet") }
+                    .onFailure { ask = Triple("Excel dosyası hazırlanamadı.", { ask = null }, null) }
+            }) { Text("Excel dosyası oluştur") }
         }
         Text("Hakkında", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp))
         Text("Cihazio T.C. devleti, e-Devlet Kapısı ya da herhangi bir kamu kurumuyla bağlantılı değildir. IMEI kayıt durumu, e-Devlet’in herkese açık sorgusundan alınır.", style = mutStyle)
@@ -406,6 +423,41 @@ private fun FeatureSection(vm: AppViewModel) {
         FeatureSwitch("Müşteri durum sayfası", "Müşteri cihazının durumunu ve ücretini cihazio.com'daki bağlantıdan görür; WhatsApp mesajlarına bağlantı eklenir (çevrimiçi hesapla)", vm.featStatus) { vm.updateFeatStatus(it) }
         FeatureSwitch("Cari hesap", "Veresiye müşteriler ve toptancı borçları için ayrı sekme; tamiri veresiye teslim etme", vm.featCari) { vm.updateFeatCari(it) }
         FeatureSwitch("Kimlik fotoğrafı", "Telefon alırken satanın kimlik kartını ön ve arka yüzüyle çekme (kart görülünce kendiliğinden çekilir)", vm.featIdPhoto) { vm.updateFeatIdPhoto(it) }
+    }
+}
+
+/** Fiyat listesi: model + iş → standart ücret (tamir formunda öneri olarak çıkar) */
+@Composable
+private fun PriceListSection(vm: AppViewModel) {
+    val c = LocalColors.current
+    val st = vm.store
+    ExpandRow("Fiyat listesi", if (st.prices.isEmpty()) "Model ve işe göre standart ücretler" else "${st.prices.size} fiyat", Icons.Filled.Sell, "fiyat") {
+        Text("Tamir formunda model yazınca bu listedeki işler ücretleriyle çıkar; dokununca ücret yazılır. Modeli boş bırakılan fiyat bütün modellerde görünür.", style = mutStyle)
+        var model by remember { mutableStateOf("") }
+        var job by remember { mutableStateOf("") }
+        var price by remember { mutableStateOf("") }
+        OutlinedTextField(model, { model = it }, Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true, label = { Text("Model (ör. iPhone 13)") }, colors = fieldColors())
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+            OutlinedTextField(job, { job = it }, Modifier.weight(1.4f), singleLine = true, label = { Text("İş (ör. Ekran değişimi)") }, colors = fieldColors())
+            OutlinedTextField(price, { price = it }, Modifier.weight(1f), singleLine = true, label = { Text("Ücret (₺)") }, colors = fieldColors(),
+                keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal))
+        }
+        Button(enabled = job.isNotBlank() && com.cepatolyesi.app.parseAmount(price) > 0, onClick = {
+            val ex = st.prices.firstOrNull { com.cepatolyesi.app.trNorm(it.model) == com.cepatolyesi.app.trNorm(model) && com.cepatolyesi.app.trNorm(it.job) == com.cepatolyesi.app.trNorm(job) }
+            st.upsertPrice(com.cepatolyesi.app.PriceItem(ex?.id ?: uid(), model.trim(), job.trim(), com.cepatolyesi.app.parseAmount(price)))
+            job = ""; price = ""
+        }, modifier = Modifier.padding(top = 6.dp)) { Text("Listeye ekle") }
+        st.prices.sortedWith(compareBy({ it.model.ifBlank { "\u0000" }.lowercase() }, { it.job.lowercase() })).forEach { p ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(p.job, fontWeight = FontWeight.Bold)
+                    Text(p.model.ifBlank { "Bütün modeller" }, style = mutStyle)
+                }
+                Text(money(p.price), fontWeight = FontWeight.Bold)
+                IconButton(onClick = { model = p.model; job = p.job; price = com.cepatolyesi.app.amountText(p.price) }) { Icon(Icons.Filled.Edit, "${p.job} düzenle", tint = c.mut) }
+                IconButton(onClick = { st.deletePrice(p.id) }) { Icon(Icons.Filled.Delete, "${p.job} sil", tint = c.mut) }
+            }
+        }
     }
 }
 
@@ -736,6 +788,61 @@ private fun MonthlyChart(vm: AppViewModel) {
 }
 
 /** Seçili ayda en sık geçen değerler (ilk 5) */
+/** Bu ay ile geçen ayın karşılaştırması */
+@Composable
+private fun MonthCompare(vm: AppViewModel) {
+    val c = LocalColors.current
+    val st = vm.store
+    val now = vm.month; val prev = now.minusMonths(1)
+    fun stats(m: YearMonth): List<Double> {
+        val t = st.tx.filter { inMonth(it.date, m) }
+        val inc = t.filter { it.type == "in" }.sumOf { it.amt }; val exp = t.filter { it.type == "out" }.sumOf { it.amt }
+        return listOf(inc, exp, inc - exp, st.repairs.count { inMonth(it.date, m) }.toDouble(), st.phones.count { it.sold && inMonth(it.saleDate, m) }.toDouble())
+    }
+    val a = stats(now); val b = stats(prev)
+    val names = listOf("Gelir", "Gider", "Net kâr", "Gelen cihaz", "Satılan telefon")
+    AppCard {
+        Text("Geçen aya göre", fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 4.dp))
+        Row(Modifier.fillMaxWidth()) {
+            Text("", Modifier.weight(1.2f)); Text(trMonth(prev), Modifier.weight(1f), style = mutStyle, textAlign = androidx.compose.ui.text.style.TextAlign.End)
+            Text(trMonth(now), Modifier.weight(1f), style = mutStyle, textAlign = androidx.compose.ui.text.style.TextAlign.End); Text("", Modifier.weight(0.7f))
+        }
+        names.forEachIndexed { i, n ->
+            if ((i == 3 && !vm.showTech) || (i == 4 && !vm.showSales)) return@forEachIndexed
+            val f = { v: Double -> if (i >= 3) v.toInt().toString() else money(v) }
+            val ch = if (b[i] != 0.0) ((a[i] - b[i]) / kotlin.math.abs(b[i]) * 100).toInt() else null
+            val good = if (i == 1) a[i] <= b[i] else a[i] >= b[i]
+            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(n, Modifier.weight(1.2f)); Text(f(b[i]), Modifier.weight(1f), style = mutStyle, textAlign = androidx.compose.ui.text.style.TextAlign.End)
+                Text(f(a[i]), Modifier.weight(1f), fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.End)
+                Text(ch?.let { (if (it > 0) "+" else "") + "%$it" } ?: "", Modifier.weight(0.7f), fontSize = 12.sp, color = if (good) c.inc else c.out,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.End)
+            }
+        }
+    }
+}
+
+private fun trMonth(m: YearMonth) = m.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale("tr", "TR")) + " " + (m.year % 100).toString().padStart(2, '0')
+
+/** Çalışanlara göre bu ay teslim edilen tamirler: adet, ciro ve kâr (ücret − parça maliyeti) */
+@Composable
+private fun StaffReport(vm: AppViewModel) {
+    val rows = vm.store.repairs.filter { it.st == com.cepatolyesi.app.ST_DELIVERED && inMonth(it.doneDate, vm.month) }
+        .groupBy { it.by.ifBlank { "Belirtilmemiş" } }
+        .map { (who, l) -> Triple(who, l.size, l.sumOf { it.price } to l.sumOf { it.price - it.cost - it.parts.sumOf { p -> p.cost * p.qty } }) }
+        .sortedByDescending { it.third.first }
+    AppCard {
+        Text("Çalışanlara göre teslim edilen işler", fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 4.dp))
+        if (rows.isEmpty()) Text("Bu ay teslim edilen tamir yok.", style = mutStyle)
+        rows.forEach { (who, n, m) ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) { Text(who, fontWeight = FontWeight.Bold); Text("$n iş · ciro ${money(m.first)}", style = mutStyle) }
+                Text("kâr ${money(m.second)}", color = LocalColors.current.inc, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
 @Composable
 private fun TopList(title: String, values: List<String>, unit: String = "kez", groupCase: Boolean = true) {
     val c = LocalColors.current

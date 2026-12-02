@@ -72,11 +72,22 @@ suspend fun scanPhoto(ctx: Context, uri: Uri): List<String>? = suspendCancellabl
 
 /** Tam ekran kamera: IMEI barkodu görülünce onImei çağrılır ve kapanır. */
 @Composable
-fun ScannerDialog(onImei: (String) -> Unit, onClose: () -> Unit) {
+fun ScannerDialog(onImei: (String) -> Unit, onClose: () -> Unit) =
+    BarcodeScanDialog("IMEI barkodunu çerçeveye getirin", "Barkod görüldü ama IMEI değil. IMEI barkodunu çerçeveye getirin.",
+        pick = { imeiFromAll(it) }, continuous = false, onCode = onImei, onClose = onClose)
+
+/**
+ * Genel barkod okuyucu. pick: okunan barkodlardan uygun olanı seçer (null: uygun değil).
+ * continuous: okudukça kapanmaz (stok sayımı); aynı barkod 1,5 sn içinde tekrar sayılmaz.
+ */
+@Composable
+fun BarcodeScanDialog(startHint: String, wrongHint: String = startHint, pick: (List<String>) -> String? = { it.firstOrNull() },
+                      continuous: Boolean = false, status: String = "", onCode: (String) -> Unit, onClose: () -> Unit) {
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val ctx = LocalContext.current
         val owner = LocalLifecycleOwner.current
-        var hint by remember { mutableStateOf("IMEI barkodunu çerçeveye getirin") }
+        var hint by remember { mutableStateOf(startHint) }
+        var last by remember { mutableStateOf("" to 0L) }
         val previewView = remember { PreviewView(ctx).apply { scaleType = PreviewView.ScaleType.FILL_CENTER } }
 
         DisposableEffect(Unit) {
@@ -95,9 +106,13 @@ fun ScannerDialog(onImei: (String) -> Unit, onClose: () -> Unit) {
                     if (media == null || done) { proxy.close(); return@setAnalyzer }
                     scanner.process(InputImage.fromMediaImage(media, proxy.imageInfo.rotationDegrees))
                         .addOnSuccessListener { list ->
-                            val imei = imeiFromAll(list.mapNotNull { it.rawValue })
-                            if (imei != null && !done) { done = true; onImei(imei) }
-                            else if (list.isNotEmpty()) hint = "Barkod görüldü ama IMEI değil. IMEI barkodunu çerçeveye getirin."
+                            val code = pick(list.mapNotNull { it.rawValue })
+                            val now = System.currentTimeMillis()
+                            if (code != null && !done) {
+                                if (!continuous) { done = true; onCode(code) }
+                                else if (code != last.first || now - last.second > 1500) { last = code to now; onCode(code) }
+                                else last = code to now
+                            } else if (list.isNotEmpty() && code == null) hint = wrongHint
                         }
                         .addOnCompleteListener { proxy.close() }
                 })
@@ -121,8 +136,9 @@ fun ScannerDialog(onImei: (String) -> Unit, onClose: () -> Unit) {
                     AndroidView({ previewView }, Modifier.fillMaxSize().padding(2.dp))
                 }
                 Text(hint, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 14.dp))
+                if (status.isNotEmpty()) Text(status, color = Color.White, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
                 Spacer(Modifier.weight(1f))
-                Button(onClick = onClose) { Text("Kapat") }
+                Button(onClick = onClose) { Text(if (continuous) "Bitti" else "Kapat") }
                 Spacer(Modifier.height(8.dp))
             }
         }

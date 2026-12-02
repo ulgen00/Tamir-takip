@@ -154,7 +154,23 @@ data class Tx(val id: String, val type: String, val amt: Double, val cat: String
 data class StockItem(
     val id: String, val kind: String, val name: String, val qty: Int, val cost: Double, val price: Double = 0.0,
     val min: Int = 0, val note: String = "",
+    /** Ürünün kendi barkodu (sayımda okutulur); boşsa kalemin kendi kodu kullanılır */
+    val barcode: String = "",
 ) { val low get() = min > 0 && qty <= min }
+
+/** Fiyat listesi: model (boşsa bütün modeller) + iş → standart ücret */
+data class PriceItem(val id: String, val model: String, val job: String, val price: Double)
+
+/** Formdaki modele uyan fiyatlar: önce o modele özel olanlar, sonra bütün modeller için olanlar */
+fun pricesFor(list: List<PriceItem>, model: String): List<PriceItem> {
+    val m = trNorm(model)
+    if (m.isBlank()) return emptyList()
+    val own = list.filter { it.model.isNotBlank() && (trNorm(it.model) == m || m.contains(trNorm(it.model))) }
+        .sortedByDescending { it.model.length }
+    val general = list.filter { it.model.isBlank() && own.none { o -> trNorm(o.job) == trNorm(it.job) } }
+    return (own.distinctBy { trNorm(it.job) } + general).sortedBy { trNorm(it.job) }
+}
+fun trNorm(s: String) = s.trim().lowercase(java.util.Locale("tr", "TR")).replace(Regex("\\s+"), " ")
 
 /** Cari hesap: veresiye müşteri ya da toptancı */
 const val CARI_CUSTOMER = "musteri"
@@ -193,6 +209,8 @@ class Store(var file: File?) {
     /** Cari hesaplar (veresiye müşteriler, toptancılar) ve hareketleri */
     val cari = mutableStateListOf<Cari>()
     val cariLog = mutableStateListOf<CariMove>()
+    /** Fiyat listesi */
+    val prices = mutableStateListOf<PriceItem>()
 
     /** Dosyadan okur; dosya yoksa boş başlar (mağaza değişince önceki mağazanın kayıtları kalmasın) */
     fun load() {
@@ -225,8 +243,9 @@ class Store(var file: File?) {
         "tac" to tac.entries.associate { it.key to JSONObject.quote(it.value) },
         "cari" to cari.associate { it.id to it.toJson().toString() },
         "cariLog" to cariLog.associate { it.id to it.toJson().toString() },
+        "prices" to prices.associate { it.id to it.toJson().toString() },
     )
-    fun isEmptyData() = repairs.isEmpty() && tx.isEmpty() && phones.isEmpty() && stock.isEmpty() && stockLog.isEmpty() && cari.isEmpty() && cariLog.isEmpty()
+    fun isEmptyData() = repairs.isEmpty() && tx.isEmpty() && phones.isEmpty() && stock.isEmpty() && stockLog.isEmpty() && cari.isEmpty() && cariLog.isEmpty() && prices.isEmpty()
 
     /** Sunucudan gelen kayıtları yazar (d == null: silindi). Yan etkisi yoktur (stok düşme vb. yapılmaz), eşitlemeyi tetiklemez. */
     fun applyRemote(changes: List<Triple<String, String, String?>>) {
@@ -244,6 +263,7 @@ class Store(var file: File?) {
                 "stockLog" -> put(stockLog, id, { it.id }, o?.let { moveOf(it) })
                 "cari" -> put(cari, id, { it.id }, o?.let { cariOf(it) })
                 "cariLog" -> put(cariLog, id, { it.id }, o?.let { cariMoveOf(it) })
+                "prices" -> put(prices, id, { it.id }, o?.let { priceOf(it) })
                 "tac" -> if (d == null) tac.remove(id) else tac[id] = org.json.JSONTokener(d).nextValue().toString()
             }
         }
@@ -260,6 +280,7 @@ class Store(var file: File?) {
         put("tac", JSONObject().apply { tac.forEach { (k, v) -> put(k, v) } })
         put("cari", JSONArray().apply { cari.forEach { put(it.toJson()) } })
         put("cariLog", JSONArray().apply { cariLog.forEach { put(it.toJson()) } })
+        put("prices", JSONArray().apply { prices.forEach { put(it.toJson()) } })
     }.toString()
 
     /** Yedeği/kaydı okur ve mevcut kayıtların yerine koyar. Biçim hatalıysa istisna atar, hiçbir şey değişmez. */
@@ -277,6 +298,7 @@ class Store(var file: File?) {
         val newS = (0 until sk.length()).map { stockOf(sk.getJSONObject(it)) }
         val tc = o.optJSONObject("tac")
         val newC = o.optJSONArray("cari")?.let { a -> (0 until a.length()).map { cariOf(a.getJSONObject(it)) } } ?: emptyList()
+        val newPr = o.optJSONArray("prices")?.let { a -> (0 until a.length()).map { priceOf(a.getJSONObject(it)) } } ?: emptyList()
         val newCl = o.optJSONArray("cariLog")?.let { a -> (0 until a.length()).map { cariMoveOf(a.getJSONObject(it)) } } ?: emptyList()
         repairs.clear(); repairs.addAll(newR)
         tx.clear(); tx.addAll(newT)
@@ -286,6 +308,24 @@ class Store(var file: File?) {
         tac.clear(); tc?.keys()?.forEach { k -> tac[k] = tc.optString(k) }
         cari.clear(); cari.addAll(newC)
         cariLog.clear(); cariLog.addAll(newCl)
+        prices.clear(); prices.addAll(newPr)
+    }
+
+    fun upsertPrice(p: PriceItem) { val i = prices.indexOfFirst { it.id == p.id }; if (i >= 0) prices[i] = p else prices.add(p); save() }
+    fun deletePrice(id: String) { prices.removeAll { it.id == id }; save() }
+
+    /** Stok sayımı sonucu: sayılan adetler stoğa yazılır, farklar "Sayım" hareketi olur. Değişen kalem sayısını döner. */
+    fun applyCount(counted: Map<String, Int>): Int {
+        var n = 0
+        for ((sid, q) in counted) {
+            val k = stock.indexOfFirst { it.id == sid }
+            if (k < 0) continue
+            val d = q - stock[k].qty
+            if (d == 0) continue
+            stockLog.add(StockMove(uid(), sid, today(), d, "sayim", if (d > 0) "Sayımda fazla çıktı" else "Sayımda eksik çıktı"))
+            stock[k] = stock[k].copy(qty = q); n++
+        }
+        save(); return n
     }
 
     // ---- Cari hesap ----
@@ -501,6 +541,8 @@ class Store(var file: File?) {
             idFront = o.optString("idFront"), idBack = o.optString("idBack"),
             sellerSign = o.optString("sellerSign"), buyerSign = o.optString("buyerSign"),
         )
+        fun PriceItem.toJson() = JSONObject().put("id", id).put("model", model).put("job", job).put("price", price)
+        fun priceOf(o: JSONObject) = PriceItem(o.optString("id").ifEmpty { uid() }, o.optString("model"), o.optString("job"), num(o, "price"))
         fun Cari.toJson() = JSONObject().put("id", id).put("kind", kind).put("name", name).put("phone", phone).put("note", note)
         fun cariOf(o: JSONObject) = Cari(o.optString("id").ifEmpty { uid() }, if (o.optString("kind") == CARI_SUPPLIER) CARI_SUPPLIER else CARI_CUSTOMER,
             o.optString("name"), o.optString("phone"), o.optString("note"))
@@ -509,9 +551,10 @@ class Store(var file: File?) {
             if (o.optString("kind") == CARI_PAY) CARI_PAY else CARI_DEBT, num(o, "amt"), o.optString("note"), o.optString("rid"))
         fun StockItem.toJson() = JSONObject().apply {
             put("id", id); put("kind", kind); put("name", name); put("qty", qty); put("cost", cost); put("price", price); put("min", min); put("note", note)
+            if (barcode.isNotEmpty()) put("barcode", barcode)
         }
         fun stockOf(o: JSONObject) = StockItem(o.optString("id").ifEmpty { uid() }, if (o.optString("kind") == STOCK_SALE) STOCK_SALE else STOCK_PART,
-            o.optString("name"), o.optInt("qty"), num(o, "cost"), num(o, "price"), o.optInt("min"), o.optString("note"))
+            o.optString("name"), o.optInt("qty"), num(o, "cost"), num(o, "price"), o.optInt("min"), o.optString("note"), o.optString("barcode"))
         fun StockMove.toJson() = JSONObject().put("id", id).put("sid", stockId).put("date", date).put("delta", delta).put("kind", kind).put("note", note).put("rid", rid)
         fun moveOf(o: JSONObject) = StockMove(o.optString("id").ifEmpty { uid() }, o.optString("sid"), o.optString("date").ifEmpty { today() },
             o.optInt("delta"), o.optString("kind"), o.optString("note"), o.optString("rid"))
