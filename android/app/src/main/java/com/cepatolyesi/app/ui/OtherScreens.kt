@@ -26,6 +26,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Tune
@@ -333,6 +334,7 @@ fun SettingsScreen(vm: AppViewModel, padding: PaddingValues) {
             // Simge seçimi yalnızca Android'de (masaüstü sürümde AppIcons.COUNT = 0)
             if (com.cepatolyesi.app.AppIcons.COUNT > 0) AppIconSection(vm, inline = true) { t -> ask = Triple(t, { ask = null }, null) }
             FeatureSection(vm)
+            ReceiptSection(vm)
         }
 
         // Bölümler: dokununca açılır, seçenekler içinde
@@ -403,6 +405,19 @@ private fun FeatureSection(vm: AppViewModel) {
         FeatureSwitch("Değişen parçalar", "Tamir kaydında değişen parçaları (ekran, batarya, kasa…) tikle seçme; listede olmayanı elle yazma", vm.featChanged) { vm.updateFeatChanged(it) }
         FeatureSwitch("Müşteri durum sayfası", "Müşteri cihazının durumunu ve ücretini cihazio.com'daki bağlantıdan görür; WhatsApp mesajlarına bağlantı eklenir (çevrimiçi hesapla)", vm.featStatus) { vm.updateFeatStatus(it) }
         FeatureSwitch("Kimlik fotoğrafı", "Telefon alırken satanın kimlik kartını ön ve arka yüzüyle çekme (kart görülünce kendiliğinden çekilir)", vm.featIdPhoto) { vm.updateFeatIdPhoto(it) }
+    }
+}
+
+/** Teslim alma fişi ve alış belgesindeki yazılar */
+@Composable
+private fun ReceiptSection(vm: AppViewModel) {
+    ExpandRow("Fiş ve belge yazıları", "Teslim alma fişi koşulları, alış beyanı", Icons.Filled.Receipt, "fis") {
+        Text("Tamir kaydında ve alım-satımda “Fiş / belge” ile PDF hazırlanır; müşteri ekranda imzalar, WhatsApp ile gönderilir ya da yazdırılır.", style = mutStyle)
+        var t by remember { mutableStateOf(vm.receiptTerms) }
+        var p by remember { mutableStateOf(vm.phoneTerms) }
+        OutlinedTextField(t, { t = it; vm.updateReceiptTerms(it) }, Modifier.fillMaxWidth().padding(top = 8.dp), label = { Text("Teslim alma fişi koşulları") }, minLines = 3)
+        OutlinedTextField(p, { p = it; vm.updatePhoneTerms(it) }, Modifier.fillMaxWidth().padding(top = 8.dp), label = { Text("Alış belgesinde satanın beyanı") }, minLines = 3)
+        TextButton(onClick = { t = com.cepatolyesi.app.Receipt.DEFAULT_TERMS; p = com.cepatolyesi.app.Receipt.DEFAULT_PHONE_TERMS; vm.updateReceiptTerms(t); vm.updatePhoneTerms(p) }) { Text("Varsayılana dön") }
     }
 }
 

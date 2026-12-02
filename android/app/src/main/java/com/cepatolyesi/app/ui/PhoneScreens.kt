@@ -190,9 +190,11 @@ fun PhoneSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
 
     var tests by remember { mutableStateOf(old?.tests ?: emptyList()) }
     var testing by remember { mutableStateOf(false) }
+    var showDocs by remember { mutableStateOf(false) }
     var idFront by remember { mutableStateOf(old?.idFront ?: "") }
     var idBack by remember { mutableStateOf(old?.idBack ?: "") }
     fun build(): Phone = (old ?: Phone(recId, "", "", "", "", today(), 0.0, "", "", "", "", null)).copy(tests = tests, idFront = idFront, idBack = idBack,
+        sellerSign = st.phones.firstOrNull { it.id == recId }?.sellerSign ?: "", buyerSign = st.phones.firstOrNull { it.id == recId }?.buyerSign ?: "",
         model = model.trim(), imei = imei.imei, specs = specs.trim(), condition = cond, buyDate = buyDate, buyPrice = parseAmount(buyPrice),
         seller = seller.trim(), sellerPhone = sellerPhone.text.trim(), sellerId = sellerId.trim(), note = note.trim(), askPrice = parseAmount(askPrice),
         edv = imei.edvFor(imei.imei) ?: old?.edv?.takeIf { it.imei == imei.imei },
@@ -344,6 +346,7 @@ fun PhoneSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                     if (old?.sold == true && vm.can(com.cepatolyesi.app.Perm.PHONE_SELL)) OutlinedButton(onClick = {
                         ask = Triple("Satış geri alınsın mı? Telefon stoğa döner, Kasa’daki satış geliri silinir.", { ask = null; st.undoSale(old); onClose() }, { ask = null })
                     }) { Text("Satışı geri al") }
+                    if (old != null) OutlinedButton(onClick = { showDocs = true }) { Text(if (old.sold) "Belgeler" else "Alış belgesi") }
                     val callTo = sellerPhone.text.ifBlank { null }
                     if (old != null && callTo != null) OutlinedButton(onClick = {
                         runCatching { ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + callTo.filter { it.isDigit() || it == '+' }))) }
@@ -361,6 +364,16 @@ fun PhoneSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
         DatePickerDialog(onDismissRequest = { pickDate = false },
             confirmButton = { TextButton(onClick = { ds.selectedDateMillis?.let { buyDate = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString() }; pickDate = false }) { Text("Tamam") } },
             dismissButton = { TextButton(onClick = { pickDate = false }) { Text("Vazgeç") } }) { DatePicker(ds) }
+    }
+    if (showDocs) {
+        val p0 = build(); val shop = vm.labelShop
+        fun signTo(f: (Phone, String) -> Phone) = { s: String -> st.phones.firstOrNull { it.id == recId }?.let { st.upsertPhone(f(it, s)) }; Unit }
+        DocumentsDialog(listOfNotNull(
+            DocChoice("Alış belgesi", "Satan", p0.sellerSign, p0.sellerPhone, "alis-${recId.takeLast(6)}.pdf", signTo { p, s -> p.copy(sellerSign = s) }) {
+                com.cepatolyesi.app.Receipt.phoneBuy(shop, p0.copy(sellerSign = it), vm.phoneTerms) },
+            if (p0.sold) DocChoice("Satış belgesi", "Alan", p0.buyerSign, p0.buyerPhone, "satis-${recId.takeLast(6)}.pdf", signTo { p, s -> p.copy(buyerSign = s) }) {
+                com.cepatolyesi.app.Receipt.phoneSale(shop, p0.copy(buyerSign = it)) } else null,
+        )) { showDocs = false }
     }
     if (testing) DeviceTestDialog(vm, recId, sellerPhone.text, kind = "phones", model = model.trim(), onResult = { t ->
         tests = tests + t

@@ -2,4 +2,6 @@
 <!-- Kameranın çektiği fotoğrafın geçici olarak yazıldığı yer (cihaz fotoğrafları) -->
 <paths>
     <cache-path name="kamera" path="kamera/" />
+    <!-- Teslim fişi, alış/satış belgesi, Excel dosyaları (paylaşmak için) -->
+    <cache-path name="belgeler" path="belgeler/" />
 </paths>

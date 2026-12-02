@@ -53,6 +53,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Tamir formunda değişen parçalar listesi */
     var featChanged by mutableStateOf(prefs.getBoolean("ozellik_degisen", true)); private set
     fun updateFeatChanged(on: Boolean) { featChanged = on; prefs.edit().putBoolean("ozellik_degisen", on).apply() }
+    /** Teslim alma fişi ve alış belgesindeki koşullar metni */
+    var receiptTerms by mutableStateOf(prefs.getString("fis_kosullari", null) ?: Receipt.DEFAULT_TERMS); private set
+    var phoneTerms by mutableStateOf(prefs.getString("alis_beyani", null) ?: Receipt.DEFAULT_PHONE_TERMS); private set
+    fun updateReceiptTerms(t: String) { receiptTerms = t; prefs.edit().putString("fis_kosullari", t).apply() }
+    fun updatePhoneTerms(t: String) { phoneTerms = t; prefs.edit().putString("alis_beyani", t).apply() }
     /** Müşteri durum sayfası (cihazio.com/d/...): WhatsApp mesajında bağlantı, formda QR */
     var featStatus by mutableStateOf(prefs.getBoolean("ozellik_durum", true)); private set
     fun updateFeatStatus(on: Boolean) { featStatus = on; prefs.edit().putBoolean("ozellik_durum", on).apply() }

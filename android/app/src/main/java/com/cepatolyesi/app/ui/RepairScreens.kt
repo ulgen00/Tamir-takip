@@ -30,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material3.Button
@@ -186,6 +187,7 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
     var changed by remember { mutableStateOf(old?.changed ?: emptyList()) }
     val pub = remember { old?.pub?.ifEmpty { null } ?: com.cepatolyesi.app.newPub() }
     var showLink by remember { mutableStateOf(false) }
+    var showDocs by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf(old?.st ?: 0) }
     var deposit by remember { mutableStateOf(amountText(old?.deposit ?: 0.0)) }
     var warranty by remember { mutableStateOf(old?.warranty?.takeIf { it > 0 }?.toString() ?: "") }
@@ -218,7 +220,8 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
         st = status, edv = imei.edvFor(imei.imei) ?: old?.edv?.takeIf { it.imei == imei.imei },
         parts = if (fromSup) emptyList() else parts,
         lockType = lockType, lock = when (lockType) { "pin" -> lockPin.trim(); "sifre" -> lockPass; "desen" -> lockPat; else -> "" },
-        stDate = old?.stDate ?: "", changed = changed, pub = pub, deposit = parseAmount(deposit), warranty = warranty.toIntOrNull() ?: 0, doneDate = old?.doneDate ?: "",
+        stDate = old?.stDate ?: "", changed = changed, pub = pub,
+        signIn = st.repairs.firstOrNull { it.id == recId }?.signIn ?: "", signOut = st.repairs.firstOrNull { it.id == recId }?.signOut ?: "", deposit = parseAmount(deposit), warranty = warranty.toIntOrNull() ?: 0, doneDate = old?.doneDate ?: "",
         by = old?.by ?: (vm.account?.let { it.name.ifBlank { it.email } } ?: ""), photos = photos, tests = tests,
     ).let { if (it.lock.isEmpty()) it.copy(lockType = "") else it }
     fun validate(): Boolean {
@@ -344,6 +347,9 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                 if (canEdit && vm.account != null) OutlinedButton(onClick = { testing = true }) {
                     Icon(Icons.Filled.QrCode2, null, Modifier.padding(end = 6.dp)); Text("Cihazı test et")
                 }
+                if (old != null) OutlinedButton(onClick = { showDocs = true }) {
+                    Icon(Icons.Filled.Description, null, Modifier.padding(end = 6.dp)); Text("Fiş")
+                }
                 if (old != null && vm.featStatus && vm.account != null) OutlinedButton(onClick = {
                     // Eski kayıtlarda kod yoksa şimdi eklenir; bir sonraki eşitlemede bağlantı açılır
                     st.repairs.firstOrNull { it.id == old.id }?.let { cur -> if (cur.pub.isEmpty()) st.upsertRepair(cur.copy(pub = pub)) }
@@ -385,6 +391,19 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
         // Kayıtlı cihazsa sonuç hemen kayda yazılır (form kaydedilmese de kaybolmaz)
         st.repairs.firstOrNull { it.id == recId }?.let { cur -> st.upsertRepair(cur.copy(tests = cur.tests + t)) }
     }) { testing = false }
+    if (showDocs) {
+        val shop = vm.labelShop
+        // İmzalar kayda hemen yazılır (form kaydedilmese de); fiş formdaki son bilgilerle hazırlanır
+        fun signTo(f: (com.cepatolyesi.app.Repair, String) -> com.cepatolyesi.app.Repair) = { s: String -> st.repairs.firstOrNull { it.id == recId }?.let { st.upsertRepair(f(it, s)) }; Unit }
+        val r0 = build()
+        val cur = st.repairs.firstOrNull { it.id == recId }
+        DocumentsDialog(listOfNotNull(
+            DocChoice("Teslim alma fişi", "Müşteri", cur?.signIn ?: "", r0.phone, "teslim-alma-${recId.takeLast(6)}.pdf", signTo { r, s -> r.copy(signIn = s) }) {
+                com.cepatolyesi.app.Receipt.repairIntake(shop, r0.copy(signIn = it), vm.receiptTerms) },
+            if (r0.st == 2 || r0.st == 3) DocChoice("Teslim fişi", "Müşteri", cur?.signOut ?: "", r0.phone, "teslim-${recId.takeLast(6)}.pdf", signTo { r, s -> r.copy(signOut = s) }) {
+                com.cepatolyesi.app.Receipt.repairDelivery(shop, r0.copy(signOut = it), vm.featChanged) } else null,
+        )) { showDocs = false }
+    }
     if (showLink) StatusLinkDialog(com.cepatolyesi.app.statusUrl(pub), phone.text, name.trim().split(" ").firstOrNull().orEmpty(), vm.shopTitle) { showLink = false }
     ask?.let { (t, yes, no) -> AskDialog(t, yes, no) }
 }

@@ -73,6 +73,8 @@ data class Repair(
     val changed: List<String> = emptyList(),
     /** Müşteri durum sayfasının kodu (cihazio.com/d/<pub>); tahmin edilemez, eşitlemede sunucuda kayda bağlanır */
     val pub: String = "",
+    /** Müşteri imzaları (teslim alırken / teslim ederken), Receipt.strokes biçiminde */
+    val signIn: String = "", val signOut: String = "",
     /** Alınan ön ödeme; kasaya hemen gelir yazılır, teslimde kalanı tahsil edilir */
     val deposit: Double = 0.0,
     /** Tamir garantisi (ay) ve teslim günü */
@@ -140,6 +142,8 @@ data class Phone(
     val tests: List<DeviceTest> = emptyList(),
     /** Satanın kimlik kartı fotoğrafları (ön ve arka yüz; fotoğraf kimliği, boşsa yok) */
     val idFront: String = "", val idBack: String = "",
+    /** Satanın (alışta) ve alanın (satışta) imzası */
+    val sellerSign: String = "", val buyerSign: String = "",
 ) {
     val profit: Double get() = salePrice - buyPrice
 }
@@ -408,6 +412,7 @@ class Store(var file: File?) {
             if (photos.isNotEmpty()) put("photos", JSONArray(photos))
             if (changed.isNotEmpty()) put("changed", JSONArray(changed))
             if (pub.isNotEmpty()) put("pub", pub)
+            if (signIn.isNotEmpty()) put("signIn", signIn); if (signOut.isNotEmpty()) put("signOut", signOut)
             if (tests.isNotEmpty()) put("tests", JSONArray().apply { tests.forEach { put(it.toJson()) } })
             if (parts.isNotEmpty()) put("parts", JSONArray().apply { parts.forEach { u -> put(JSONObject().put("id", u.stockId).put("name", u.name).put("qty", u.qty).put("cost", u.cost)) } })
             edv?.let { e -> put("edv", JSONObject().apply {
@@ -426,6 +431,7 @@ class Store(var file: File?) {
             put("askPrice", askPrice)
             if (tests.isNotEmpty()) put("tests", JSONArray().apply { tests.forEach { put(it.toJson()) } })
             if (idFront.isNotEmpty()) put("idFront", idFront); if (idBack.isNotEmpty()) put("idBack", idBack)
+            if (sellerSign.isNotEmpty()) put("sellerSign", sellerSign); if (buyerSign.isNotEmpty()) put("buyerSign", buyerSign)
         }
         private fun num(o: JSONObject, k: String) = o.optDouble(k, 0.0).let { if (it.isNaN()) 0.0 else it }
         fun phoneOf(o: JSONObject) = Phone(
@@ -438,6 +444,7 @@ class Store(var file: File?) {
             askPrice = num(o, "askPrice"),
             tests = o.optJSONArray("tests")?.let { a -> (0 until a.length()).mapNotNull { k -> a.optJSONObject(k)?.let { deviceTestOf(it) } } } ?: emptyList(),
             idFront = o.optString("idFront"), idBack = o.optString("idBack"),
+            sellerSign = o.optString("sellerSign"), buyerSign = o.optString("buyerSign"),
         )
         fun StockItem.toJson() = JSONObject().apply {
             put("id", id); put("kind", kind); put("name", name); put("qty", qty); put("cost", cost); put("price", price); put("min", min); put("note", note)
@@ -461,6 +468,7 @@ class Store(var file: File?) {
             stDate = o.optString("stDate"), deposit = o.optDouble("deposit", 0.0).let { if (it.isNaN()) 0.0 else it },
             warranty = o.optInt("warranty"), doneDate = o.optString("doneDate"), by = o.optString("by"),
             photos = o.optJSONArray("photos")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
+            signIn = o.optString("signIn"), signOut = o.optString("signOut"),
             pub = o.optString("pub").takeIf { Regex("^[0-9a-f]{16,32}$").matches(it) } ?: "",
             changed = o.optJSONArray("changed")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() } } ?: emptyList(),
             tests = o.optJSONArray("tests")?.let { a -> (0 until a.length()).mapNotNull { k -> a.optJSONObject(k)?.let { deviceTestOf(it) } } } ?: emptyList(),
