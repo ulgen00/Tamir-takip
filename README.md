@@ -252,4 +252,4 @@ gradle compileKotlinIosArm64        # Linux'ta da iPhone kodunu derler (denetim)
 cd esdeger-test && gradle test       # JSON, tarih, para biçimi, barkod/QR eşdeğerlik testleri
 ```
 
-Mac'te: `ios/iosApp/iosApp.xcodeproj` Xcode ile açılıp iPhone'a yüklenir. Adımlar: `ios/IPHONE-KURULUM.md`. Fiş/Excel için iPhone karşılıkları: `uyum/AndroidText.kt` (satır kaydırma), `AndroidPdf.kt` (yok → sayfa resmi PDF), `JavaZip.kt` (sıkıştırmasız ZIP; `esdeger-test`'te Java'nın ZIP okuyucusuyla denetlenir), `IosUi.kt` (paylaşma menüsü, AirPrint). iPhone simgesi `node branding/uret.mjs` ile üretilir.
+Mac'te: `ios/iosApp/iosApp.xcodeproj` Xcode ile açılıp iPhone'a yüklenir. Adımlar: `ios/IPHONE-KURULUM.md`. Fiş/Excel için iPhone karşılıkları: `uyum/AndroidText.kt` (satır kaydırma), `AndroidPdf.kt` (yok → sayfa resmi PDF), `JavaZip.kt` (sıkıştırmasız ZIP; `esdeger-test`'te Java'nın ZIP okuyucusuyla denetlenir), `IosUi.kt` (paylaşma menüsü, AirPrint), `ui/ScannerIos.kt` (kamerayla barkod okuma: iPhone'un kendi AVFoundation okuyucusu, tam ekran; IMEI, stok barkodu ve sürekli stok sayımı). iPhone simgesi `node branding/uret.mjs` ile üretilir.
