@@ -441,7 +441,7 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
         val cur = st.repairs.firstOrNull { it.id == recId }
         DocumentsDialog(listOfNotNull(
             DocChoice("Teslim alma fişi", "Müşteri", cur?.signIn ?: "", r0.phone, "teslim-alma-${recId.takeLast(6)}.pdf", signTo { r, s -> r.copy(signIn = s) }) {
-                com.cepatolyesi.app.Receipt.repairIntake(shop, r0.copy(signIn = it), vm.receiptTerms) },
+                com.cepatolyesi.app.Receipt.repairIntake(shop, r0.copy(signIn = it), vm.receiptTerms, online = vm.account != null) },
             if (r0.st == 2 || r0.st == 3) DocChoice("Teslim fişi", "Müşteri", cur?.signOut ?: "", r0.phone, "teslim-${recId.takeLast(6)}.pdf", signTo { r, s -> r.copy(signOut = s) }) {
                 com.cepatolyesi.app.Receipt.repairDelivery(shop, r0.copy(signOut = it), vm.featChanged) } else null,
         )) { showDocs = false }

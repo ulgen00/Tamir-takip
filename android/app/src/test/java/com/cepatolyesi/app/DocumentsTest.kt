@@ -57,7 +57,9 @@ class DocumentsTest {
         assertEquals("0,999", Receipt.encode(listOf(listOf(-5f to 1400f))))
         val r = Repair("abc123def456", "2026-11-20", "Ali Yılmaz", "05321234567", "iPhone 13", "Ekran kırık, dokunmatik çalışmıyor", "356789012345678", "", 3500.0, 0.0, 3, null,
             deposit = 1000.0, warranty = 6, doneDate = "2026-11-25", changed = listOf("Ekran", "Batarya"), signIn = sig, signOut = sig)
-        val a = Receipt.repairIntake("Cihazio Teknik", r, Receipt.DEFAULT_TERMS)
+        val a = Receipt.repairIntake("Cihazio Teknik", r, Receipt.DEFAULT_TERMS, online = true)
+        assertTrue(a.rows.any { it.first == "Durum sorgulama" && it.second.startsWith("cihazio.com/takip") })
+        assertTrue(Receipt.repairIntake("X", r, Receipt.DEFAULT_TERMS).rows.none { it.first == "Durum sorgulama" })
         assertEquals("DEF456", a.no); assertEquals("20.11.2026", a.date)
         assertTrue(a.rows.contains("Ön ödeme" to money(1000.0)))
         val d = Receipt.repairDelivery("Cihazio Teknik", r)

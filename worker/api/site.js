@@ -53,16 +53,26 @@ figure{margin:0;flex:0 0 auto;scroll-snap-align:start;text-align:center}figure i
 figcaption{font-size:14px;color:var(--soluk);margin-top:8px}
 .cta{background:var(--ana2);color:#FBF6EE;border-radius:22px;padding:30px;display:flex;gap:20px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .cta h2{color:#FBF6EE}.cta p{margin:0;color:#ecd9c0}.cta .btn{background:#FBF6EE;color:#5E3820}
+.takipLink{margin:14px 0 0;font-size:15px;color:var(--soluk)}.takipLink a{color:var(--ana);font-weight:700}
+.takip{display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:center;background:var(--kart);border:1px solid var(--cizgi);border-radius:22px;padding:28px}
+.takip p{color:var(--soluk);margin:0}.takip label{display:block;font-weight:700;font-size:14px;margin-bottom:10px}
+.takip input{display:block;width:100%;box-sizing:border-box;margin-top:6px;font:inherit;font-size:17px;padding:12px 14px;border-radius:12px;border:1px solid var(--cizgi);background:var(--bg);color:var(--yazi)}
+.takip button{width:100%;margin-top:4px;font:inherit;font-weight:700;font-size:16px;padding:13px;border:0;border-radius:26px;background:var(--ana);color:#FBF6EE;cursor:pointer}
+@media (max-width:760px){.takip{grid-template-columns:1fr;padding:20px}}
 footer{padding:30px 0 40px;color:var(--soluk);font-size:14px;border-top:1px solid var(--cizgi);margin-top:30px}footer .l{display:flex;gap:18px;flex-wrap:wrap;margin-bottom:10px}
 @media (max-width:760px){.hero{grid-template-columns:1fr;padding-top:12px}.hero .tel{width:min(260px,72vw)}header nav{display:none}}
 </style></head><body>
 <div class="w">
-<header>${LOGO}<b>Cihazio</b><nav><a href="#ozellikler">Özellikler</a><a href="#ekranlar">Ekranlar</a>${mail ? `<a href="mailto:${esc(mail)}">İletişim</a>` : ""}</nav></header>
+<header>${LOGO}<b>Cihazio</b><nav><a href="#takip">Tamir takibi</a><a href="#ozellikler">Özellikler</a><a href="#ekranlar">Ekranlar</a>${mail ? `<a href="mailto:${esc(mail)}">İletişim</a>` : ""}</nav></header>
 <div class="hero"><div>
 <h1>Telefon tamir ve alım-satım mağazanızın <span>defteri</span></h1>
 <p>Tamire gelen cihazlar, müşteri bildirimleri, etiketler, cihaz testi, IMEI sorgusu, alım-satım, stok ve kasa. Hepsi telefonunuzda, bütün çalışanlarınızda aynı.</p>
 <div class="btns"><span class="btn a">Yakında Google Play'de</span><a class="btn b" href="#ozellikler">Neler yapabilir?</a></div>
+<p class="takipLink">Cihazınız tamirde mi? <a href="#takip">Durumunu sorgulayın →</a></p>
 </div><div class="tel"><img src="/img/tamir.jpg" width="540" height="960" alt="Cihazio tamir listesi ekranı"></div></div>
+<section id="takip"><div class="takip"><div><h2>Tamir takibi</h2><p>Cihazınızı Cihazio kullanan bir mağazaya bıraktıysanız; fişteki ya da WhatsApp mesajındaki <b>kayıt numarası</b> ve telefon numaranızla tamirin ne durumda olduğunu görün.</p></div>
+<form method="post" action="/takip"><label>Kayıt no<input name="no" placeholder="Örn. K3F9A2" autocomplete="off" autocapitalize="characters" required maxlength="12"></label>
+<label>Telefon numaranız<input name="tel" placeholder="05xx xxx xx xx" inputmode="tel" autocomplete="tel" required maxlength="20"></label><button type="submit">Sorgula</button></form></div></section>
 <section id="ozellikler"><h2>Mağazanın bütün işi tek uygulamada</h2><p class="alt">Kâğıt defter, not uygulaması ve hesap tablosu yerine.</p><div class="grid">${feats}</div></section>
 <section id="ekranlar"><h2>Ekranlar</h2><p class="alt">Açık ve koyu tema, büyük yazılar, tek elle kullanım.</p><div class="shots">${shots}</div></section>
 <section><div class="cta"><div><h2>Mağazanıza uygun mu?</h2><p>Kurulum, deneme ve sorularınız için bize yazın.</p></div>${mail ? `<a class="btn" href="mailto:${esc(mail)}?subject=Cihazio">Bize yazın</a>` : ""}</div></section>

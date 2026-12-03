@@ -327,8 +327,8 @@ fun SettingsScreen(vm: AppViewModel, padding: PaddingValues) {
         Text("Sol üstte ve etiketlerde görünür. Boş bırakılırsa “$DEFAULT_SHOP” yazar.", style = mutStyle)
         OutlinedTextField(vm.shopName, { vm.updateShopName(it.take(40)) }, Modifier.fillMaxWidth(), singleLine = true, colors = fieldColors(),
             placeholder = { Text(DEFAULT_SHOP) }, keyboardOptions = KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Words))
-        // Görünüm ayarları tek satırda: renk paleti, sekmelerin yeri, uygulama simgesi
-        ExpandRow("Uygulama ayarları", "Renk paleti, sekmelerin yeri, uygulama simgesi, özellikler", Icons.Filled.Tune, "uygulama") {
+        // Görünüm ayarları tek satırda: renk paleti, sekmelerin yeri, özellikler
+        ExpandRow("Uygulama ayarları", "Renk paleti, sekmelerin yeri, özellikler", Icons.Filled.Tune, "uygulama") {
             PaletteSection(vm, inline = true)
             Text("Sekmelerin yeri", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -337,8 +337,6 @@ fun SettingsScreen(vm: AppViewModel, padding: PaddingValues) {
             }
             Text("Alt çubukta bir sekmeye basılı tutup sağa sola sürükleyerek sırasını değiştirebilirsiniz; soldan menü de aynı sırayı kullanır.", style = mutStyle, modifier = Modifier.padding(top = 6.dp))
             if (vm.tabOrder.isNotEmpty()) TextButton(onClick = { vm.updateTabOrder(emptyList()) }) { Text("Varsayılan sıraya dön") }
-            // Simge seçimi yalnızca Android'de (masaüstü sürümde AppIcons.COUNT = 0)
-            if (com.cepatolyesi.app.AppIcons.COUNT > 0) AppIconSection(vm, inline = true) { t -> ask = Triple(t, { ask = null }, null) }
             FeatureSection(vm)
             ReceiptSection(vm)
         }
@@ -666,50 +664,6 @@ private fun Option(title: String, desc: String, selected: Boolean, onClick: () -
             if (selected) Pill("Seçili", c.st[2].first, c.st[2].second)
         }
         Text(desc, style = mutStyle)
-    }
-}
-
-/** Uygulama menüsündeki simge (8 seçenek) ve istenen adla ana ekran kısayolu */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun AppIconSection(vm: AppViewModel, inline: Boolean = false, say: (String) -> Unit) {
-    val ctx = LocalContext.current
-    val c = LocalColors.current
-    var sel by remember { mutableStateOf(com.cepatolyesi.app.AppIcons.current(ctx)) }
-    var name by remember { mutableStateOf(vm.shopTitle) }
-    Section("Uygulama simgesi ve adı", com.cepatolyesi.app.AppIcons.NAMES[sel], Icons.Filled.Apps, "simge", inline) {
-        Text("Uygulama menüsünde görünen simge. Değişiklik birkaç saniye içinde görünür; ana ekrana eklediğiniz eski simgeyi bazı telefonlar kaldırabilir.", style = mutStyle)
-        FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            for (n in 0 until com.cepatolyesi.app.AppIcons.COUNT) {
-                val on = n == sel
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier
-                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).border(if (on) 2.dp else 1.dp, if (on) c.acc else c.line, androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
-                    .clickable(onClickLabel = com.cepatolyesi.app.AppIcons.NAMES[n] + " simgesini seç") {
-                        if (n != sel) { com.cepatolyesi.app.AppIcons.select(ctx, n); sel = n; say("Simge “${com.cepatolyesi.app.AppIcons.NAMES[n]}” oldu. Uygulama menüsünde birkaç saniye içinde değişir.") }
-                    }.padding(8.dp)) {
-                    // Telefondaki gibi: 108dp katmanın ortadaki 72dp'si görünür (1,5 kat büyütülür); Cihazio logosunun zemini degrade
-                    val bgCol = androidx.compose.ui.res.colorResource(com.cepatolyesi.app.AppIcons.background(n))
-                    androidx.compose.foundation.layout.Box(Modifier.size(56.dp).clip(androidx.compose.foundation.shape.CircleShape).let {
-                        if (n == 0) it.background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0xFF9A6038), androidx.compose.ui.graphics.Color(0xFF5A341C))))
-                        else it.background(bgCol)
-                    }) {
-                        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.cepatolyesi.app.AppIcons.foreground(n)),
-                            com.cepatolyesi.app.AppIcons.NAMES[n], Modifier.matchParentSize().graphicsLayer { scaleX = 1.5f; scaleY = 1.5f })
-                    }
-                    Text(com.cepatolyesi.app.AppIcons.NAMES[n], style = mutStyle, modifier = Modifier.padding(top = 4.dp))
-                }
-            }
-        }
-        Text("Ana ekranda görünecek ad", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp))
-        Text("Android, uygulama menüsündeki adın uygulamadan değiştirilmesine izin vermez; orada “Cihazio” yazar. Yazdığınız ad ve seçtiğiniz simgeyle ana ekrana kısayol eklenir.", style = mutStyle)
-        OutlinedTextField(name, { name = it.take(30) }, Modifier.fillMaxWidth().padding(top = 6.dp), singleLine = true, colors = fieldColors(),
-            keyboardOptions = KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Words))
-        Button(onClick = {
-            val n = name.trim()
-            if (n.isEmpty()) say("Bir ad yazın.")
-            else if (!com.cepatolyesi.app.AppIcons.pinShortcut(ctx, n, sel)) say("Bu telefonun ana ekranı kısayol eklemeyi desteklemiyor.")
-            else say("Telefon onay isterse “Ekle”ye basın; “$n” simgesi ana ekrana eklenir.")
-        }, modifier = Modifier.padding(top = 8.dp)) { Text("Ana ekrana ekle") }
     }
 }
 

@@ -137,6 +137,10 @@ Geliştirmeye bu uygulama üzerinden devam ediliyor; iPhone için web sürümü 
 - **Raporlar (Özet):** son 6 ayın gelir-gider sütun grafiği, ayın en çok gelen arızaları ve modelleri, çalışanlara göre
   cihaz kaydı (kaydı açan kişi `by`), en çok değişen parçalar, geçen aya göre karşılaştırma, çalışanlara göre teslim
   edilen iş / ciro / kâr.
+- **Sitede tamir takibi:** `https://cihazio.com/takip` (ana sayfada "Tamir takibi" bölümü) müşteriden kayıt numarasını
+  (fiş, etiket ve WhatsApp mesajındaki 6 hane) ve kayıttaki telefon numarasını ister; ikisi tutarsa durum sayfası açılır
+  (durum bağlantısı varsa `/d/<kod>`'a yönlendirir). Aynı IP'den 10 dakikada 15'ten fazla deneme engellenir. Hesabı açık
+  işletmelerin teslim alma fişinde "Durum sorgulama: cihazio.com/takip" satırı çıkar.
 - **Müşteri durum sayfası:** her tamir kaydının tahmin edilemez bir kodu (`pub`) vardır; eşitlenince
   `https://cihazio.com/d/<kod>` müşterinin ilk adını, cihazı, durumu, ücreti, değişen parçaları ve garantiyi gösterir
   (telefon, IMEI, kilit, soyad gösterilmez). "Teslim alındı" ve "Fiyat teklifi" WhatsApp mesajlarına bağlantı eklenir;
@@ -180,10 +184,8 @@ Geliştirmeye bu uygulama üzerinden devam ediliyor; iPhone için web sürümü 
   veritabanı), 15 hane olunca e-Devlet kaydı (Worker üzerinden, `X-Cep-Atolyesi: android` başlığıyla).
 - Barkod: CameraX + Google ML Kit (model uygulamanın içinde), kamera ve galeriden fotoğraf.
 - Kayıtlar telefonda tek bir JSON dosyasında; biçim web sürümüyle aynı. Ayarlar > Yedekleme ile dışa/içe aktarılır.
-- Uygulama simgesi (Ayarlar > Uygulama ayarları > Uygulama simgesi ve adı; aynı satırda renk paleti ve sekmelerin yeri): uygulama menüsündeki simge 8 seçenekten biri olur (manifest'te
-  `Simge0`..`Simge7` takma adları; seçilen açılır, diğerleri kapanır, `AppIcons.kt`). Android uygulama menüsündeki adın
-  uygulamadan değiştirilmesine izin vermediği için istenen ad, seçili simgeyle ana ekrana eklenen kısayolda kullanılır.
-  Simge çizimleri Material Icons (Apache-2.0).
+- Uygulama simgesi sabittir (Cihazio logosu); simge/ad seçimi 7.1'de kaldırıldı. Eski sürümde başka simge seçenler için
+  manifest'teki `Simge1`..`Simge7` takma adları duruyor (hepsi logoyu gösterir) ve açılışta `AppIcons.resetToDefault` `Simge0`'ı geri açar.
 - Google Drive yedeklemesi 4.4'te kaldırıldı (kayıtlar artık online sistemde); eski sürümden kalan günlük görev ilk
   açılışta iptal edilir. Telefona yedek dosyası kaydetme (Ayarlar > Yedekleme) duruyor.
 - Etiket yazdırma: ağdaki termal etiket yazıcısına (ham TCP 9100; TSPL, ZPL ya da EPL dili Ayarlar'dan seçilir) cihaz formundaki

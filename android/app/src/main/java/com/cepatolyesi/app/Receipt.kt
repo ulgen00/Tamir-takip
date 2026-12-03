@@ -30,7 +30,8 @@ object Receipt {
 
     private fun recNo(id: String) = id.takeLast(6).uppercase()
 
-    fun repairIntake(shop: String, r: Repair, terms: String, showChanged: Boolean = true) = Doc(
+    /** online: işletme hesabı açık (kayıt sunucuda) → müşteri cihazio.com/takip'ten kayıt no + telefonla sorgulayabilir */
+    fun repairIntake(shop: String, r: Repair, terms: String, online: Boolean = false) = Doc(
         "Teslim alma fişi", shop, recNo(r.id), dfmt(r.date),
         listOfNotNull(
             "Müşteri" to r.name, "Telefon" to fmtPhone(r.phone), "Cihaz" to r.model,
@@ -38,6 +39,7 @@ object Receipt {
             "Arıza" to r.issue,
             if (r.price > 0) "Tahmini ücret" to money(r.price) else null,
             if (r.deposit > 0) "Ön ödeme" to money(r.deposit) else null,
+            if (online && r.phone.isNotBlank()) "Durum sorgulama" to "cihazio.com/takip (kayıt no + telefon numaranız)" else null,
         ).filter { it.second.isNotBlank() },
         terms, listOf("Teslim eden (müşteri)" to r.signIn),
     )

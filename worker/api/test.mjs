@@ -369,6 +369,34 @@ if (process.env.ESKI_SEMA) {
   ok("müşteri cihaz durumu sayfası");
 }
 
+// Sitede tamir takibi: kayıt no (son 6 hane) + telefon ile sorgu
+{
+  const post = (no, tel, ip = "1.1.1.1") => worker.fetch(new Request("https://cihazio.com/takip", { method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", "CF-Connecting-IP": ip }, body: new URLSearchParams({ no, tel }) }), env);
+  let res = await worker.fetch(new Request("https://cihazio.com/takip"), env);
+  assert.equal(res.status, 200); assert.match(await res.text(), /name="no"/);
+  assert.match(await (await worker.fetch(new Request("https://cihazio.com/"), env)).text(), /id="takip"[\s\S]*action="\/takip"/);
+  const t = (await call("POST", "/api/login", { email: "durum@ornek.com", password: "123456" })).body.token;
+  const rec = { id: "mk1x9zq3ab7k2p", date: "2026-12-01", name: "Mehmet Kaya", phone: "0 (544) 111 22 33", model: "Redmi Note 12", issue: "Şarj olmuyor", price: 900, st: 2 };
+  await call("POST", "/api/sync", { since: 0, changes: [{ c: "repairs", i: rec.id, d: JSON.stringify(rec) }] }, t);
+  res = await post("ab7k2p", "+90 544 111 2233");
+  assert.equal(res.status, 200); let html = await res.text();
+  for (const s of ["Merhaba Mehmet", "Redmi Note 12", "Durum Telekom", "Hazır"]) assert.ok(html.includes(s), s);
+  for (const s of ["Kaya", "544"]) assert.ok(!html.includes(s), "gizli: " + s);
+  assert.equal((await post("AB7K2P", "05441112299")).status, 404);   // telefon tutmuyor
+  assert.equal((await post("ZZZZZZ", "05441112233")).status, 404);   // numara yok
+  assert.equal((await post("ab", "0544")).status, 400);
+  // Durum bağlantısı varsa ona yönlendirilir
+  const pub = "fedcba9876543210fedc";
+  await call("POST", "/api/sync", { since: 0, changes: [{ c: "repairs", i: rec.id, d: JSON.stringify({ ...rec, pub }) }] }, t);
+  res = await post("AB7K2P", "05441112233");
+  assert.equal(res.status, 303); assert.equal(res.headers.get("Location"), "/d/" + pub);
+  // Çok deneme engellenir
+  let last; for (let i = 0; i < 16; i++) last = await post("QQQQQQ", "05441112233", "9.9.9.9");
+  assert.equal(last.status, 429);
+  ok("sitede tamir takibi");
+}
+
 // Mail gönderilemezse kayıt hata verir (gerçek ortamda anahtar yoksa)
 const env2 = { DB: fakeD1() };
 const r2 = await worker.fetch(new Request("https://x.test/api/register", { method: "POST", body: JSON.stringify({ shopName: "A", email: "a@ornek.com", password: "123456" }) }), env2);

@@ -17,12 +17,26 @@ ol{list-style:none;margin:14px 0 0;padding:0}li{display:flex;gap:12px;align-item
 li i{flex:0 0 22px;height:22px;border-radius:50%;border:2px solid var(--cizgi);margin-top:1px}li.ok{color:var(--yazi)}li.ok i{background:var(--ok);border-color:var(--ok)}
 li.simdi{color:var(--yazi);font-weight:700}li.simdi i{border-color:var(--ana);background:radial-gradient(circle,var(--ana) 40%,transparent 45%)}
 .satir{display:flex;justify-content:space-between;padding:4px 0}.satir b{font-size:17px}.kalan b{color:var(--ana);font-size:20px}
+label{display:block;margin:10px 0 6px}input{width:100%;font:inherit;font-size:18px;padding:12px 14px;border-radius:12px;border:1px solid var(--cizgi);background:var(--bg);color:var(--yazi)}
+button{margin-top:16px;width:100%;font:inherit;font-weight:700;font-size:17px;padding:13px;border:0;border-radius:26px;background:var(--ana);color:#FBF6EE;cursor:pointer}
 footer{margin-top:22px;font-size:13px;color:var(--soluk);text-align:center}a{color:var(--ana)}`;
 
 const page = (title, inner, status = 200) => new Response(`<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>${esc(title)}</title><style>${STYLE}</style></head><body><main>${inner}
 <footer><a href="https://cihazio.com">Cihazio</a> ile takip ediliyor</footer></main></body></html>`,
   { status, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
+
+/** Tamir takibi: kayıt numarası + telefonla sorgulama formu (cihazio.com/takip) */
+export function trackForm(msg = "", no = "", tel = "", status = 200) {
+  return page("Tamir takibi – Cihazio", `<div class="ust"><a href="/">Cihazio</a></div><h1>Tamir takibi</h1>
+<p class="not">Cihazınızı bıraktığınız mağazanın verdiği fişteki ya da WhatsApp mesajındaki <b>kayıt numarasını</b> ve kayıtta yazan telefon numaranızı girin.</p>
+<form method="post" action="/takip" class="kart">
+${msg ? `<p style="color:var(--uyari);margin:0 0 10px"><b>${esc(msg)}</b></p>` : ""}
+<label for="no"><b>Kayıt no</b></label><input id="no" name="no" value="${esc(no)}" placeholder="Örn. K3F9A2" autocomplete="off" autocapitalize="characters" required maxlength="12">
+<label for="tel"><b>Telefon numaranız</b></label><input id="tel" name="tel" value="${esc(tel)}" placeholder="05xx xxx xx xx" inputmode="tel" autocomplete="tel" required maxlength="20">
+<button type="submit">Sorgula</button></form>
+<p class="not" style="margin-top:14px">Bilgileriniz yalnızca bu sorgu için kullanılır. Telefon numaranız, IMEI ve ekran kilidi gibi bilgiler sayfada gösterilmez.</p>`, status);
+}
 
 export function statusGone() {
   return page("Kayıt bulunamadı", `<h1>Kayıt bulunamadı</h1><div class="kart"><p>Bu bağlantıya ait cihaz kaydı bulunamadı ya da kaldırıldı. Bilgi için mağazayı arayın.</p></div>`, 404);

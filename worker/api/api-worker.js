@@ -9,7 +9,7 @@
 
 import { testPage, testGone } from "./test-sayfasi.js";
 import { sitePage, siteImage } from "./site.js";
-import { statusHtml, statusGone } from "./durum-sayfasi.js";
+import { statusHtml, statusGone, trackForm } from "./durum-sayfasi.js";
 
 const ITER = 100000;                       // PBKDF2 tur sayısı (Workers'ın izin verdiği en yüksek değer)
 const SESSION_DAYS = 90;
@@ -755,6 +755,40 @@ async function statusPage(env, token) {
   return statusHtml(br && br !== "Merkez" ? `${shopName} – ${br}` : shopName, r);
 }
 
+// Tamir takibi: kayıt no (kaydın son 6 hanesi) + telefon. Aynı IP'den kısa sürede çok deneme engellenir (sunucu örneği başına, yaklaşık).
+const trackTries = new Map();
+function trackLimited(ip) {
+  const now = Date.now(), t = (trackTries.get(ip) || []).filter((x) => now - x < 10 * 60e3);
+  t.push(now); trackTries.set(ip, t);
+  if (trackTries.size > 5000) trackTries.clear();
+  return t.length > 15;
+}
+async function trackLookup(env, req) {
+  const f = await req.formData().catch(() => null);
+  const no = String(f?.get("no") || "").trim().toUpperCase().replace(/[^0-9A-Z]/g, "");
+  const telRaw = String(f?.get("tel") || "").trim();
+  const tel = telRaw.replace(/\D/g, "").slice(-10);
+  if (no.length < 4 || no.length > 12 || tel.length < 10) return trackForm("Kayıt numarasını ve telefon numaranızı eksiksiz yazın.", no, telRaw, 400);
+  if (trackLimited(req.headers.get("CF-Connecting-IP") || "?")) return trackForm("Çok fazla deneme yapıldı. Lütfen biraz sonra tekrar deneyin.", no, telRaw, 429);
+  const { results } = await env.DB.prepare("SELECT shop_id, branch, id, data FROM records WHERE coll = 'repairs' AND deleted = 0 AND id LIKE ? LIMIT 50")
+    .bind("%" + no.toLowerCase()).all();
+  let best = null;
+  for (const row of results) {
+    if (!row.id.toUpperCase().endsWith(no)) continue;
+    let r; try { r = JSON.parse(row.data); } catch { continue; }
+    if (String(r.phone || "").replace(/\D/g, "").slice(-10) !== tel) continue;
+    if (!best || String(r.date || "") > String(best.r.date || "")) best = { row, r };
+  }
+  if (!best) return trackForm("Bu kayıt numarası ve telefonla eşleşen cihaz bulunamadı. Numaraları kontrol edin ya da mağazayı arayın.", no, telRaw, 404);
+  if (typeof best.r.pub === "string" && /^[0-9a-f]{16,32}$/.test(best.r.pub)) {
+    const l = await env.DB.prepare("SELECT token FROM links WHERE token = ? AND shop_id = ? AND id = ?").bind(best.r.pub, best.row.shop_id, best.row.id).first();
+    if (l) return new Response(null, { status: 303, headers: { Location: "/d/" + best.r.pub } });
+  }
+  const br = (await env.DB.prepare("SELECT name FROM branches WHERE shop_id = ? AND id = ?").bind(best.row.shop_id, best.row.branch).first())?.name;
+  const shopName = await shopNameOf(env, best.row.shop_id);
+  return statusHtml(br && br !== "Merkez" ? `${shopName} – ${br}` : shopName, best.r);
+}
+
 export default {
   async fetch(req, env) {
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
@@ -767,6 +801,8 @@ export default {
       const im = p.match(/^\/img\/([a-z]+)\.jpg$/);
       if (im && req.method === "GET") return siteImage(im[1]) || fail("Bulunamadı.", 404);
       if (p === "/api/health") return json({ ok: true });
+      if (p === "/takip" && req.method === "GET") return trackForm();
+      if (p === "/takip" && req.method === "POST") return trackLookup(env, req);
       if ((p === "/gizlilik" || p === "/privacy") && req.method === "GET") return privacyPage(env);
       if ((p === "/hesap-sil" || p === "/delete-account") && req.method === "GET") return deletePage();
       // Cihaz testi sayfası ve sonucu (giriş gerekmez; 2 saat geçerli kodla)

@@ -67,7 +67,7 @@ class PaletteTest {
         rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Ayarlar").performClick()
         // Kapalıyken paletler görünmez; renk paleti "Uygulama ayarları" satırının içinde
         rule.onNodeWithText("Okyanus").assertDoesNotExist()
-        rule.onNodeWithText("Renk paleti, sekmelerin yeri, uygulama simgesi, özellikler").assertExists()
+        rule.onNodeWithText("Renk paleti, sekmelerin yeri, özellikler").assertExists()
         captureScreenRoboImage("build/ekranlar/49-ayarlar-kapali.png")
         rule.onNodeWithText("Uygulama ayarları").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithText("Renk paleti").assertExists()
