@@ -12,6 +12,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import com.cepatolyesi.app.IosUi
 import com.cepatolyesi.app.imeiFromAll
 import kotlinx.cinterop.ObjCAction
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.withContext
+import platform.Vision.VNBarcodeObservation
+import platform.Vision.VNDetectBarcodesRequest
+import platform.Vision.VNImageRequestHandler
 import kotlinx.cinterop.useContents
 import platform.AVFoundation.AVAuthorizationStatusAuthorized
 import platform.AVFoundation.AVAuthorizationStatusNotDetermined
@@ -65,8 +71,15 @@ import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_global_queue
 import platform.darwin.dispatch_get_main_queue
 
-/** Fotoğraftaki barkodlar: iPhone'da fotoğraf seçimi henüz yok */
-suspend fun scanPhoto(ctx: Context, uri: Uri): List<String>? = emptyList()
+/** Fotoğraftaki barkodlar (iPhone'un Vision okuyucusu); fotoğraf açılamazsa null */
+suspend fun scanPhoto(ctx: Context, uri: Uri): List<String>? = withContext(Dispatchers.IO) {
+    runCatching {
+        val url = NSURL.fileURLWithPath(uri.path ?: return@runCatching null)
+        val req = VNDetectBarcodesRequest()
+        val ok = VNImageRequestHandler(uRL = url, options = emptyMap<Any?, Any>()).performRequests(listOf(req), null)
+        if (!ok) null else req.results.orEmpty().mapNotNull { (it as? VNBarcodeObservation)?.payloadStringValue }
+    }.getOrNull()
+}
 
 /** Kamera: IMEI barkodu görülünce onImei çağrılır ve kapanır (Android'deki ScannerDialog) */
 @Composable

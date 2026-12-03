@@ -25,9 +25,9 @@ Gerekenler: Xcode (App Store'dan, ücretsiz), Apple hesabı (ücretsiz), iPhone 
 ## Bilinmesi gerekenler
 - Ücretsiz Apple hesabıyla yüklenen uygulama **7 gün** çalışır; sonra iPhone'u takıp ▶'ye yeniden basmak yeterlidir (kayıtlar silinmez, sunucuda da durur).
 - Yıllık 99 $'lık Apple Developer hesabıyla TestFlight üzerinden 1 yıllık, kablosuz kurulum ve çalışanlara dağıtım yapılabilir.
-- Sürüm 7.3 (Android'deki 7.3 ile aynı özellikler). Çalışanlar: giriş ve eşitleme, tamir / alım-satım / stok / kasa / cari hesap, dış servis ve teknisyenler, fiyat listesi, hatırlatmalar, raporlar, kamerayla barkod okuma (IMEI, stok barkodu, stok sayımı; fener düğmesiyle), e-Devlet sorgusu, etiket tasarımı ve Wi-Fi etiket yazıcısı, WhatsApp mesajları, teslim fişi ve alış/satış belgesi (imzalı PDF; iPhone'un paylaşma menüsüyle WhatsApp'a gönderme, AirPrint ile yazdırma), Excel dosyası, durum bağlantısı (QR), mağazalar ve çalışanlar.
+- Sürüm 7.3 (Android'deki 7.3 ile aynı özellikler). Çalışanlar: giriş ve eşitleme, tamir / alım-satım / stok / kasa / cari hesap, dış servis ve teknisyenler, fiyat listesi, hatırlatmalar, raporlar, kamerayla barkod okuma (IMEI, stok barkodu, stok sayımı; fener düğmesiyle), galerideki fotoğraftan IMEI okuma, cihaz fotoğrafı çekme ve galeriden seçme, e-Devlet sorgusu, etiket tasarımı ve Wi-Fi etiket yazıcısı, WhatsApp mesajları, teslim fişi ve alış/satış belgesi (imzalı PDF; iPhone'un paylaşma menüsüyle WhatsApp'a gönderme, AirPrint ile yazdırma), Excel dosyası, durum bağlantısı (QR), mağazalar ve çalışanlar.
 - İlk barkod okumada iPhone kamera izni sorar: **İzin Ver** deyin. Yanlışlıkla reddedildiyse okuyucudaki **Ayarlar** düğmesi veya Ayarlar › Cihazio › Kamera.
-- Henüz yok, sonraki sürümde eklenecek: galeriden fotoğraftaki barkodu okuma, kamerayla fotoğraf çekme ve galeriden seçme, rehberden kişi seçme, yedek dosyasını kaydetme/açma.
+- Henüz yok, sonraki sürümde eklenecek: kimliği kamerayla otomatik çekme, rehberden kişi seçme, yedek dosyasını kaydetme/açma.
 - Fişler iPhone'da sayfa resmi olarak PDF'e gömülür (yazdırması ve okunması aynıdır, yalnızca yazı seçilemez).
 
 ## Sorun olursa

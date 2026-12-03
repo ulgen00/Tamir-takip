@@ -1,4 +1,4 @@
-// iPhone: fotoğraflar galeriden seçilir (kamera ile çekme ayrıca eklenecek) (telefonda çekilenler eşitlemeyle gelir)
+// iPhone: kamerayla çekme (UIImagePickerController) ve galeriden seçme (PHPicker), IosPickers.kt
 package com.cepatolyesi.app.ui
 
 import android.graphics.Bitmap
@@ -33,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,9 +55,11 @@ fun PhotoStrip(vm: AppViewModel, ids: List<String>, enabled: Boolean, onChange: 
     val c = LocalColors.current
     var viewing by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf("") }
+    // Pencere kapanınca dönen sonuç, o sırada güncel olan listeye eklenir
+    val currentIds by rememberUpdatedState(ids)
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(6)) { uris ->
         val added = uris.mapNotNull { vm.photos.add(ctx, it) }
-        if (added.isNotEmpty()) onChange(ids + added) else if (uris.isNotEmpty()) error = "Fotoğraf okunamadı."
+        if (added.isNotEmpty()) onChange(currentIds + added) else if (uris.isNotEmpty()) error = "Fotoğraf okunamadı."
     }
     Column(Modifier.fillMaxWidth()) {
         Label("Fotoğraflar")
@@ -64,11 +67,17 @@ fun PhotoStrip(vm: AppViewModel, ids: List<String>, enabled: Boolean, onChange: 
             ids.forEach { id -> Thumb(vm, id) { viewing = id } }
         }
         if (enabled) Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = {
+                error = ""
+                com.cepatolyesi.app.IosPickers.takePhoto { u ->
+                    if (u != null) vm.photos.add(ctx, u)?.let { onChange(currentIds + it) } ?: run { error = "Fotoğraf okunamadı." }
+                }
+            }) { Icon(Icons.Filled.AddAPhoto, null, Modifier.padding(end = 6.dp)); Text("Fotoğraf çek") }
             OutlinedButton(onClick = { error = ""; runCatching { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } }) {
-                Icon(Icons.Filled.PhotoLibrary, null, Modifier.padding(end = 6.dp)); Text("Fotoğraf ekle")
+                Icon(Icons.Filled.PhotoLibrary, null, Modifier.padding(end = 6.dp)); Text("Galeriden")
             }
         }
-        if (ids.isEmpty()) Text("Teslim alırken cihazın çizik, kırık gibi durumunu fotoğraflayıp ekleyin (telefondan çekilenler de burada görünür).", style = mutStyle)
+        if (ids.isEmpty()) Text("Teslim alırken cihazın çizik, kırık gibi durumunu fotoğraflayın.", style = mutStyle)
         if (error.isNotEmpty()) Text(error, color = c.out)
     }
     viewing?.let { id ->
