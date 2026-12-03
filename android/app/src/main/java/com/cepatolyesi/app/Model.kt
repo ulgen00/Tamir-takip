@@ -205,7 +205,7 @@ const val CARI_PAY = "odeme"
 fun cariTxId(moveId: String) = "cari-$moveId"
 
 /** Müşteri durum sayfası kodu: 20 haneli rastgele (tahmin edilemez) */
-fun newPub(): String = java.security.SecureRandom().let { r -> ByteArray(10).also(r::nextBytes) }.joinToString("") { "%02x".format(it) }
+fun newPub(): String = java.security.SecureRandom().let { r -> ByteArray(10).also(r::nextBytes) }.joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
 
 fun uid(): String = java.lang.Long.toString(System.currentTimeMillis(), 36) + java.lang.Long.toString((Math.random() * 1679616).toLong(), 36)
 fun today(): String = LocalDate.now().toString()

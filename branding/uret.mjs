@@ -1,4 +1,4 @@
-// Cihazio marka görsellerini cihazio-logo.svg'den üretir: Play Store simgesi (512), öne çıkan grafik (1024x500).
+// Cihazio marka görsellerini cihazio-logo.svg'den üretir: Play Store simgesi (512), öne çıkan grafik (1024x500), iPhone simgesi (1024).
 // Kullanım: node branding/uret.mjs   (depo kökünden; Playwright gerekir)
 import { chromium } from '/opt/node-tools/node_modules/playwright/index.mjs';
 import { readFileSync } from 'node:fs';
@@ -12,6 +12,8 @@ async function shot(html, w, h, out) {
   await p.screenshot({ path: dir + '../' + out, omitBackground: false }); await p.close();
 }
 await shot(inline(512, 'style="display:block"'), 512, 512, 'play-store/simge-512.png');
+// iPhone simgesi: 1024 kare, köşesiz ve saydamsız (köşeleri iPhone kendisi yuvarlar)
+await shot(inline(1024, 'style="display:block"'), 1024, 1024, 'ios/iosApp/iosApp/Assets.xcassets/AppIcon.appiconset/simge-1024.png');
 await shot(`<div style="width:1024px;height:500px;background:linear-gradient(135deg,#8E5832,#5A341C);display:flex;align-items:center;gap:56px;padding:0 80px;box-sizing:border-box;font-family:Inter,system-ui,sans-serif">
   <div style="border-radius:58px;overflow:hidden;box-shadow:0 22px 50px rgba(30,15,5,.45);flex:0 0 auto">${inline(240, 'style="display:block"')}</div>
   <div style="color:#FBF6EE"><div style="font-size:84px;font-weight:800;letter-spacing:-2px;line-height:1">Cihazio</div>

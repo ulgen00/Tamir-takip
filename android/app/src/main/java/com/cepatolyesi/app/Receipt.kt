@@ -174,7 +174,7 @@ object Receipt {
         obj { w("<< /Type /XObject /Subtype /Image /Width ${W * 2} /Height ${H * 2} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.size} >>\nstream\n"); out.write(jpg); w("\nendstream") }
         obj { w("<< /Length ${content.length} >>\nstream\n$content\nendstream") }
         val xref = out.size()
-        w("xref\n0 ${offs.size + 1}\n0000000000 65535 f \n"); offs.forEach { w("%010d 00000 n \n".format(it)) }
+        w("xref\n0 ${offs.size + 1}\n0000000000 65535 f \n"); offs.forEach { w(it.toString().padStart(10, '0') + " 00000 n \n") }
         w("trailer\n<< /Size ${offs.size + 1} /Root 1 0 R >>\nstartxref\n$xref\n%%EOF\n")
         return out.toByteArray()
     }
@@ -192,20 +192,5 @@ object Receipt {
             if (runCatching { ctx.startActivity(i) }.isSuccess) return
         }
         runCatching { ctx.startActivity(Intent.createChooser(base, "Gönder")) }
-    }
-
-    /** Android yazdırma ekranı (yazıcı ya da "PDF olarak kaydet") */
-    fun print(ctx: Context, f: File, name: String) {
-        val pm = ctx.getSystemService(Context.PRINT_SERVICE) as? android.print.PrintManager ?: return
-        pm.print(name, object : android.print.PrintDocumentAdapter() {
-            override fun onLayout(o: android.print.PrintAttributes?, n: android.print.PrintAttributes?, c: android.os.CancellationSignal?,
-                                  cb: LayoutResultCallback, extras: android.os.Bundle?) {
-                cb.onLayoutFinished(android.print.PrintDocumentInfo.Builder(name).setContentType(android.print.PrintDocumentInfo.CONTENT_TYPE_DOCUMENT).setPageCount(1).build(), true)
-            }
-            override fun onWrite(pages: Array<out android.print.PageRange>?, dest: android.os.ParcelFileDescriptor, c: android.os.CancellationSignal?, cb: WriteResultCallback) {
-                runCatching { f.inputStream().use { i -> java.io.FileOutputStream(dest.fileDescriptor).use { o -> i.copyTo(o) } } }
-                    .onSuccess { cb.onWriteFinished(arrayOf(android.print.PageRange.ALL_PAGES)) }.onFailure { cb.onWriteFailed(it.message) }
-            }
-        }, null)
     }
 }

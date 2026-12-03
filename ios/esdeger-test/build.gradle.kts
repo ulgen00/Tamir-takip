@@ -8,8 +8,16 @@ val kopya by tasks.registering(Sync::class) {
     into(gen)
     filter { it.replace("package org.json", "package esdeger.json").replace(Regex("""(?<![\w.])java\.(time|util|text|io|net|lang)\b"""), "esdeger.java.$1").replace("com.google.zxing", "esdeger.zxing") }
 }
+// ZIP yazıcı JVM'in kendi java.io'su ile derlenir (yalnızca paket adı değişir), çıktısı Java'nın ZIP okuyucusuyla denetlenir
+val zipGen = layout.buildDirectory.dir("uyum-zip")
+val zipKopya by tasks.registering(Sync::class) {
+    from("../src/iosMain/kotlin/uyum") { include("JavaZip.kt") }
+    into(zipGen)
+    filter { it.replace("package java.util.zip", "package esdeger.zip") }
+}
 sourceSets["main"].kotlin.srcDir(gen)
-tasks.named("compileKotlin") { dependsOn(kopya) }
+sourceSets["main"].kotlin.srcDir(zipGen)
+tasks.named("compileKotlin") { dependsOn(kopya, zipKopya) }
 
 // Android'in gerçek org.json'u (Robolectric'in Android kütüphanesinden)
 val androidAll = fileTree(System.getProperty("user.home") + "/.m2/repository/org/robolectric/android-all-instrumented") { include("**/android-all-instrumented-14-*.jar") }

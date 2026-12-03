@@ -25,8 +25,9 @@ Gerekenler: Xcode (App Store'dan, ücretsiz), Apple hesabı (ücretsiz), iPhone 
 ## Bilinmesi gerekenler
 - Ücretsiz Apple hesabıyla yüklenen uygulama **7 gün** çalışır; sonra iPhone'u takıp ▶'ye yeniden basmak yeterlidir (kayıtlar silinmez, sunucuda da durur).
 - Yıllık 99 $'lık Apple Developer hesabıyla TestFlight üzerinden 1 yıllık, kablosuz kurulum ve çalışanlara dağıtım yapılabilir.
-- Bu ilk sürümde şunlar henüz yok, sonraki sürümde eklenecek: kamerayla barkod okuma, kamerayla fotoğraf çekme ve galeriden seçme, rehberden kişi seçme, yedek dosyasını kaydetme/açma. IMEI yazılabilir ya da kopyalanıp “Yapıştır” ile eklenebilir.
-- Giriş, eşitleme, tamir/alım-satım/stok/kasa, özetler, e-Devlet sorgusu, etiket tasarımı ve Wi-Fi etiket yazıcısı, WhatsApp bildirimi, mağazalar ve çalışanlar çalışır.
+- Sürüm 7.3 (Android'deki 7.3 ile aynı özellikler). Çalışanlar: giriş ve eşitleme, tamir / alım-satım / stok / kasa / cari hesap, dış servis ve teknisyenler, fiyat listesi, hatırlatmalar, raporlar, e-Devlet sorgusu, etiket tasarımı ve Wi-Fi etiket yazıcısı, WhatsApp mesajları, teslim fişi ve alış/satış belgesi (imzalı PDF; iPhone'un paylaşma menüsüyle WhatsApp'a gönderme, AirPrint ile yazdırma), Excel dosyası, durum bağlantısı (QR), mağazalar ve çalışanlar.
+- Henüz yok, sonraki sürümde eklenecek: kamerayla barkod okuma (IMEI ve stok barkodu elle yazılır; IMEI kopyalanıp “Yapıştır” ile de eklenir), kamerayla fotoğraf çekme ve galeriden seçme, rehberden kişi seçme, yedek dosyasını kaydetme/açma.
+- Fişler iPhone'da sayfa resmi olarak PDF'e gömülür (yazdırması ve okunması aynıdır, yalnızca yazı seçilemez).
 
 ## Sorun olursa
 Xcode'un altındaki hata penceresindeki ilk kırmızı satırın ekran görüntüsünü gönderin.

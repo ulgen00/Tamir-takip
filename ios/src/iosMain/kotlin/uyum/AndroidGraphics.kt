@@ -49,6 +49,7 @@ object BitmapFactory {
 }
 
 object Color {
+    fun rgb(r: Int, g: Int, b: Int) = (0xFF shl 24) or ((r and 0xFF) shl 16) or ((g and 0xFF) shl 8) or (b and 0xFF)
     const val BLACK = 0xFF000000.toInt(); const val WHITE = 0xFFFFFFFF.toInt(); const val TRANSPARENT = 0
     fun red(c: Int) = (c shr 16) and 0xFF
     fun green(c: Int) = (c shr 8) and 0xFF
@@ -67,9 +68,15 @@ class Typeface private constructor(val bold: Boolean) {
     }
 }
 
-class Paint() {
+open class Paint() {
+    companion object { const val ANTI_ALIAS_FLAG = 1 }
     enum class Cap { BUTT, ROUND, SQUARE }
+    enum class Join { MITER, ROUND, BEVEL }
+    enum class Align { LEFT, CENTER, RIGHT }
     enum class Style { FILL, STROKE, FILL_AND_STROKE }
+    var textAlign = Align.LEFT
+    var strokeJoin = Join.MITER
+    constructor(flags: Int) : this() { isAntiAlias = flags and ANTI_ALIAS_FLAG != 0 }
     var color: Int = Color.BLACK
     var textSize: Float = 12f
     var isAntiAlias = false
@@ -77,12 +84,13 @@ class Paint() {
     var strokeWidth = 0f
     var strokeCap = Cap.BUTT
     var style = Style.FILL
-    constructor(o: Paint) : this() { color = o.color; textSize = o.textSize; isAntiAlias = o.isAntiAlias; typeface = o.typeface; strokeWidth = o.strokeWidth; strokeCap = o.strokeCap; style = o.style }
+    constructor(o: Paint) : this() { color = o.color; textSize = o.textSize; isAntiAlias = o.isAntiAlias; typeface = o.typeface; strokeWidth = o.strokeWidth; strokeCap = o.strokeCap; style = o.style; textAlign = o.textAlign; strokeJoin = o.strokeJoin }
 
     internal fun font(): Font = Font(Typeface.sk[typeface?.bold == true], textSize).apply { edging = if (isAntiAlias) FontEdging.ANTI_ALIAS else FontEdging.ALIAS }
     internal fun sk(): org.jetbrains.skia.Paint = org.jetbrains.skia.Paint().also {
         it.color = color; it.isAntiAlias = isAntiAlias; it.strokeWidth = strokeWidth
         it.strokeCap = when (strokeCap) { Cap.ROUND -> PaintStrokeCap.ROUND; Cap.SQUARE -> PaintStrokeCap.SQUARE; else -> PaintStrokeCap.BUTT }
+        it.strokeJoin = when (strokeJoin) { Join.ROUND -> org.jetbrains.skia.PaintStrokeJoin.ROUND; Join.BEVEL -> org.jetbrains.skia.PaintStrokeJoin.BEVEL; else -> org.jetbrains.skia.PaintStrokeJoin.MITER }
         it.mode = when (style) { Style.STROKE -> PaintMode.STROKE; Style.FILL_AND_STROKE -> PaintMode.STROKE_AND_FILL; else -> PaintMode.FILL }
     }
     fun measureText(s: String): Float = if (s.isEmpty()) 0f else font().measureTextWidth(s)
@@ -97,13 +105,28 @@ class Paint() {
     }
 }
 
+/** Çizgi yolu (imzalar) */
+class Path {
+    internal val sk = org.jetbrains.skia.Path()
+    fun moveTo(x: Float, y: Float) { sk.moveTo(x, y) }
+    fun lineTo(x: Float, y: Float) { sk.lineTo(x, y) }
+}
+
 class Canvas(private val bmp: Bitmap) {
     private val c = org.jetbrains.skia.Canvas(bmp.sk)
+    fun save(): Int = c.save()
+    fun restore() { c.restore() }
+    fun translate(x: Float, y: Float) { c.translate(x, y) }
+    fun scale(x: Float, y: Float) { c.scale(x, y) }
+    fun drawPath(p: Path, paint: Paint) { c.drawPath(p.sk, paint.sk()) }
     fun drawColor(color: Int) { c.clear(color) }
     fun drawRect(l: Float, t: Float, r: Float, b: Float, p: Paint) { c.drawRect(Rect.makeLTRB(l, t, r, b), p.sk()) }
     fun drawCircle(cx: Float, cy: Float, r: Float, p: Paint) { c.drawCircle(cx, cy, r, p.sk()) }
     fun drawLine(x1: Float, y1: Float, x2: Float, y2: Float, p: Paint) { c.drawLine(x1, y1, x2, y2, p.sk().apply { mode = PaintMode.STROKE; if (strokeWidth < 1f) strokeWidth = 1f }) }
-    fun drawText(s: String, x: Float, y: Float, p: Paint) { c.drawString(s, x, y, p.font(), p.sk()) }
+    fun drawText(s: String, x: Float, y: Float, p: Paint) {
+        val dx = when (p.textAlign) { Paint.Align.CENTER -> -p.measureText(s) / 2f; Paint.Align.RIGHT -> -p.measureText(s); else -> 0f }
+        c.drawString(s, x + dx, y, p.font(), p.sk())
+    }
     fun drawBitmap(b: Bitmap, x: Float, y: Float, p: Paint?) { c.drawImage(Image.makeFromBitmap(b.sk), x, y) }
 }
 

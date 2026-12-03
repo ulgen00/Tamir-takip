@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.cepatolyesi.app.Receipt
+import com.cepatolyesi.app.print
 
 /** Bir belge seçeneği: belgeyi o anki imzayla kurar; imza alınınca onSign ile kayda yazılır */
 class DocChoice(val label: String, val signLabel: String, val sign: String, val phone: String, val fileName: String,

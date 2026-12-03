@@ -46,6 +46,17 @@ open class Context {
     }
     /** Bağlantılar (web, WhatsApp, telefon araması) iPhone'un kendi uygulamalarında açılır */
     fun startActivity(i: Intent) {
+        // Paylaşma: iPhone'un paylaşma penceresi (belirli bir uygulamaya doğrudan gönderme yok; o yüzden paket seçilmişse hata verir, çağıran paylaşma menüsüne geçer)
+        if (i.action == Intent.ACTION_SEND || i.action == Intent.ACTION_CHOOSER) {
+            val s = i.inner ?: i
+            if (i.action == Intent.ACTION_SEND && s.pkg != null) throw UnsupportedOperationException("iPhone'da uygulamaya doğrudan gönderilmez")
+            val items = listOfNotNull<Any>(
+                (s.extras[Intent.EXTRA_STREAM] as? Uri)?.path?.let { NSURL.fileURLWithPath(it) },
+                (s.extras[Intent.EXTRA_TEXT] as? CharSequence)?.toString(),
+            )
+            if (items.isNotEmpty()) com.cepatolyesi.app.IosUi.share(items)
+            return
+        }
         val u = i.data?.toString() ?: return
         val url = NSURL.URLWithString(u) ?: return
         dispatch_async(dispatch_get_main_queue()) { UIApplication.sharedApplication.openURL(url, options = emptyMap<Any?, Any>(), completionHandler = null) }
@@ -66,8 +77,21 @@ class ContentResolver {
 }
 
 class Intent(val action: String = "", val data: Uri? = null) {
-    companion object { const val ACTION_VIEW = "view"; const val ACTION_DIAL = "dial"; const val FLAG_ACTIVITY_NEW_TASK = 1 }
+    companion object {
+        const val ACTION_VIEW = "view"; const val ACTION_DIAL = "dial"; const val ACTION_SEND = "send"; const val ACTION_CHOOSER = "chooser"
+        const val EXTRA_TEXT = "text"; const val EXTRA_STREAM = "stream"
+        const val FLAG_ACTIVITY_NEW_TASK = 1; const val FLAG_GRANT_READ_URI_PERMISSION = 2
+        fun createChooser(i: Intent, title: CharSequence?) = Intent(ACTION_CHOOSER).also { it.inner = i }
+    }
+    constructor(o: Intent) : this(o.action, o.data) { extras.putAll(o.extras); type = o.type; pkg = o.pkg }
+    internal val extras = LinkedHashMap<String, Any?>()
+    internal var type: String? = null
+    internal var pkg: String? = null
+    internal var inner: Intent? = null
     fun addFlags(f: Int) = this
+    fun setType(t: String) = apply { type = t }
+    fun setPackage(p: String?) = apply { pkg = p }
+    fun putExtra(k: String, v: Any?) = apply { extras[k] = v }
 }
 
 /** Ayarlar: tek bir JSON dosyası (Android'deki SharedPreferences gibi) */
