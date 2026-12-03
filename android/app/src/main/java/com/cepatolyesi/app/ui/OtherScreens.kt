@@ -358,6 +358,7 @@ fun SettingsScreen(vm: AppViewModel, padding: PaddingValues) {
 
         PrinterSection(vm) { t -> ask = Triple(t, { ask = null }, null) }
         if (vm.showTech) PriceListSection(vm)
+        if (vm.showTech && vm.featChanged) ChangePartsSection(vm)
         if (vm.showTech && (vm.account == null || vm.account?.isOwner == true)) TechSection(vm) { t -> ask = Triple(t, { ask = null }, null) }
         if (vm.showTech && vm.can(com.cepatolyesi.app.Perm.REPAIR_EDIT)) ServicesSection(vm)
 

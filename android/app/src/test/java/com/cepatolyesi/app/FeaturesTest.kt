@@ -217,7 +217,10 @@ class FeaturesTest {
         start { upsertRepair(repair("c1", "Ali").copy(changed = listOf("Ekran", "Flex kablo"))) }
         rule.onNodeWithText("Değişen: Ekran, Flex kablo").assertExists()   // listedeki kartta
         rule.onNodeWithText("Ali ·", substring = true).performClick(); rule.waitForIdle()
-        rule.onNodeWithText("Değişen parçalar").performScrollTo().assertExists()
+        // Kapalı başlar: başlıkta seçilenler yazar, dokununca açılır
+        rule.onNodeWithText("Ekran, Flex kablo").performScrollTo().assertExists()
+        assertTrue(!has("Batarya"))
+        rule.onNodeWithText("Değişen parçalar").performScrollTo().performClick(); rule.waitForIdle()
         // Listede olmayan parça "Diğer" kutusunda gelir
         rule.onNodeWithText("Flex kablo").assertExists()
         rule.onNodeWithText("Batarya").performScrollTo().performClick()
@@ -229,10 +232,33 @@ class FeaturesTest {
         assertEquals(listOf("Batarya", "Arka kapak", "Flex kablo", "NFC anteni"), vm.store.repairs.single().changed)
         // "Diğer" kapatılınca elle yazılanlar çıkar
         rule.onNodeWithText("Ali ·", substring = true).performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Değişen parçalar").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithText("Diğer").performScrollTo().performClick()
         rule.onNodeWithText("Kaydet").performScrollTo().performClick(); rule.waitForIdle()
         assertEquals(listOf("Batarya", "Arka kapak"), vm.store.repairs.single().changed)
         val s2 = Store(null); s2.fromJson(vm.store.toJson()); assertEquals(listOf("Batarya", "Arka kapak"), s2.repairs.single().changed)
         rule.runOnUiThread { vm.store.fromJson("{}"); vm.store.save() }
+    }
+
+    /** Ayarlar'dan değişen parça seçenekleri eklenip çıkarılır; formda yeni liste çıkar */
+    @Test fun changedPartOptions() {
+        start { upsertRepair(repair("c1", "Ali")) }
+        rule.runOnUiThread { vm.updateChangeParts(CHANGE_PARTS) }
+        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Ayarlar").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Değişen parça seçenekleri").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNode(hasSetTextAction() and hasText("Yeni seçenek")).performScrollTo().performTextInput("Flex kablo")
+        rule.onNodeWithText("Ekle").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithContentDescription("Kasa çıkar").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithContentDescription("Flex kablo yukarı").performScrollTo().performClick(); rule.waitForIdle()
+        assertEquals(CHANGE_PARTS.filter { it != "Kasa" }.dropLast(1) + "Flex kablo" + CHANGE_PARTS.last(), vm.changeParts)
+        shot("157-degisen-parca-secenekleri")
+        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Tamir").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Ali ·", substring = true).performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Değişen parçalar").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Flex kablo").performScrollTo().performClick()
+        assertTrue(rule.onAllNodes(hasText("Kasa") and androidx.compose.ui.test.isToggleable()).fetchSemanticsNodes().isEmpty())
+        rule.onNodeWithText("Kaydet").performScrollTo().performClick(); rule.waitForIdle()
+        assertEquals(listOf("Flex kablo"), vm.store.repairs.single().changed)
+        rule.runOnUiThread { vm.updateChangeParts(CHANGE_PARTS); vm.store.fromJson("{}"); vm.store.save() }
     }
 }

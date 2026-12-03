@@ -52,6 +52,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun updateFeatWarranty(on: Boolean) { featWarranty = on; prefs.edit().putBoolean("ozellik_garanti", on).apply() }
     /** Tamir formunda değişen parçalar listesi */
     var featChanged by mutableStateOf(prefs.getBoolean("ozellik_degisen", true)); private set
+    /** Değişen parça seçenekleri (Ayarlar'dan düzenlenir; boşsa varsayılan) */
+    var changeParts by mutableStateOf(prefs.getString("degisen_parcalar", null)?.split('\n')?.filter { it.isNotBlank() } ?: CHANGE_PARTS); private set
+    fun updateChangeParts(l: List<String>) { changeParts = l.map { it.trim() }.filter { it.isNotEmpty() }.distinct(); prefs.edit().putString("degisen_parcalar", changeParts.joinToString("\n")).apply() }
     fun updateFeatChanged(on: Boolean) { featChanged = on; prefs.edit().putBoolean("ozellik_degisen", on).apply() }
     /** Cari hesap sekmesinde gösterilen tür (müşteri / toptancı) */
     var cariKind by mutableStateOf(CARI_CUSTOMER)

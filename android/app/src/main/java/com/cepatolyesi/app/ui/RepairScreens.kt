@@ -379,7 +379,7 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
             } else PartsPicker(st.stock, old?.parts ?: emptyList(), parts) { l ->
                 parts = l; cost = amountText(l.sumOf { it.qty * it.cost })   // parça maliyeti seçilen parçalardan
             }
-            if (vm.featChanged) ChangedParts(changed) { changed = it }
+            if (vm.featChanged) ChangedParts(vm.changeParts, changed) { changed = it }
             Label("Durum")
             val outNow = svc.isNotEmpty() && svcBack.isEmpty()
             StatusField(status, outNow, onService = if (canEdit) ({ picking = true }) else null) {
