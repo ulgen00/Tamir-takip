@@ -95,10 +95,11 @@ object Xlsx {
     fun export(st: Store, showTech: Boolean = true, showSales: Boolean = true): ByteArray {
         val sheets = mutableListOf<Sheet>()
         if (showTech) sheets += Sheet("Tamirler",
-            listOf("Kayıt no", "Tarih", "Müşteri", "Telefon", "Model", "IMEI", "Arıza", "Durum", "Ücret", "Ön ödeme", "Parça maliyeti", "Değişen parçalar", "Teslim tarihi", "Garanti (ay)", "Kaydeden"),
+            listOf("Kayıt no", "Tarih", "Müşteri", "Telefon", "Model", "IMEI", "Arıza", "Durum", "Ücret", "Ön ödeme", "Parça maliyeti", "Değişen parçalar", "Teslim tarihi", "Garanti (ay)", "Kaydeden", "Teknisyen", "Dış servis", "Dış servis ücreti"),
             st.repairs.sortedByDescending { it.date }.map { r ->
-                listOf(r.id.takeLast(6).uppercase(), dfmt(r.date), r.name, r.phone, r.model, r.imei, r.issue.replace("\n", " "), statusName(r.st), r.price, r.deposit,
-                    r.cost + r.parts.sumOf { it.cost * it.qty }, r.changed.joinToString(", "), dfmt(r.doneDate), r.warranty.takeIf { it > 0 }, r.by)
+                listOf(r.id.takeLast(6).uppercase(), dfmt(r.date), r.name, r.phone, r.model, r.imei, r.issue.replace("\n", " "), r.stName, r.price, r.deposit,
+                    r.cost + r.parts.sumOf { it.cost * it.qty }, r.changed.joinToString(", "), dfmt(r.doneDate), r.warranty.takeIf { it > 0 }, r.by,
+                    st.techName(r.tech), r.svcName, r.svcCost.takeIf { it > 0 })
             })
         sheets += Sheet("Kasa", listOf("Tarih", "Tür", "Kategori", "Tutar", "Açıklama"),
             st.tx.sortedByDescending { it.date }.map { t -> listOf(dfmt(t.date), if (t.type == "in") "Gelir" else "Gider", t.cat, if (t.type == "in") t.amt else -t.amt, t.note) })

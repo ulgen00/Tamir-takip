@@ -91,7 +91,7 @@ fun AccountSection(vm: AppViewModel, say: (String) -> Unit) {
             val mine = com.cepatolyesi.app.Perm.resolve(a.perms)
             Text("Yetkileriniz", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp))
             Text("İşletme sahibi değiştirebilir; değişiklik bir sonraki eşitlemede gelir.", style = mutStyle)
-            com.cepatolyesi.app.Perm.entries.forEach { p ->
+            com.cepatolyesi.app.Perm.shown(vm.store.techs.isNotEmpty()).forEach { p ->
                 Text((if (p in mine) "✓ " else "✗ ") + p.title, color = if (p in mine) c.inc else c.mut, modifier = Modifier.padding(top = 2.dp))
             }
         }
@@ -124,8 +124,9 @@ fun AccountSection(vm: AppViewModel, say: (String) -> Unit) {
                     Text(u.name.ifBlank { u.email }, fontWeight = FontWeight.Bold)
                     Text(u.email + " · " + (if (u.role == "owner") "İşletme sahibi" else if (u.verified) "Çalışan" else "Davet bekliyor") + if (u.id == a.userId) " (siz)" else "", style = mutStyle)
                     if (u.role != "owner") {
-                        val n = com.cepatolyesi.app.Perm.resolve(u.perms).size
-                        Text("$n / ${com.cepatolyesi.app.Perm.entries.size} yetki açık" + if (a.branches.size > 1) " · " + a.branches.filter { it.id in u.branches }.joinToString(", ") { it.name } else "", style = mutStyle)
+                        val shown = com.cepatolyesi.app.Perm.shown(vm.store.techs.isNotEmpty())
+                        val n = com.cepatolyesi.app.Perm.resolve(u.perms).count { it in shown }
+                        Text("$n / ${shown.size} yetki açık" + if (a.branches.size > 1) " · " + a.branches.filter { it.id in u.branches }.joinToString(", ") { it.name } else "", style = mutStyle)
                         Row {
                             TextButton(onClick = { permsFor = u }) { Text("Yetkiler") }
                             if (a.branches.size > 1) TextButton(onClick = { branchesFor = u }) { Text("Mağazalar") }
@@ -168,7 +169,7 @@ fun AccountSection(vm: AppViewModel, say: (String) -> Unit) {
                 else "Yalnızca sizin hesabınız silinir; işletmenin kayıtları kalır. Bu işlem geri alınamaz.") { v ->
             if (v[0].isEmpty()) "Şifrenizi yazın." else vm.deleteAccount(v[0]).also { if (it == null) dialog = null }
         }
-        "ekle" -> InviteDialog(a.branches, vm.branch, { dialog = null }) { name, email, perms, branches ->
+        "ekle" -> InviteDialog(vm.store.techs.isNotEmpty(), a.branches, vm.branch, { dialog = null }) { name, email, perms, branches ->
             try {
                 withContext(Dispatchers.IO) { vm.api.addUser(a.token, email, name, com.cepatolyesi.app.Perm.toMap(perms), branches) }
                 loadTeam(); dialog = null; say("$email adresine davet gönderildi. Çalışan uygulamada “Şifremi unuttum / Davet kodum var” ile kodu girip şifresini belirler; seçtiğiniz yetkilerle başlar."); null
@@ -198,7 +199,7 @@ fun AccountSection(vm: AppViewModel, say: (String) -> Unit) {
         }
     }
     permsFor?.let { u ->
-        PermDialog(u, { permsFor = null }) { set ->
+        PermDialog(u, { permsFor = null }, techs = vm.store.techs.isNotEmpty()) { set ->
             try {
                 withContext(Dispatchers.IO) { vm.api.setPerms(a.token, u.id, com.cepatolyesi.app.Perm.toMap(set)) }
                 loadTeam(); permsFor = null; say("${u.name.ifBlank { u.email }} için yetkiler kaydedildi. Çalışanın telefonunda bir sonraki eşitlemede geçerli olur."); null
@@ -210,7 +211,7 @@ fun AccountSection(vm: AppViewModel, say: (String) -> Unit) {
 
 /** Çalışanın yetkilerini açıp kapatma penceresi; onSave hata metni döner (null = tamam) */
 @Composable
-private fun PermDialog(u: TeamUser, onClose: () -> Unit, onSave: suspend (Set<com.cepatolyesi.app.Perm>) -> String?) {
+internal fun PermDialog(u: TeamUser, onClose: () -> Unit, techs: Boolean = false, onSave: suspend (Set<com.cepatolyesi.app.Perm>) -> String?) {
     val c = LocalColors.current
     val scope = rememberCoroutineScope()
     val on = remember { androidx.compose.runtime.mutableStateListOf(*com.cepatolyesi.app.Perm.resolve(u.perms).toTypedArray()) }
@@ -221,7 +222,7 @@ private fun PermDialog(u: TeamUser, onClose: () -> Unit, onSave: suspend (Set<co
             Text("Yetkiler", style = androidx.compose.material3.MaterialTheme.typography.titleLarge)
             Text(u.name.ifBlank { u.email } + " · " + u.email, style = mutStyle)
             Column(Modifier.weight(1f, fill = false).heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
-                com.cepatolyesi.app.Perm.GROUPS.forEach { g ->
+                com.cepatolyesi.app.Perm.GROUPS.filter { techs || it != com.cepatolyesi.app.TECH_GROUP }.forEach { g ->
                     Text(g, fontWeight = FontWeight.Bold, color = c.acc, modifier = Modifier.padding(top = 12.dp))
                     com.cepatolyesi.app.Perm.entries.filter { it.group == g }.forEach { p ->
                         val checked = p in on
@@ -316,6 +317,7 @@ private fun BranchDialog(u: TeamUser, all: List<com.cepatolyesi.app.Branch>, onC
 /** Çalışan daveti: ad, e-posta ve katıldığı andan geçerli yetkiler (birden çok mağaza varsa mağazalar de) */
 @Composable
 private fun InviteDialog(
+    techs: Boolean,
     all: List<com.cepatolyesi.app.Branch>, current: String, onClose: () -> Unit,
     onSend: suspend (name: String, email: String, perms: Set<com.cepatolyesi.app.Perm>, branches: List<String>?) -> String?,
 ) {
@@ -354,7 +356,7 @@ private fun InviteDialog(
                     TextButton(onClick = { on.clear(); on.addAll(com.cepatolyesi.app.Perm.entries.filter { it.default }) }) { Text("Varsayılan") }
                 }
                 Text("Çalışan katıldığı anda bu yetkilerle başlar; sonra da değiştirebilirsiniz.", style = mutStyle)
-                com.cepatolyesi.app.Perm.GROUPS.forEach { g ->
+                com.cepatolyesi.app.Perm.GROUPS.filter { techs || it != com.cepatolyesi.app.TECH_GROUP }.forEach { g ->
                     Text(g, style = mutStyle, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
                     com.cepatolyesi.app.Perm.entries.filter { it.group == g }.forEach { p ->
                         val checked = p in on

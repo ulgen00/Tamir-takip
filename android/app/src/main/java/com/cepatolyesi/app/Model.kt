@@ -20,7 +20,8 @@ val STATUS_ORDER = listOf(0, 1, 4, 2, 3, 5)
 fun isOpen(st: Int) = st != ST_DELIVERED && st != ST_RETURNED
 fun statusName(st: Int) = STATUSES[st.coerceIn(0, STATUSES.lastIndex)]
 val CAT_IN = listOf("Tamir", "Telefon satışı", "Aksesuar satışı", "Diğer gelir")
-val CAT_OUT = listOf("Parça", "Telefon alışı", "Aksesuar alışı", "Kira", "Fatura", "Maaş", "Diğer gider")
+val CAT_OUT = listOf("Parça", "Dış servis", "Telefon alışı", "Aksesuar alışı", "Kira", "Fatura", "Maaş", "Diğer gider")
+const val CAT_SERVICE = "Dış servis"
 const val CAT_PHONE_SALE = "Telefon satışı"
 const val CAT_PHONE_BUY = "Telefon alışı"
 const val CAT_ACC_SALE = "Aksesuar satışı"
@@ -85,7 +86,17 @@ data class Repair(
     val photos: List<String> = emptyList(),
     /** QR ile yapılan cihaz testleri (en yenisi sonda) */
     val tests: List<DeviceTest> = emptyList(),
+    /** Dış servis: servis kimliği ve adı (servis silinse de görünsün), gönderildiği ve geri geldiği gün, servisin aldığı ücret */
+    val svc: String = "", val svcName: String = "", val svcOut: String = "", val svcBack: String = "", val svcCost: Double = 0.0,
+    /** Tamiri yapan teknisyen (Tech.id) */
+    val tech: String = "",
 ) {
+    /** Cihaz şu an dış serviste (gönderildi, geri gelmedi). Kayıtta durum "Tamirde" kalır; eski sürümler ve müşteri sayfası öyle görür. */
+    val atService get() = svc.isNotEmpty() && svcBack.isEmpty() && isOpen(st)
+    /** Maliyet toplamı: parça + dış servis ücreti */
+    val totalCost get() = cost + parts.sumOf { it.cost * it.qty } + svcCost
+    /** Ekranda gösterilen durum adı (dış servis dahil) */
+    val stName get() = if (atService) "Dış serviste" else statusName(st)
     val stSince get() = stDate.ifEmpty { date }
     val left get() = (price - deposit).coerceAtLeast(0.0)
     /** Garantinin bittiği gün (garanti yoksa null) */
@@ -172,6 +183,14 @@ fun pricesFor(list: List<PriceItem>, model: String): List<PriceItem> {
 }
 fun trNorm(s: String) = s.trim().lowercase(java.util.Locale("tr", "TR")).replace(Regex("\\s+"), " ")
 
+/** Dış servis: cihazın tamire gönderildiği başka servis */
+data class ExtService(val id: String, val name: String, val phone: String = "", val note: String = "")
+/**
+ * Teknisyen: tamire atanan kişi. uid: bağlı çalışan hesabı (varsa yetkileri Ayarlar'dan değiştirilir, "yalnızca kendi cihazlarını görsün" ona uygulanır).
+ * Hiç teknisyen eklenmemişse teknisyen alanı, filtresi ve yetkileri görünmez.
+ */
+data class Tech(val id: String, val name: String, val phone: String = "", val uid: String = "")
+
 /** Cari hesap: veresiye müşteri ya da toptancı */
 const val CARI_CUSTOMER = "musteri"
 const val CARI_SUPPLIER = "toptanci"
@@ -211,6 +230,9 @@ class Store(var file: File?) {
     val cariLog = mutableStateListOf<CariMove>()
     /** Fiyat listesi */
     val prices = mutableStateListOf<PriceItem>()
+    /** Dış servisler ve teknisyenler */
+    val services = mutableStateListOf<ExtService>()
+    val techs = mutableStateListOf<Tech>()
 
     /** Dosyadan okur; dosya yoksa boş başlar (mağaza değişince önceki mağazanın kayıtları kalmasın) */
     fun load() {
@@ -244,8 +266,10 @@ class Store(var file: File?) {
         "cari" to cari.associate { it.id to it.toJson().toString() },
         "cariLog" to cariLog.associate { it.id to it.toJson().toString() },
         "prices" to prices.associate { it.id to it.toJson().toString() },
+        "services" to services.associate { it.id to it.toJson().toString() },
+        "techs" to techs.associate { it.id to it.toJson().toString() },
     )
-    fun isEmptyData() = repairs.isEmpty() && tx.isEmpty() && phones.isEmpty() && stock.isEmpty() && stockLog.isEmpty() && cari.isEmpty() && cariLog.isEmpty() && prices.isEmpty()
+    fun isEmptyData() = repairs.isEmpty() && tx.isEmpty() && phones.isEmpty() && stock.isEmpty() && stockLog.isEmpty() && cari.isEmpty() && cariLog.isEmpty() && prices.isEmpty() && services.isEmpty() && techs.isEmpty()
 
     /** Sunucudan gelen kayıtları yazar (d == null: silindi). Yan etkisi yoktur (stok düşme vb. yapılmaz), eşitlemeyi tetiklemez. */
     fun applyRemote(changes: List<Triple<String, String, String?>>) {
@@ -264,6 +288,8 @@ class Store(var file: File?) {
                 "cari" -> put(cari, id, { it.id }, o?.let { cariOf(it) })
                 "cariLog" -> put(cariLog, id, { it.id }, o?.let { cariMoveOf(it) })
                 "prices" -> put(prices, id, { it.id }, o?.let { priceOf(it) })
+                "services" -> put(services, id, { it.id }, o?.let { serviceOf(it) })
+                "techs" -> put(techs, id, { it.id }, o?.let { techOf(it) })
                 "tac" -> if (d == null) tac.remove(id) else tac[id] = org.json.JSONTokener(d).nextValue().toString()
             }
         }
@@ -281,6 +307,8 @@ class Store(var file: File?) {
         put("cari", JSONArray().apply { cari.forEach { put(it.toJson()) } })
         put("cariLog", JSONArray().apply { cariLog.forEach { put(it.toJson()) } })
         put("prices", JSONArray().apply { prices.forEach { put(it.toJson()) } })
+        put("services", JSONArray().apply { services.forEach { put(it.toJson()) } })
+        put("techs", JSONArray().apply { techs.forEach { put(it.toJson()) } })
     }.toString()
 
     /** Yedeği/kaydı okur ve mevcut kayıtların yerine koyar. Biçim hatalıysa istisna atar, hiçbir şey değişmez. */
@@ -299,6 +327,8 @@ class Store(var file: File?) {
         val tc = o.optJSONObject("tac")
         val newC = o.optJSONArray("cari")?.let { a -> (0 until a.length()).map { cariOf(a.getJSONObject(it)) } } ?: emptyList()
         val newPr = o.optJSONArray("prices")?.let { a -> (0 until a.length()).map { priceOf(a.getJSONObject(it)) } } ?: emptyList()
+        val newSv = o.optJSONArray("services")?.let { a -> (0 until a.length()).map { serviceOf(a.getJSONObject(it)) } } ?: emptyList()
+        val newTc = o.optJSONArray("techs")?.let { a -> (0 until a.length()).map { techOf(a.getJSONObject(it)) } } ?: emptyList()
         val newCl = o.optJSONArray("cariLog")?.let { a -> (0 until a.length()).map { cariMoveOf(a.getJSONObject(it)) } } ?: emptyList()
         repairs.clear(); repairs.addAll(newR)
         tx.clear(); tx.addAll(newT)
@@ -309,7 +339,30 @@ class Store(var file: File?) {
         cari.clear(); cari.addAll(newC)
         cariLog.clear(); cariLog.addAll(newCl)
         prices.clear(); prices.addAll(newPr)
+        services.clear(); services.addAll(newSv)
+        techs.clear(); techs.addAll(newTc)
     }
+
+    // ---- Dış servis ve teknisyen ----
+    fun upsertService(v: ExtService) {
+        val i = services.indexOfFirst { it.id == v.id }; if (i >= 0) services[i] = v else services.add(v)
+        // Ad değiştiyse kayıtlardaki ad da güncellenir
+        for (k in repairs.indices) if (repairs[k].svc == v.id && repairs[k].svcName != v.name) repairs[k] = repairs[k].copy(svcName = v.name)
+        save()
+    }
+    /** Servis listeden kalkar; ona gönderilmiş kayıtlarda adı kalır */
+    fun deleteService(id: String) { services.removeAll { it.id == id }; save() }
+    /** Bu ada sahip servis varsa o, yoksa yenisi (listeye eklenir) */
+    fun serviceNamed(name: String, phone: String = ""): ExtService =
+        services.firstOrNull { trNorm(it.name) == trNorm(name) } ?: ExtService(uid(), name.trim(), phone.trim()).also { upsertService(it) }
+    fun upsertTech(t: Tech) { val i = techs.indexOfFirst { it.id == t.id }; if (i >= 0) techs[i] = t else techs.add(t); save() }
+    /** Teknisyen silinince ona atanmış kayıtlar "atanmadı" olur */
+    fun deleteTech(id: String) {
+        techs.removeAll { it.id == id }
+        for (k in repairs.indices) if (repairs[k].tech == id) repairs[k] = repairs[k].copy(tech = "")
+        save()
+    }
+    fun techName(id: String) = techs.firstOrNull { it.id == id }?.name ?: ""
 
     fun upsertPrice(p: PriceItem) { val i = prices.indexOfFirst { it.id == p.id }; if (i >= 0) prices[i] = p else prices.add(p); save() }
     fun deletePrice(id: String) { prices.removeAll { it.id == id }; save() }
@@ -479,7 +532,7 @@ class Store(var file: File?) {
     /** Teslim: durumu "Teslim edildi" yapar; ücreti gelir, parça maliyetini gider olarak kasaya yazar. */
     /** credit: kalan tutar kasaya gelir yazılmaz, müşterinin cari hesabına borç yazılır (veresiye) */
     fun deliver(r: Repair, credit: Boolean = false) {
-        val d = r.copy(st = ST_DELIVERED, stDate = today(), doneDate = today())
+        val d = r.copy(st = ST_DELIVERED, stDate = today(), doneDate = today(), svcBack = if (r.svc.isNotEmpty() && r.svcBack.isEmpty()) today() else r.svcBack)
         val i = repairs.indexOfFirst { it.id == r.id }
         applyParts(if (i >= 0) repairs[i].parts else emptyList(), d)
         syncDeposit(d)
@@ -491,6 +544,7 @@ class Store(var file: File?) {
         } else if (d.left > 0) tx.add(Tx(uid(), "in", d.left, "Tamir", today(), r.model + " - " + r.name + if (d.deposit > 0) " (kalan)" else "", r.id))
         // Stoktan takılan parçanın gideri stoğa eklenirken yazılır; burada yalnızca toptancıdan alınan parça gider olur
         if (r.cost > 0 && r.parts.isEmpty()) tx.add(Tx(uid(), "out", r.cost, "Parça", today(), r.model + if (r.sup.isNotBlank()) " - " + r.sup else "", r.id))
+        if (r.svcCost > 0) tx.add(Tx(uid(), "out", r.svcCost, CAT_SERVICE, today(), r.model + if (r.svcName.isNotBlank()) " - " + r.svcName else "", r.id))
         save()
     }
 
@@ -509,6 +563,9 @@ class Store(var file: File?) {
             if (pub.isNotEmpty()) put("pub", pub)
             if (signIn.isNotEmpty()) put("signIn", signIn); if (signOut.isNotEmpty()) put("signOut", signOut)
             if (tests.isNotEmpty()) put("tests", JSONArray().apply { tests.forEach { put(it.toJson()) } })
+            if (svc.isNotEmpty()) { put("svc", svc); put("svcName", svcName); put("svcOut", svcOut); if (svcBack.isNotEmpty()) put("svcBack", svcBack) }
+            if (svcCost > 0) put("svcCost", svcCost)
+            if (tech.isNotEmpty()) put("tech", tech)
             if (parts.isNotEmpty()) put("parts", JSONArray().apply { parts.forEach { u -> put(JSONObject().put("id", u.stockId).put("name", u.name).put("qty", u.qty).put("cost", u.cost)) } })
             edv?.let { e -> put("edv", JSONObject().apply {
                 put("imei", e.imei); put("durum", e.durum); put("sinif", e.sinif); put("kaynak", e.kaynak); put("tarih", e.tarih); put("model", e.model)
@@ -543,6 +600,10 @@ class Store(var file: File?) {
         )
         fun PriceItem.toJson() = JSONObject().put("id", id).put("model", model).put("job", job).put("price", price)
         fun priceOf(o: JSONObject) = PriceItem(o.optString("id").ifEmpty { uid() }, o.optString("model"), o.optString("job"), num(o, "price"))
+        fun ExtService.toJson() = JSONObject().put("id", id).put("name", name).put("phone", phone).put("note", note)
+        fun serviceOf(o: JSONObject) = ExtService(o.optString("id").ifEmpty { uid() }, o.optString("name"), o.optString("phone"), o.optString("note"))
+        fun Tech.toJson() = JSONObject().put("id", id).put("name", name).put("phone", phone).put("uid", uid)
+        fun techOf(o: JSONObject) = Tech(o.optString("id").ifEmpty { uid() }, o.optString("name"), o.optString("phone"), o.optString("uid"))
         fun Cari.toJson() = JSONObject().put("id", id).put("kind", kind).put("name", name).put("phone", phone).put("note", note)
         fun cariOf(o: JSONObject) = Cari(o.optString("id").ifEmpty { uid() }, if (o.optString("kind") == CARI_SUPPLIER) CARI_SUPPLIER else CARI_CUSTOMER,
             o.optString("name"), o.optString("phone"), o.optString("note"))
@@ -576,6 +637,8 @@ class Store(var file: File?) {
             pub = o.optString("pub").takeIf { Regex("^[0-9a-f]{16,32}$").matches(it) } ?: "",
             changed = o.optJSONArray("changed")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() } } ?: emptyList(),
             tests = o.optJSONArray("tests")?.let { a -> (0 until a.length()).mapNotNull { k -> a.optJSONObject(k)?.let { deviceTestOf(it) } } } ?: emptyList(),
+            svc = o.optString("svc"), svcName = o.optString("svcName"), svcOut = o.optString("svcOut"), svcBack = o.optString("svcBack"), svcCost = num(o, "svcCost"),
+            tech = o.optString("tech"),
             parts = o.optJSONArray("parts")?.let { a -> (0 until a.length()).map { k -> a.getJSONObject(k).let { u ->
                 UsedPart(u.optString("id"), u.optString("name"), u.optInt("qty", 1), u.optDouble("cost", 0.0).let { c -> if (c.isNaN()) 0.0 else c })
             } }.filter { it.stockId.isNotEmpty() && it.qty > 0 } } ?: emptyList(),

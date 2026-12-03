@@ -137,6 +137,14 @@ Geliştirmeye bu uygulama üzerinden devam ediliyor; iPhone için web sürümü 
 - **Raporlar (Özet):** son 6 ayın gelir-gider sütun grafiği, ayın en çok gelen arızaları ve modelleri, çalışanlara göre
   cihaz kaydı (kaydı açan kişi `by`), en çok değişen parçalar, geçen aya göre karşılaştırma, çalışanlara göre teslim
   edilen iş / ciro / kâr.
+- **Dış servis:** tamir formunda Durum › "Dış serviste…" seçilince servis listeden seçilir ya da adı yazılıp eklenir
+  (`services` koleksiyonu; Ayarlar › Dış servisler'den düzeltilir). Kayıtta durum "Tamirde" kalır, `svc/svcName/svcOut/svcBack/svcCost`
+  alanları eklenir (eski sürümler ve müşteri sayfası "Tamirde" görür). Listede "Dış serviste" süzgeci; "Geri geldi" ya da başka duruma
+  geçmek dönüş gününü yazar. Servis ücreti teslimde kasaya "Dış servis" gideri olur, raporlarda kârdan düşer.
+- **Teknisyenler:** Ayarlar › Teknisyenler (sahip ya da hesapsız kullanım). Teknisyen yoksa formda alan, listede süzgeç, raporda döküm ve
+  "Teknisyen" yetki grubu görünmez. Teknisyen bir çalışan hesabına bağlanabilir; yetkileri aynı yerden değiştirilir. "Bütün cihazları görme"
+  (`tamir_hepsi`) kapalıysa bağlı teknisyen yalnızca kendisine atanan cihazları görür; "Teknisyen atama" (`teknisyen_ata`) kayıtlı cihazın
+  teknisyenini değiştirmeyi açar/kapatır.
 - **Sitede tamir takibi:** `https://cihazio.com/takip` (ana sayfada "Tamir takibi" bölümü) müşteriden kayıt numarasını
   (fiş, etiket ve WhatsApp mesajındaki 6 hane) ve kayıttaki telefon numarasını ister; ikisi tutarsa durum sayfası açılır
   (durum bağlantısı varsa `/d/<kod>`'a yönlendirir). Aynı IP'den 10 dakikada 15'ten fazla deneme engellenir. Hesabı açık

@@ -13,7 +13,7 @@ import { statusHtml, statusGone, trackForm } from "./durum-sayfasi.js";
 
 const ITER = 100000;                       // PBKDF2 tur sayısı (Workers'ın izin verdiği en yüksek değer)
 const SESSION_DAYS = 90;
-const COLLS = new Set(["repairs", "tx", "phones", "stock", "stockLog", "tac", "cari", "cariLog", "prices"]);
+const COLLS = new Set(["repairs", "tx", "phones", "stock", "stockLog", "tac", "cari", "cariLog", "prices", "services", "techs"]);
 const MAX_CHANGES = 500;                   // tek istekte gönderilebilecek değişiklik
 const MAX_DATA = 64 * 1024;                // tek kaydın en büyük boyu (bayt)
 const PULL_LIMIT = 2000;                   // tek yanıtta dönen kayıt

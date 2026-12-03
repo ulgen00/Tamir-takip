@@ -247,7 +247,8 @@ fun SummaryScreen(vm: AppViewModel, padding: PaddingValues) {
                 Text("${open.size} cihaz", fontSize = 26.sp, fontWeight = FontWeight.Bold)
                 Text("Teslimde beklenen tahsilat: ${money(open.sumOf { it.price })}", style = mutStyle)
                 FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (i in com.cepatolyesi.app.STATUS_ORDER.filter { com.cepatolyesi.app.isOpen(it) }) { val (fg, bg) = c.st[i]; Pill("${STATUSES[i]}: ${vm.store.repairs.count { it.st == i }}", fg, bg) }
+                    for (i in com.cepatolyesi.app.STATUS_ORDER.filter { com.cepatolyesi.app.isOpen(it) }) { val (fg, bg) = c.st[i]; Pill("${STATUSES[i]}: ${vm.store.repairs.count { it.st == i && !it.atService }}", fg, bg) }
+                    vm.store.repairs.count { it.atService }.takeIf { it > 0 }?.let { n -> val (fg, bg) = c.st[4]; Pill("Dış serviste: $n", fg, bg) }
                 }
             }
         }
@@ -270,6 +271,9 @@ fun SummaryScreen(vm: AppViewModel, padding: PaddingValues) {
         if (vm.showTech) item { TopList("En çok değişen parçalar", vm.store.repairs.filter { inMonth(it.date, vm.month) }.flatMap { it.changed }, unit = "adet") }
         item { MonthCompare(vm) }
         if (vm.account != null && vm.showTech) item { StaffReport(vm) }
+        if (vm.showTech && vm.store.techs.isNotEmpty()) item {
+            StaffReport(vm, "Teknisyenlere göre teslim edilen işler") { vm.store.techName(it.tech).ifBlank { "Atanmadı" } }
+        }
         if (vm.account != null) item {
             TopList("Çalışanlara göre cihaz kaydı", vm.store.repairs.filter { inMonth(it.date, vm.month) }.map { it.by.ifBlank { "Belirtilmemiş" } }, unit = "cihaz", groupCase = false)
         }
@@ -354,6 +358,8 @@ fun SettingsScreen(vm: AppViewModel, padding: PaddingValues) {
 
         PrinterSection(vm) { t -> ask = Triple(t, { ask = null }, null) }
         if (vm.showTech) PriceListSection(vm)
+        if (vm.showTech && (vm.account == null || vm.account?.isOwner == true)) TechSection(vm) { t -> ask = Triple(t, { ask = null }, null) }
+        if (vm.showTech && vm.can(com.cepatolyesi.app.Perm.REPAIR_EDIT)) ServicesSection(vm)
 
 
         Text("Yedekleme", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
@@ -784,15 +790,15 @@ private fun MonthCompare(vm: AppViewModel) {
 
 private fun trMonth(m: YearMonth) = m.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale("tr", "TR")) + " " + (m.year % 100).toString().padStart(2, '0')
 
-/** Çalışanlara göre bu ay teslim edilen tamirler: adet, ciro ve kâr (ücret − parça maliyeti) */
+/** Çalışanlara (ya da teknisyenlere) göre bu ay teslim edilen tamirler: adet, ciro ve kâr (ücret − parça − dış servis) */
 @Composable
-private fun StaffReport(vm: AppViewModel) {
+private fun StaffReport(vm: AppViewModel, title: String = "Çalışanlara göre teslim edilen işler", key: (com.cepatolyesi.app.Repair) -> String = { it.by.ifBlank { "Belirtilmemiş" } }) {
     val rows = vm.store.repairs.filter { it.st == com.cepatolyesi.app.ST_DELIVERED && inMonth(it.doneDate, vm.month) }
-        .groupBy { it.by.ifBlank { "Belirtilmemiş" } }
-        .map { (who, l) -> Triple(who, l.size, l.sumOf { it.price } to l.sumOf { it.price - it.cost - it.parts.sumOf { p -> p.cost * p.qty } }) }
+        .groupBy(key)
+        .map { (who, l) -> Triple(who, l.size, l.sumOf { it.price } to l.sumOf { it.price - it.totalCost }) }
         .sortedByDescending { it.third.first }
     AppCard {
-        Text("Çalışanlara göre teslim edilen işler", fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 4.dp))
+        Text(title, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 4.dp))
         if (rows.isEmpty()) Text("Bu ay teslim edilen tamir yok.", style = mutStyle)
         rows.forEach { (who, n, m) ->
             Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {

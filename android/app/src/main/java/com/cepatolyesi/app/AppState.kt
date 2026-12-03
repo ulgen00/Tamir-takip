@@ -150,6 +150,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Bu kişi bu işi yapabilir mi? Sahip her şeyi; girişsiz (yerel) kullanımda da her şey serbest. */
     fun can(p: Perm): Boolean { val a = account ?: return true; return a.isOwner || p in Perm.resolve(a.perms) }
+    /** Giriş yapan kişi teknisyen olarak bağlıysa onun kaydı */
+    val myTech: Tech? get() = account?.let { a -> store.techs.firstOrNull { it.uid.isNotEmpty() && it.uid == a.userId } }
+    /** Teknisyen yalnızca kendisine atanan cihazları görür (yetkisi kapalıysa) */
+    val onlyOwnRepairs: Boolean get() = myTech != null && !can(Perm.TECH_ALL)
+    /** Tamir listesinde görünen kayıtlar */
+    val visibleRepairs: List<Repair> get() = myTech?.takeIf { onlyOwnRepairs }?.let { t -> store.repairs.filter { it.tech == t.id } } ?: store.repairs
 
     private val device get() = android.os.Build.MODEL ?: "Android"
     /** Doğrulama kodu beklenen e-posta (giriş ekranında kod alanı açılır) */

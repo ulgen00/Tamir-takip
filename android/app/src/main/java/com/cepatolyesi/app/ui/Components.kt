@@ -52,6 +52,9 @@ fun Pill(text: String, fg: androidx.compose.ui.graphics.Color, bg: androidx.comp
 
 @Composable
 fun StatusPill(st: Int) { val (fg, bg) = LocalColors.current.st[st.coerceIn(0, LocalColors.current.st.lastIndex)]; Pill(com.cepatolyesi.app.statusName(st), fg, bg) }
+/** Kaydın durumu; dış serviste ise "Dış serviste" */
+@Composable
+fun StatusPill(r: com.cepatolyesi.app.Repair) { if (r.atService) LocalColors.current.st[4].let { (fg, bg) -> Pill("Dış serviste", fg, bg) } else StatusPill(r.st) }
 
 @Composable
 fun EdvPill(e: Edv) {

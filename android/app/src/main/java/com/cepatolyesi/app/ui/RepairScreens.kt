@@ -94,22 +94,42 @@ import com.cepatolyesi.app.uid
 @Composable
 fun RepairsScreen(vm: AppViewModel, padding: PaddingValues, onOpen: (String?) -> Unit) {
     val st = vm.store
-    var flt by rememberSaveable { mutableStateOf(-1) }   // -1 hepsi, 0..5 durum, -2 uzun süredir hazır, -3 uzun süredir parça bekliyor
-    val readyLong = st.repairs.filter { it.st == 2 && daysSince(it.stSince) >= READY_DAYS }
-    val partsLong = st.repairs.filter { it.st == 4 && daysSince(it.stSince) >= PARTS_DAYS }
+    var flt by rememberSaveable { mutableStateOf(-1) }   // -1 hepsi, 0..5 durum, -2 uzun süredir hazır, -3 uzun süredir parça bekliyor, -4 garantisi bitiyor, -5 dış serviste
+    var techFlt by rememberSaveable { mutableStateOf("*") }   // * hepsi, "" atanmamış, yoksa teknisyen kimliği
+    // Teknisyen yalnızca kendi cihazlarını görüyorsa liste ona göre; teknisyen süzgeci seçiliyse ona göre
+    val all = vm.visibleRepairs.let { l -> if (techFlt == "*" || st.techs.isEmpty() || vm.onlyOwnRepairs) l else l.filter { it.tech == techFlt } }
+    val atService = all.filter { it.atService }
+    val readyLong = all.filter { it.st == 2 && daysSince(it.stSince) >= READY_DAYS }
+    val partsLong = all.filter { it.st == 4 && daysSince(it.stSince) >= PARTS_DAYS }
     // Garantisi önümüzdeki WARRANTY_SOON_DAYS gün içinde bitecek teslim edilmiş tamirler
     val soon = java.time.LocalDate.now().plusDays(WARRANTY_SOON_DAYS).toString()
-    val warrantyEnding = if (vm.featWarranty) st.repairs.filter { it.st == com.cepatolyesi.app.ST_DELIVERED && (it.warrantyUntil ?: "") in today()..soon } else emptyList()
-    val list = when (flt) { -1 -> st.repairs.toList(); -2 -> readyLong; -3 -> partsLong; -4 -> warrantyEnding; else -> st.repairs.filter { it.st == flt } }.sortedByDescending { it.date }
+    val warrantyEnding = if (vm.featWarranty) all.filter { it.st == com.cepatolyesi.app.ST_DELIVERED && (it.warrantyUntil ?: "") in today()..soon } else emptyList()
+    val list = when (flt) { -1 -> all; -2 -> readyLong; -3 -> partsLong; -4 -> warrantyEnding; -5 -> atService; else -> all.filter { it.st == flt && !it.atService } }.sortedByDescending { it.date }
     val ctx = LocalContext.current
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = padding.calculateTopPadding() + 6.dp, bottom = padding.calculateBottomPadding() + 96.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item { Text("Tamire gelen cihazlar", style = androidx.compose.material3.MaterialTheme.typography.titleLarge) }
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                item { FChip("Hepsi ${st.repairs.size}", flt == -1) { flt = -1 } }
-                items(com.cepatolyesi.app.STATUS_ORDER) { i -> FChip("${STATUSES[i]} ${st.repairs.count { it.st == i }}", flt == i) { flt = i } }
+                item { FChip("Hepsi ${all.size}", flt == -1) { flt = -1 } }
+                items(com.cepatolyesi.app.STATUS_ORDER) { i ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FChip("${STATUSES[i]} ${all.count { it.st == i && !it.atService }}", flt == i) { flt = i }
+                        // Dış serviste olanlar "Tamirde"nin hemen arkasında
+                        if (i == 1 && (atService.isNotEmpty() || flt == -5)) FChip("Dış serviste ${atService.size}", flt == -5) { flt = -5 }
+                    }
+                }
             }
         }
+        // Teknisyene göre süzme: yalnızca teknisyen eklenmişse
+        if (st.techs.isNotEmpty() && !vm.onlyOwnRepairs) item {
+            val base = vm.visibleRepairs.filter { com.cepatolyesi.app.isOpen(it.st) }
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                item { FChip("Bütün teknisyenler", techFlt == "*") { techFlt = "*" } }
+                items(st.techs.sortedBy { it.name }, key = { it.id }) { t -> FChip("${t.name} ${base.count { it.tech == t.id }}", techFlt == t.id) { techFlt = t.id } }
+                item { FChip("Atanmamış ${base.count { it.tech.isEmpty() || st.techs.none { t -> t.id == it.tech } }}", techFlt == "") { techFlt = "" } }
+            }
+        }
+        if (vm.onlyOwnRepairs) item { Text("Size atanan cihazlar gösteriliyor.", style = mutStyle) }
         // Bekleyen iş uyarıları: dokununca yalnızca o cihazlar listelenir
         if (readyLong.isNotEmpty()) item { AlertCard("${readyLong.size} cihaz hazır, $READY_DAYS günden uzun süredir teslim alınmadı", flt == -2) { flt = if (flt == -2) -1 else -2 } }
         if (partsLong.isNotEmpty()) item { AlertCard("${partsLong.size} cihaz $PARTS_DAYS günden uzun süredir parça bekliyor", flt == -3) { flt = if (flt == -3) -1 else -3 } }
@@ -133,7 +153,7 @@ fun RepairsScreen(vm: AppViewModel, padding: PaddingValues, onOpen: (String?) ->
         if (list.isEmpty()) item {
             Text("Henüz cihaz yok. Sağ alttaki + ile ilk cihazı kaydedin.", style = mutStyle, modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
-        items(list, key = { it.id }) { r -> RepairCard(r, vm.featDeposit, vm.featWarranty, vm.featChanged) { onOpen(r.id) } }
+        items(list, key = { it.id }) { r -> RepairCard(r, vm.featDeposit, vm.featWarranty, vm.featChanged, st.techName(r.tech)) { onOpen(r.id) } }
     }
 }
 
@@ -164,14 +184,16 @@ private fun AlertCard(text: String, on: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun RepairCard(r: Repair, showDeposit: Boolean, showWarranty: Boolean, showChanged: Boolean, onClick: () -> Unit) {
+private fun RepairCard(r: Repair, showDeposit: Boolean, showWarranty: Boolean, showChanged: Boolean, techName: String = "", onClick: () -> Unit) {
     AppCard(onClick = onClick) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(r.model, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); StatusPill(r.st)
+            Text(r.model, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); StatusPill(r)
         }
         Text(r.name + if (r.phone.isNotBlank()) " · " + fmtPhone(r.phone) else "", style = mutStyle)
         if (r.issue.isNotBlank()) Text(r.issue, style = mutStyle)
         if (r.lock.isNotEmpty()) Text(lockText(r.lockType, r.lock), style = mutStyle)
+        if (r.atService) Text("Dış servis: ${r.svcName}" + daysSince(r.svcOut).takeIf { it >= 1 }?.let { " · $it gündür orada" }.orEmpty(), style = mutStyle, color = LocalColors.current.st[4].first)
+        if (techName.isNotEmpty()) Text("Teknisyen: $techName", style = mutStyle)
         if (r.st == 2 || r.st == 4) daysSince(r.stSince).takeIf { it >= 1 }?.let { d ->
             val late = (r.st == 2 && d >= READY_DAYS) || (r.st == 4 && d >= PARTS_DAYS)
             Text(if (r.st == 2) "$d gündür hazır" else "$d gündür parça bekliyor", style = mutStyle, color = if (late) LocalColors.current.st[4].first else LocalColors.current.mut)
@@ -217,6 +239,14 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
     var tests by remember { mutableStateOf(old?.tests ?: emptyList()) }
     var testing by remember { mutableStateOf(false) }
     var waMenu by remember { mutableStateOf(false) }
+    // Dış servis ve teknisyen
+    var svc by remember { mutableStateOf(old?.svc ?: "") }
+    var svcName by remember { mutableStateOf(old?.svcName ?: "") }
+    var svcOut by remember { mutableStateOf(old?.svcOut ?: "") }
+    var svcBack by remember { mutableStateOf(old?.svcBack ?: "") }
+    var svcCost by remember { mutableStateOf(amountText(old?.svcCost ?: 0.0)) }
+    var picking by remember { mutableStateOf(false) }
+    var tech by remember { mutableStateOf(old?.tech ?: (vm.myTech?.id ?: "")) }
     // Yetkiler: yeni kayıtta ücret yazmak serbest; kayıtlı cihazın ücretini değiştirmek ayrı yetki
     val canEdit = vm.can(com.cepatolyesi.app.Perm.REPAIR_EDIT)
     val canPrice = canEdit && (old == null || vm.can(com.cepatolyesi.app.Perm.REPAIR_PRICE))
@@ -245,6 +275,8 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
         stDate = old?.stDate ?: "", changed = changed, pub = pub,
         signIn = st.repairs.firstOrNull { it.id == recId }?.signIn ?: "", signOut = st.repairs.firstOrNull { it.id == recId }?.signOut ?: "", deposit = parseAmount(deposit), warranty = warranty.toIntOrNull() ?: 0, doneDate = old?.doneDate ?: "",
         by = old?.by ?: (vm.account?.let { it.name.ifBlank { it.email } } ?: ""), photos = photos, tests = tests,
+        svc = svc, svcName = if (svc.isEmpty()) "" else svcName, svcOut = if (svc.isEmpty()) "" else svcOut, svcBack = if (svc.isEmpty()) "" else svcBack,
+        svcCost = if (svc.isEmpty()) 0.0 else parseAmount(svcCost), tech = tech,
     ).let { if (it.lock.isEmpty()) it.copy(lockType = "") else it }
     fun validate(): Boolean {
         val bad = when {
@@ -349,7 +381,22 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
             }
             if (vm.featChanged) ChangedParts(changed) { changed = it }
             Label("Durum")
-            StatusField(status) { status = it }
+            val outNow = svc.isNotEmpty() && svcBack.isEmpty()
+            StatusField(status, outNow, onService = if (canEdit) ({ picking = true }) else null) {
+                status = it
+                if (outNow) svcBack = today()   // başka duruma geçti: servisten geri geldi
+            }
+            if (picking) ServicePicker(vm, onPick = { s ->
+                svc = s.id; svcName = s.name; svcOut = today(); svcBack = ""; picking = false
+                if (!com.cepatolyesi.app.isOpen(status) || status == 2) status = 1
+            }) { picking = false }
+            else if (svc.isNotEmpty()) ServiceInfo(svcName, st.services.firstOrNull { it.id == svc }?.phone.orEmpty(), svcOut, svcBack, svcCost, canPrice, canEdit,
+                onCost = { svcCost = it }, onBack = { svcBack = today(); status = 1 }, onChange = { picking = true },
+                onRemove = { svc = ""; svcName = ""; svcOut = ""; svcBack = ""; svcCost = "" })
+            if (st.techs.isNotEmpty()) {
+                Label("Teknisyen")
+                TechField(st.techs, tech, canEdit && (old == null || vm.can(com.cepatolyesi.app.Perm.TECH_ASSIGN))) { tech = it }
+            }
             if (vm.featPhotos) PhotoStrip(vm, photos, canEdit) { photos = it }
             // Cihaz testleri (QR ile test edilen telefondan gelen sonuçlar)
             if (tests.isNotEmpty()) {
@@ -491,13 +538,16 @@ private fun SupplierField(value: String, all: List<String>, onChange: (String) -
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun StatusField(value: Int, onChange: (Int) -> Unit) {
+private fun StatusField(value: Int, atService: Boolean = false, onService: (() -> Unit)? = null, onChange: (Int) -> Unit) {
     var open by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = open, onExpandedChange = { open = it }) {
-        OutlinedTextField(STATUSES[value], {}, Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable), readOnly = true, colors = fieldColors(),
+        OutlinedTextField(if (atService) "Dış serviste" else STATUSES[value], {}, Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable), readOnly = true, colors = fieldColors(),
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(open) })
         ExposedDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            com.cepatolyesi.app.STATUS_ORDER.forEach { i -> DropdownMenuItem(text = { Text(STATUSES[i]) }, onClick = { onChange(i); open = false }) }
+            com.cepatolyesi.app.STATUS_ORDER.forEach { i ->
+                DropdownMenuItem(text = { Text(STATUSES[i]) }, onClick = { onChange(i); open = false })
+                if (i == 1 && onService != null) DropdownMenuItem(text = { Text("Dış serviste…") }, onClick = { open = false; onService() })
+            }
         }
     }
 }
