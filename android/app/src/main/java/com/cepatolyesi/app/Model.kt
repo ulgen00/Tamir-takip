@@ -30,8 +30,31 @@ const val CAT_PART = "Parça"
 /** Stok kalemi türü: tamir parçası ya da satış ürünü (aksesuar vb.) */
 const val STOCK_PART = "parca"
 const val STOCK_SALE = "satis"
-/** Alınan ikinci el telefonun kondisyonu */
-val CONDITIONS = listOf("Sıfır", "Çok iyi", "İyi", "Orta", "Kötü", "Arızalı")
+/** Telefonun kondisyonu: "Sıfır" ya da "İkinci el", ikinci elde alt başlık: "İkinci el (İyi)" */
+const val COND_NEW = "Sıfır"
+const val COND_USED = "İkinci el"
+val USED_GRADES = listOf("Çok iyi", "İyi", "Orta", "Kötü", "Arızalı")
+fun usedCond(grade: String) = if (grade.isEmpty()) COND_USED else "$COND_USED ($grade)"
+/** Ana kondisyon (Sıfır / İkinci el / boş) ve ikinci el derecesi */
+fun condMain(c: String) = when { c == COND_NEW -> COND_NEW; c.startsWith(COND_USED) -> COND_USED; else -> "" }
+fun condGrade(c: String) = c.substringAfter("(", "").substringBefore(")")
+/**
+ * Kaydedilmiş kondisyonu yeni biçime çevirir: eski kayıtlardaki tek başına "İyi" -> "İkinci el (İyi)";
+ * başka programlardan gelen "İkinci El", "2. el", "Yeni" gibi yazımlar da tanınır. Tanınmayan metin olduğu gibi kalır.
+ */
+fun normCond(raw: String): String {
+    val t = raw.trim()
+    if (t.isEmpty()) return ""
+    val l = t.lowercase(java.util.Locale("tr", "TR"))
+    USED_GRADES.firstOrNull { it.lowercase(java.util.Locale("tr", "TR")) == l }?.let { return usedCond(it) }
+    if (l == "sıfır" || l == "sifir" || l == "yeni" || l == "sıfır ürün") return COND_NEW
+    val used = Regex("^(ikinci el|i̇kinci el|2\\.? ?el|ikinciel)").find(l)
+    if (used != null) {
+        val g = condGrade(t).trim().lowercase(java.util.Locale("tr", "TR"))
+        return usedCond(USED_GRADES.firstOrNull { it.lowercase(java.util.Locale("tr", "TR")) == g } ?: "")
+    }
+    return t
+}
 
 /** e-Devlet IMEI kaydı sonucu. sinif: kayitli / kayitsiz / kapali / bilinmiyor */
 data class Edv(val imei: String, val durum: String, val sinif: String, val kaynak: String, val tarih: String, val model: String) {
@@ -484,6 +507,11 @@ class Store(var file: File?) {
         tx.removeAll { it.rid == p.id && it.cat == CAT_PHONE_SALE }
         save()
     }
+    /** Başka programdan aktarılan telefonlar: kasaya yazılmaz, tek seferde kaydedilir */
+    fun importPhones(list: List<Phone>) {
+        list.forEach { p -> phones.add(p); if (p.imei.length >= 8 && p.model.isNotBlank()) tac[p.imei.take(8)] = p.model }
+        save()
+    }
     fun deletePhone(id: String) { phones.removeAll { it.id == id }; save() }
 
     // ---- Stok ----
@@ -588,7 +616,7 @@ class Store(var file: File?) {
         private fun num(o: JSONObject, k: String) = o.optDouble(k, 0.0).let { if (it.isNaN()) 0.0 else it }
         fun phoneOf(o: JSONObject) = Phone(
             id = o.optString("id").ifEmpty { uid() }, model = o.optString("model"), imei = o.optString("imei"), specs = o.optString("specs"),
-            condition = o.optString("condition"), buyDate = o.optString("buyDate").ifEmpty { today() }, buyPrice = num(o, "buyPrice"),
+            condition = normCond(o.optString("condition")), buyDate = o.optString("buyDate").ifEmpty { today() }, buyPrice = num(o, "buyPrice"),
             seller = o.optString("seller"), sellerPhone = o.optString("sellerPhone"), sellerId = o.optString("sellerId"), note = o.optString("note"),
             edv = o.optJSONObject("edv")?.let { edvOf(it) },
             sold = o.optBoolean("sold"), saleDate = o.optString("saleDate"), salePrice = num(o, "salePrice"),

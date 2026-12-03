@@ -361,6 +361,7 @@ fun SettingsScreen(vm: AppViewModel, padding: PaddingValues) {
         if (vm.showTech && vm.featChanged) ChangePartsSection(vm)
         if (vm.showTech && (vm.account == null || vm.account?.isOwner == true)) TechSection(vm) { t -> ask = Triple(t, { ask = null }, null) }
         if (vm.showTech && vm.can(com.cepatolyesi.app.Perm.REPAIR_EDIT)) ServicesSection(vm)
+        if (vm.showSales && vm.can(com.cepatolyesi.app.Perm.PHONE_BUY)) ImportSection(vm)
 
 
         Text("Yedekleme", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))

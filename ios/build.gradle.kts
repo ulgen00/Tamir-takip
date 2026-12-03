@@ -18,6 +18,7 @@ val kaynakKopyala by tasks.registering(Sync::class) {
             "com/cepatolyesi/app/ui/PhotoStrip.kt",
             "com/cepatolyesi/app/ui/PlatformDialog.kt",
             "com/cepatolyesi/app/ReceiptPrint.kt",
+            "com/cepatolyesi/app/ZipRead.kt",
         )
     }
     into(androidKopya)

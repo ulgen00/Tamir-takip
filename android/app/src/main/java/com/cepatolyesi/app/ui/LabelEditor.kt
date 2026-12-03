@@ -73,7 +73,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /** Satış etiketi önizlemesindeki örnek telefon */
-val SAMPLE_PHONE = com.cepatolyesi.app.Phone("S4P9X2", "iPhone 13", "356015060194519", "128 GB, gece yarısı", "Çok iyi", today(), 18000.0, "", "", "", "",
+val SAMPLE_PHONE = com.cepatolyesi.app.Phone("S4P9X2", "iPhone 13", "356015060194519", "128 GB, gece yarısı", "İkinci el (Çok iyi)", today(), 18000.0, "", "", "", "",
     com.cepatolyesi.app.Edv("356015060194519", "Kayıtlı", "kayitli", "", "", ""), askPrice = 24500.0)
 fun sampleData(k: LabelKind, shop: String, maskImei: Boolean = false): LabelData =
     if (k == LabelKind.SALE) LabelTemplate.phoneData(SAMPLE_PHONE, shop, maskImei) else LabelTemplate.repairData(SAMPLE_REPAIR, shop)

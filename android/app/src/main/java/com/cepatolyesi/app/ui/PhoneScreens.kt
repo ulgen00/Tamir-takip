@@ -65,7 +65,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cepatolyesi.app.AppViewModel
-import com.cepatolyesi.app.CONDITIONS
+import com.cepatolyesi.app.COND_NEW
+import com.cepatolyesi.app.COND_USED
+import com.cepatolyesi.app.USED_GRADES
+import com.cepatolyesi.app.condGrade
+import com.cepatolyesi.app.condMain
+import com.cepatolyesi.app.usedCond
 import com.cepatolyesi.app.ImeiState
 import com.cepatolyesi.app.Phone
 import com.cepatolyesi.app.amountText
@@ -236,7 +241,14 @@ fun PhoneSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                 Label("Özellikler (hafıza, renk vb.)")
                 OutlinedTextField(specs, { specs = it }, Modifier.fillMaxWidth(), singleLine = true, colors = fieldColors(), placeholder = { Text("Örn. 128 GB, siyah, kutulu") })
                 Label("Kondisyon")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { CONDITIONS.forEach { k -> FChip(k, cond == k) { cond = if (cond == k) "" else k } } }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FChip(COND_NEW, cond == COND_NEW) { cond = if (cond == COND_NEW) "" else COND_NEW }
+                    FChip(COND_USED, condMain(cond) == COND_USED) { cond = if (condMain(cond) == COND_USED) "" else COND_USED }
+                }
+                // İkinci elin alt başlığı: "İkinci el (İyi)"
+                if (condMain(cond) == COND_USED) FlowRow(Modifier.padding(start = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    USED_GRADES.forEach { g -> FChip(g, condGrade(cond) == g) { cond = usedCond(if (condGrade(cond) == g) "" else g) } }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(Modifier.weight(1f)) {
                         Label("Alış fiyatı (₺)", true)

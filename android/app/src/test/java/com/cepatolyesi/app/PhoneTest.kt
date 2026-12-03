@@ -46,6 +46,7 @@ class PhoneTest {
         field(1).performTextInput("35601506")
         rule.waitUntil(10_000) { rule.onAllNodes(hasText("Samsung Galaxy Alpha")).fetchSemanticsNodes().isNotEmpty() }
         field(2).performTextInput("32 GB, beyaz")
+        rule.onNodeWithText("İkinci el").performScrollTo().performClick()
         rule.onNodeWithText("İyi").performScrollTo().performClick()
         rule.onNodeWithText("Alışı kaydet").performScrollTo().performClick()
         rule.onNodeWithText("Alış fiyatını yazın.").assertExists(); ok()
@@ -63,7 +64,7 @@ class PhoneTest {
         rule.onNodeWithText("Alışı kaydet").performScrollTo().performClick(); rule.waitForIdle()
 
         val p = vm.store.phones.single()
-        assertEquals("Samsung Galaxy Alpha", p.model); assertEquals(2000.0, p.buyPrice, 0.0); assertEquals("İyi", p.condition)
+        assertEquals("Samsung Galaxy Alpha", p.model); assertEquals(2000.0, p.buyPrice, 0.0); assertEquals("İkinci el (İyi)", p.condition)
         assertEquals("12345678901", p.sellerId); assertTrue(!p.sold)
         assertEquals(listOf(Triple("out", 2000.0, CAT_PHONE_BUY)), vm.store.tx.map { Triple(it.type, it.amt, it.cat) })
         rule.onNodeWithText("Stokta 1").assertExists()

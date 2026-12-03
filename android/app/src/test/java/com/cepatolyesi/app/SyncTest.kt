@@ -32,7 +32,7 @@ class SyncTest {
         a.addStock(StockItem("s1", STOCK_PART, "iPhone 13 ekran", 5, 900.0), toCash = false)
         a.upsertRepair(repair("r1", "Ali").copy(parts = listOf(UsedPart("s1", "iPhone 13 ekran", 1, 900.0))))
         a.upsertTx(Tx("t1", "in", 500.0, "Diğer gelir", "2026-11-28", "", ""))
-        a.buyPhone(Phone("p1", "Galaxy S21", "", "", "İyi", "2026-11-28", 7000.0, "Veli", "", "", "", null), toCash = true)
+        a.buyPhone(Phone("p1", "Galaxy S21", "", "", "İkinci el (İyi)", "2026-11-28", 7000.0, "Veli", "", "", "", null), toCash = true)
         assertEquals(4, a.stock.single().qty)
         assertTrue(ea.pending().isNotEmpty())
         ea.run(api, owner.token)

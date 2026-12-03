@@ -163,6 +163,12 @@ Geliştirmeye bu uygulama üzerinden devam ediliyor; iPhone için web sürümü 
 - **Hatırlatmalar:** 7 günden uzun süredir hazır duran ve garantisi 7 gün içinde bitecek cihazlar için uyarı kartı;
   dokununca her müşteri için hazır WhatsApp mesajıyla "Hatırlat".
 - **Excel'e aktar:** Ayarlar > "Excel dosyası oluştur" — tamirler, kasa, stok, telefonlar, cari hesap ayrı sayfalarda.
+- **Kondisyon:** "Sıfır" ya da "İkinci el"; ikinci elin alt başlığı seçilebilir: "İkinci el (Çok iyi / İyi / Orta / Kötü / Arızalı)".
+  Eski kayıtlardaki "İyi" gibi değerler okunurken "İkinci el (İyi)" olur (`normCond`, Model.kt).
+- **Başka programdan aktar** (Ayarlar): Excel (.xlsx) ya da CSV telefon listesi (Vanta envanter raporu vb.) Alım-Satım stoğuna eklenir.
+  Sütunlar başlıklarından tanınır (cihaz adı/model, marka, IMEI, renk/hafıza, kondisyon, alış fiyatı/tarihi, satıcı, not);
+  "Apple iPhone 11 (İkinci El, Green)" model + kondisyon + özellik olarak ayrılır, tanınmayan sütunlar ve eski ad nota yazılır.
+  Önce önizleme gösterilir; kayıtlı IMEI'ler atlanır, kasaya bir şey yazılmaz (`PhoneImport.kt`, `ui/ImportSection.kt`).
 - **Stok sayımı:** Stok > "Stok sayımı"; barkod okutarak (ürün barkodu ya da kalemin kodu) ya da −/+ ile sayılır,
   fark raporu gösterilir, "Farkları stoğa işle" ile "Sayım" hareketi yazılır. Stok kaleminde "Barkod" alanı vardır.
 - **Cihaz fotoğrafları:** cihaz formunda "Fotoğraf çek" (kamera) ve "Galeriden" (birden çok); uzun kenarı 1280 piksel
