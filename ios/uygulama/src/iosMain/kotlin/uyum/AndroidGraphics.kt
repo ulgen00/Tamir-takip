@@ -69,7 +69,11 @@ class Typeface private constructor(val bold: Boolean) {
 }
 
 open class Paint() {
-    companion object { const val ANTI_ALIAS_FLAG = 1 }
+    companion object {
+        const val ANTI_ALIAS_FLAG = 1
+        private val widths = HashMap<String, Float>()
+        private val widthsLock = platform.Foundation.NSLock()
+    }
     enum class Cap { BUTT, ROUND, SQUARE }
     enum class Join { MITER, ROUND, BEVEL }
     enum class Align { LEFT, CENTER, RIGHT }
@@ -93,13 +97,39 @@ open class Paint() {
         it.strokeJoin = when (strokeJoin) { Join.ROUND -> org.jetbrains.skia.PaintStrokeJoin.ROUND; Join.BEVEL -> org.jetbrains.skia.PaintStrokeJoin.BEVEL; else -> org.jetbrains.skia.PaintStrokeJoin.MITER }
         it.mode = when (style) { Style.STROKE -> PaintMode.STROKE; Style.FILL_AND_STROKE -> PaintMode.STROKE_AND_FILL; else -> PaintMode.FILL }
     }
-    fun measureText(s: String): Float = if (s.isEmpty()) 0f else font().measureTextWidth(s)
+    /**
+     * Yazının genişliği. iPhone'da Skia'nın ölçtüğü genişlik çizdiğinden dar çıkıyordu (sağa yaslı etiket öğeleri
+     * kenardan taşıyordu); bu yüzden yazı bir kez gizlice çizilip mürekkebin bittiği yer de ölçülür, büyüğü alınır.
+     */
+    fun measureText(s: String): Float {
+        if (s.isEmpty()) return 0f
+        val key = "${typeface?.bold == true}|$textSize|$isAntiAlias|$s"
+        widthsLock.lock(); val known = widths[key]; widthsLock.unlock()
+        if (known != null) return known
+        val f = font()
+        val metric = f.measureTextWidth(s)
+        val w = runCatching {
+            val pad = textSize.toInt() + 4
+            val bw = (maxOf(metric, textSize * s.length * 0.75f) * 2 + pad * 2).toInt().coerceIn(16, 8000)
+            val bh = (textSize * 2.2f).toInt() + 8
+            val bmp = org.jetbrains.skia.Bitmap().apply { allocN32Pixels(bw, bh); erase(Color.WHITE) }
+            org.jetbrains.skia.Canvas(bmp).drawString(s, pad.toFloat(), textSize * 1.5f, f, org.jetbrains.skia.Paint().also { it.color = Color.BLACK; it.isAntiAlias = isAntiAlias })
+            val px = bmp.readPixels() ?: return@runCatching metric
+            var right = -1
+            outer@ for (x in bw - 1 downTo 0) for (y in 0 until bh) if ((px[(y * bw + x) * 4].toInt() and 0xff) < 200) { right = x; break@outer }
+            if (right < 0) metric else maxOf(metric, (right - pad + 1).toFloat())
+        }.getOrDefault(metric)
+        widthsLock.lock(); if (widths.size > 4000) widths.clear(); widths[key] = w; widthsLock.unlock()
+        return w
+    }
     /** Taban çizgisinden yukarı (negatif) */
     fun ascent(): Float = font().metrics.ascent
     fun descent(): Float = font().metrics.descent
     fun breakText(text: String, forwards: Boolean, maxWidth: Float, measured: FloatArray?): Int {
-        var n = 0
-        while (n < text.length && measureText(text.substring(0, n + 1)) <= maxWidth) n++
+        // Sığan en uzun baş kısım (ikili arama; ölçüm pahalı)
+        var lo = 0; var hi = text.length
+        while (lo < hi) { val mid = (lo + hi + 1) / 2; if (measureText(text.substring(0, mid)) <= maxWidth) lo = mid else hi = mid - 1 }
+        val n = lo
         measured?.let { if (it.isNotEmpty()) it[0] = measureText(text.substring(0, n)) }
         return n
     }
