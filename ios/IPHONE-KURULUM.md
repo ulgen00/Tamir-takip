@@ -23,6 +23,7 @@ Gerekenler: Xcode (App Store'dan, ücretsiz), Apple hesabı (ücretsiz), iPhone 
 3. Telefonda "Güvenilmeyen Geliştirici" derse: **Ayarlar › Genel › VPN ve Cihaz Yönetimi** › Apple hesabınız › **Güven**. Sonra Cihazio'yu açın.
 
 ## Bilinmesi gerekenler
+- Derleme "Error occurred during initialization of VM" ya da "Unable to load native library" derse: Java bozuk inmiştir. Yeni sürümde derleme bunu kendisi fark edip Java'yı yeniden indirir; olmazsa Terminal'de proje klasöründe `rm -rf ios/.jdk` yazıp tekrar ▶'ye basın.
 - Ücretsiz Apple hesabıyla yüklenen uygulama **7 gün** çalışır; sonra iPhone'u takıp ▶'ye yeniden basmak yeterlidir (kayıtlar silinmez, sunucuda da durur).
 - Yıllık 99 $'lık Apple Developer hesabıyla TestFlight üzerinden 1 yıllık, kablosuz kurulum ve çalışanlara dağıtım yapılabilir.
 - Sürüm 7.4 (Android'deki 7.4 ile aynı özellikler). Çalışanlar: giriş ve eşitleme, tamir / alım-satım / stok / kasa / cari hesap, dış servis ve teknisyenler, fiyat listesi, hatırlatmalar, raporlar, kamerayla barkod okuma (IMEI, stok barkodu, stok sayımı; fener düğmesiyle), galerideki fotoğraftan IMEI okuma, cihaz fotoğrafı çekme ve galeriden seçme, kimliği kamerayla otomatik çekme (TC no ve ad okunur), rehberden kişi seçme, yedeği kaydetme/yükleme ve Excel'den telefon aktarma (Dosyalar uygulamasıyla), e-Devlet sorgusu, etiket tasarımı ve Wi-Fi etiket yazıcısı, WhatsApp mesajları, teslim fişi ve alış/satış belgesi (imzalı PDF; iPhone'un paylaşma menüsüyle WhatsApp'a gönderme, AirPrint ile yazdırma), Excel dosyası, durum bağlantısı (QR), mağazalar ve çalışanlar.
