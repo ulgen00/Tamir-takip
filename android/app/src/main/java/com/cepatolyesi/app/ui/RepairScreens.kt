@@ -291,7 +291,7 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
 
     ModalBottomSheet(onDismissRequest = onClose, sheetState = sheet, containerColor = LocalColors.current.bg) {
         // Başlık ve × sabit; form altında kayar
-        Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding()) {
+        Column(Modifier.fillMaxWidth().tapHidesKeyboard().imePadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(if (old == null) "Yeni cihaz" else "Cihaz detayı", style = androidx.compose.material3.MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                 IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Kapat") }

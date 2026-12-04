@@ -61,7 +61,7 @@ fun StockCountDialog(vm: AppViewModel, items: List<StockItem>, onClose: () -> Un
     val sorted = remember(items) { items.sortedBy { it.name.lowercase() } }
     val diffs = sorted.filter { counted[it.id] != null && counted[it.id] != it.qty }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.fillMaxSize().background(c.bg).safeDrawingPadding().padding(horizontal = 14.dp)) {
+        Column(Modifier.tapHidesKeyboard().fillMaxSize().background(c.bg).safeDrawingPadding().padding(horizontal = 14.dp)) {
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(if (report) "Sayım farkları" else "Stok sayımı", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                 IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Kapat") }

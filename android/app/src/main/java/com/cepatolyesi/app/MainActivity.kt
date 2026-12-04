@@ -14,6 +14,7 @@ import com.cepatolyesi.app.ui.AppRoot
 import com.cepatolyesi.app.ui.LoginScreen
 import com.cepatolyesi.app.ui.AppTheme
 import com.cepatolyesi.app.ui.colorsFor
+import com.cepatolyesi.app.ui.tapHidesKeyboard
 
 class MainActivity : ComponentActivity() {
     private val vm: AppViewModel by viewModels()
@@ -31,7 +32,10 @@ class MainActivity : ComponentActivity() {
             }
             AppTheme(dark, colorsFor(vm.palette, vm.customHue, dark)) {
                 // Online sistem: giriş yapılmadıysa giriş ekranı
-                if (vm.loginRequired && vm.account == null) LoginScreen(vm) else AppRoot(vm, dark)
+                // Boş bir yere dokununca klavye kapanır
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.tapHidesKeyboard()) {
+                    if (vm.loginRequired && vm.account == null) LoginScreen(vm) else AppRoot(vm, dark)
+                }
             }
         }
     }

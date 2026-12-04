@@ -132,7 +132,7 @@ fun CariSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
         st.upsertCari(Cari(recId, kind, name.trim(), phone.trim(), note.trim())); return true
     }
     ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = c.bg) {
-        Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding()) {
+        Column(Modifier.fillMaxWidth().tapHidesKeyboard().imePadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(if (saved == null) (if (cust) "Yeni veresiye müşteri" else "Yeni toptancı") else name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                 IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Kapat") }

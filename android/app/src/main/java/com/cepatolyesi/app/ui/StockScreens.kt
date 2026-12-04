@@ -229,7 +229,7 @@ fun StockSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
     fun warn(t: String, f: FocusRequester) { ask = Triple(t, { ask = null; runCatching { f.requestFocus() } }, null) }
 
     ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = c.bg) {
-        Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding()) {
+        Column(Modifier.fillMaxWidth().tapHidesKeyboard().imePadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(if (old == null) "Stoğa ekle" else "Stok kalemi", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                 IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Kapat") }
@@ -370,7 +370,7 @@ private fun TransferDialog(vm: AppViewModel, item: StockItem, onClose: () -> Uni
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = wideDialogProps()) {
-        Column(Modifier.padding(16.dp).widthIn(max = 460.dp).fillMaxWidth().background(c.surf, androidx.compose.foundation.shape.RoundedCornerShape(20.dp)).padding(18.dp)) {
+        Column(Modifier.tapHidesKeyboard().padding(16.dp).widthIn(max = 460.dp).fillMaxWidth().background(c.surf, androidx.compose.foundation.shape.RoundedCornerShape(20.dp)).padding(18.dp)) {
             Text("Mağazaya gönder", style = MaterialTheme.typography.titleLarge)
             Text("${item.name} · ${vm.branchName} mağazasında ${item.qty} adet", style = mutStyle)
             Label("Gönderilecek mağaza")

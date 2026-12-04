@@ -218,7 +218,7 @@ fun PhoneSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
     val edvWarn = edvNow?.warnings.orEmpty()
 
     ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = c.bg) {
-        Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding()) {
+        Column(Modifier.fillMaxWidth().tapHidesKeyboard().imePadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(if (old == null) "Telefon al" else if (old.sold) "Satılan telefon" else "Stoktaki telefon", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                 IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Kapat") }

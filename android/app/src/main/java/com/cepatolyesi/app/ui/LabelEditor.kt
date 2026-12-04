@@ -115,7 +115,7 @@ fun LabelEditor(vm: AppViewModel, kind: LabelKind = LabelKind.REPAIR, onClose: (
         // Pencere boşlukları kendisi alırsa onlar, almazsa ana ekrandan ölçülenler kullanılır (ikisi birden değil)
         val inner = WindowInsets.safeDrawing
         val got = with(density) { inner.getBottom(this) > 0 || inner.getTop(this) > 0 }
-        Column(Modifier.fillMaxSize().background(c.bg).then(if (got) Modifier.safeDrawingPadding() else Modifier.padding(outer))) {
+        Column(Modifier.fillMaxSize().tapHidesKeyboard().background(c.bg).then(if (got) Modifier.safeDrawingPadding() else Modifier.padding(outer))) {
             Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(if (sale) "Satış etiketi tasarımı" else "Tamir etiketi tasarımı", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                 IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Kapat") }

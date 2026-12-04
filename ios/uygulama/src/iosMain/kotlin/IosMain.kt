@@ -23,6 +23,7 @@ import com.cepatolyesi.app.ui.AppRoot
 import com.cepatolyesi.app.ui.AppTheme
 import com.cepatolyesi.app.ui.LoginScreen
 import com.cepatolyesi.app.ui.colorsFor
+import com.cepatolyesi.app.ui.tapHidesKeyboard
 import kotlinx.coroutines.delay
 import platform.UIKit.UIViewController
 
@@ -32,7 +33,7 @@ object IosApp : android.app.Application()
 object BuildConfigInfo {
     fun versionName(ctx: android.content.Context): String = IOS_VERSION + " (iPhone)"
 }
-const val IOS_VERSION = "7.4"
+const val IOS_VERSION = "7.5"
 
 private val vm by lazy { AppViewModel(IosApp) }
 
@@ -44,7 +45,8 @@ fun cihazioEkrani(): UIViewController = ComposeUIViewController {
     val dark = when (vm.theme) { ThemeMode.AUTO -> isSystemInDarkTheme(); ThemeMode.DARK -> true; ThemeMode.LIGHT -> false }
     CompositionLocalProvider(LocalContext provides IosApp) {
         AppTheme(dark, colorsFor(vm.palette, vm.customHue, dark)) {
-            Box(Modifier.fillMaxSize()) {
+            // Boş bir yere dokununca klavye kapanır (düğme ve yazı alanları hariç)
+            Box(Modifier.fillMaxSize().tapHidesKeyboard()) {
                 if (vm.loginRequired && vm.account == null) LoginScreen(vm) else AppRoot(vm, dark)
                 ToastHost(Modifier.align(Alignment.BottomCenter))
             }
