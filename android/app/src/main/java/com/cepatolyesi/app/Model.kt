@@ -266,8 +266,12 @@ class Store(var file: File?) {
     /** Her kayıttan sonra çağrılır (online eşitlemeyi tetikler) */
     var onChange: (() -> Unit)? = null
     private var muted = false
+    /** Toplu işlemde her adımda değil, sonunda bir kez kaydedilir */
+    private var holding = false
+    private fun batch(f: () -> Unit) { holding = true; try { f() } finally { holding = false }; save() }
 
     fun save() {
+        if (holding) return
         val f = file
         if (f != null) {
             val tmp = File(f.parentFile, f.name + ".tmp")
@@ -513,6 +517,10 @@ class Store(var file: File?) {
         save()
     }
     fun deletePhone(id: String) { phones.removeAll { it.id == id }; save() }
+    /** Toplu silme (listeden seçilenler); tek tek silmeyle aynı sonuç, tek kayıt */
+    fun deleteRepairs(ids: Collection<String>) = batch { ids.forEach(::deleteRepair) }
+    fun deletePhones(ids: Collection<String>) = batch { ids.forEach(::deletePhone) }
+    fun deleteStocks(ids: Collection<String>) = batch { ids.forEach(::deleteStock) }
 
     // ---- Stok ----
     fun upsertStock(s: StockItem) {

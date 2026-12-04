@@ -100,9 +100,25 @@ fun StockScreen(vm: AppViewModel, padding: PaddingValues, onOpen: (String) -> Un
     val saleList = if (!showSale) emptyList() else sale.filter { (flt != 3 || it.low) && hit(it.name, it.note) }.sortedBy { it.name.norm() }
     val phoneList = if (!showSale || flt == 3) emptyList() else phones.filter { hit(it.model, it.imei, it.specs) }.sortedBy { it.model.norm() }
 
+    // Toplu silme: stok kalemleri (stok silme yetkisi) ve stoktaki telefonlar (telefon silme yetkisi); telefon kimlikleri "tel:" ile başlar
+    val canDelStock = vm.can(com.cepatolyesi.app.Perm.STOCK_DELETE)
+    val canDelPhone = vm.can(com.cepatolyesi.app.Perm.PHONE_DELETE)
+    val pick = rememberPicker()
+    val selectable = (if (canDelStock) (partList + saleList).map { it.id } else emptyList()) + (if (canDelPhone) phoneList.map { "tel:" + it.id } else emptyList())
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = padding.calculateTopPadding() + 6.dp, bottom = padding.calculateBottomPadding() + 96.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { Text("Stok", style = MaterialTheme.typography.titleLarge) }
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Stok", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                SelectButton(pick, selectable.isNotEmpty())
+            }
+        }
+        if (pick.on) @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class) stickyHeader(key = "secim") {
+            SelectBar(pick, selectable, "kayıt", "Seçilen ürünler stoktan, telefonlar Alım-Satım'dan silinir. Kasa kayıtları silinmez.") { ids ->
+                vm.store.deleteStocks(ids.filterNot { it.startsWith("tel:") })
+                vm.store.deletePhones(ids.filter { it.startsWith("tel:") }.map { it.removePrefix("tel:") })
+            }
+        }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (vm.showTech) AppCard(Modifier.weight(1f)) {
@@ -144,14 +160,14 @@ fun StockScreen(vm: AppViewModel, padding: PaddingValues, onOpen: (String) -> Un
         }
         if (partList.isNotEmpty()) {
             if (both) item { SectionTitle("Tamir parçaları") }
-            items(partList, key = { it.id }) { s -> StockCard(s, adjust?.let { f -> { d: Int -> f(s.id, d) } }) { onOpen(s.id) } }
+            items(partList, key = { it.id }) { s -> StockCard(s, adjust?.let { f -> { d: Int -> f(s.id, d) } }, pick.state(s.id), if (canDelStock) ({ pick.start(s.id) }) else null) { pick.tap(s.id) { onOpen(s.id) } } }
         }
         if (saleList.isNotEmpty() || phoneList.isNotEmpty()) {
             if (both) item { SectionTitle("Satış ürünleri") }
-            items(saleList, key = { it.id }) { s -> StockCard(s, adjust?.let { f -> { d: Int -> f(s.id, d) } }) { onOpen(s.id) } }
+            items(saleList, key = { it.id }) { s -> StockCard(s, adjust?.let { f -> { d: Int -> f(s.id, d) } }, pick.state(s.id), if (canDelStock) ({ pick.start(s.id) }) else null) { pick.tap(s.id) { onOpen(s.id) } } }
             if (phoneList.isNotEmpty()) {
                 item { Text("Telefonlar (Alım-Satım)", style = mutStyle, modifier = Modifier.padding(top = 4.dp)) }
-                items(phoneList, key = { "p" + it.id }) { p -> StockPhoneCard(p) { onOpenPhone(p.id) } }
+                items(phoneList, key = { "p" + it.id }) { p -> StockPhoneCard(p, pick.state("tel:" + p.id), if (canDelPhone) ({ pick.start("tel:" + p.id) }) else null) { pick.tap("tel:" + p.id) { onOpenPhone(p.id) } } }
             }
         }
     }
@@ -162,9 +178,9 @@ fun StockScreen(vm: AppViewModel, padding: PaddingValues, onOpen: (String) -> Un
 private fun SectionTitle(t: String) = Text(t, fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.padding(top = 6.dp))
 
 @Composable
-private fun StockCard(s: StockItem, onAdjust: ((Int) -> Unit)?, onClick: () -> Unit) {
+private fun StockCard(s: StockItem, onAdjust: ((Int) -> Unit)?, selected: Boolean? = null, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
     val c = LocalColors.current
-    AppCard(onClick = onClick) {
+    AppCard(onClick = onClick, onLongClick = onLongClick, selected = selected) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -175,16 +191,16 @@ private fun StockCard(s: StockItem, onAdjust: ((Int) -> Unit)?, onClick: () -> U
                 Text(listOfNotNull("Alış ${money(s.cost)}", if (s.price > 0) "Satış ${money(s.price)}" else null).joinToString(" · "), style = mutStyle)
                 if (s.note.isNotBlank()) Text(s.note, style = mutStyle, maxLines = 1)
             }
-            if (onAdjust != null) OutlinedIconButton(onClick = { onAdjust(-1) }, Modifier.size(38.dp), enabled = s.qty > 0) { Icon(Icons.Filled.Remove, "${s.name} bir azalt") }
+            if (onAdjust != null && selected == null) OutlinedIconButton(onClick = { onAdjust(-1) }, Modifier.size(38.dp), enabled = s.qty > 0) { Icon(Icons.Filled.Remove, "${s.name} bir azalt") }
             Text("${s.qty}", fontWeight = FontWeight.Bold, fontSize = 20.sp, textAlign = TextAlign.Center, modifier = Modifier.widthIn(min = 44.dp))
-            if (onAdjust != null) OutlinedIconButton(onClick = { onAdjust(1) }, Modifier.size(38.dp)) { Icon(Icons.Filled.Add, "${s.name} bir artır") }
+            if (onAdjust != null && selected == null) OutlinedIconButton(onClick = { onAdjust(1) }, Modifier.size(38.dp)) { Icon(Icons.Filled.Add, "${s.name} bir artır") }
         }
     }
 }
 
 @Composable
-private fun StockPhoneCard(p: Phone, onClick: () -> Unit) {
-    AppCard(onClick = onClick) {
+private fun StockPhoneCard(p: Phone, selected: Boolean? = null, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
+    AppCard(onClick = onClick, onLongClick = onLongClick, selected = selected) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(p.model, fontWeight = FontWeight.Bold)

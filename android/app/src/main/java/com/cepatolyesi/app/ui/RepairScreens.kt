@@ -106,8 +106,19 @@ fun RepairsScreen(vm: AppViewModel, padding: PaddingValues, onOpen: (String?) ->
     val warrantyEnding = if (vm.featWarranty) all.filter { it.st == com.cepatolyesi.app.ST_DELIVERED && (it.warrantyUntil ?: "") in today()..soon } else emptyList()
     val list = when (flt) { -1 -> all; -2 -> readyLong; -3 -> partsLong; -4 -> warrantyEnding; -5 -> atService; else -> all.filter { it.st == flt && !it.atService } }.sortedByDescending { it.date }
     val ctx = LocalContext.current
+    // Toplu silme: silme yetkisi olan, karta uzun basarak ya da “Seç” ile seçer
+    val canDel = vm.can(com.cepatolyesi.app.Perm.REPAIR_DELETE)
+    val pick = rememberPicker()
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = padding.calculateTopPadding() + 6.dp, bottom = padding.calculateBottomPadding() + 96.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { Text("Tamire gelen cihazlar", style = androidx.compose.material3.MaterialTheme.typography.titleLarge) }
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Tamire gelen cihazlar", style = androidx.compose.material3.MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                SelectButton(pick, canDel && list.isNotEmpty())
+            }
+        }
+        if (pick.on) @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class) stickyHeader(key = "secim") {
+            SelectBar(pick, list.map { it.id }, "cihaz kaydı", "Takılı parçalar stoğa döner.") { st.deleteRepairs(it) }
+        }
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 item { FChip("Hepsi ${all.size}", flt == -1) { flt = -1 } }
@@ -153,7 +164,9 @@ fun RepairsScreen(vm: AppViewModel, padding: PaddingValues, onOpen: (String?) ->
         if (list.isEmpty()) item {
             Text("Henüz cihaz yok. Sağ alttaki + ile ilk cihazı kaydedin.", style = mutStyle, modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
-        items(list, key = { it.id }) { r -> RepairCard(r, vm.featDeposit, vm.featWarranty, vm.featChanged, st.techName(r.tech)) { onOpen(r.id) } }
+        items(list, key = { it.id }) { r ->
+            RepairCard(r, vm.featDeposit, vm.featWarranty, vm.featChanged, st.techName(r.tech), pick.state(r.id), if (canDel) ({ pick.start(r.id) }) else null) { pick.tap(r.id) { onOpen(r.id) } }
+        }
     }
 }
 
@@ -184,8 +197,8 @@ private fun AlertCard(text: String, on: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun RepairCard(r: Repair, showDeposit: Boolean, showWarranty: Boolean, showChanged: Boolean, techName: String = "", onClick: () -> Unit) {
-    AppCard(onClick = onClick) {
+private fun RepairCard(r: Repair, showDeposit: Boolean, showWarranty: Boolean, showChanged: Boolean, techName: String = "", selected: Boolean? = null, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
+    AppCard(onClick = onClick, onLongClick = onLongClick, selected = selected) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(r.model, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); StatusPill(r)
         }

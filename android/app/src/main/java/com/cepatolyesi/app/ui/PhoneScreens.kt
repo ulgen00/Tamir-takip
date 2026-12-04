@@ -96,9 +96,20 @@ fun PhonesScreen(vm: AppViewModel, padding: PaddingValues, onOpen: (String) -> U
     val soldMonth = all.filter { it.sold && it.saleDate.startsWith(month) }
     val list = when (flt) { 0 -> stock; 1 -> all.filter { it.sold }; else -> all.toList() }
         .sortedByDescending { if (it.sold) it.saleDate else it.buyDate }
+    // Toplu silme: karta uzun basarak ya da “Seç” ile
+    val canDel = vm.can(com.cepatolyesi.app.Perm.PHONE_DELETE)
+    val pick = rememberPicker()
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = padding.calculateTopPadding() + 6.dp, bottom = padding.calculateBottomPadding() + 96.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { Text("Telefon alım-satım", style = MaterialTheme.typography.titleLarge) }
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Telefon alım-satım", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                SelectButton(pick, canDel && list.isNotEmpty())
+            }
+        }
+        if (pick.on) @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class) stickyHeader(key = "secim") {
+            SelectBar(pick, list.map { it.id }, "telefon kaydı", "Kasa kayıtları silinmez.") { vm.store.deletePhones(it) }
+        }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AppCard(Modifier.weight(1f)) {
@@ -124,14 +135,14 @@ fun PhonesScreen(vm: AppViewModel, padding: PaddingValues, onOpen: (String) -> U
                 style = mutStyle, modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp), textAlign = TextAlign.Center)
         }
         val showProfit = vm.can(com.cepatolyesi.app.Perm.CASH_VIEW)
-        items(list, key = { it.id }) { p -> PhoneCard(p, showProfit) { onOpen(p.id) } }
+        items(list, key = { it.id }) { p -> PhoneCard(p, showProfit, pick.state(p.id), if (canDel) ({ pick.start(p.id) }) else null) { pick.tap(p.id) { onOpen(p.id) } } }
     }
 }
 
 @Composable
-private fun PhoneCard(p: Phone, showProfit: Boolean, onClick: () -> Unit) {
+private fun PhoneCard(p: Phone, showProfit: Boolean, selected: Boolean? = null, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
     val c = LocalColors.current
-    AppCard(onClick = onClick) {
+    AppCard(onClick = onClick, onLongClick = onLongClick, selected = selected) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(p.model, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             if (p.sold) Pill("Satıldı", c.st[2].first, c.st[2].second) else Pill("Stokta", c.st[1].first, c.st[1].second)

@@ -2,6 +2,8 @@ package com.cepatolyesi.app.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -34,11 +36,24 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 @Composable
-fun AppCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+fun AppCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, onLongClick: (() -> Unit)? = null, selected: Boolean? = null, content: @Composable ColumnScope.() -> Unit) {
     val c = LocalColors.current
     val colors = CardDefaults.cardColors(containerColor = c.surf, contentColor = c.ink)
-    val border = BorderStroke(1.dp, c.line)
+    val border = if (selected == true) BorderStroke(2.dp, c.acc) else BorderStroke(1.dp, c.line)
     val shape = RoundedCornerShape(12.dp)
+    // Uzun basma (toplu seçim) varsa: kart dokunuşu ve uzun basmayı birlikte dinler; seçimdeyse solda işaret kutusu
+    if (onLongClick != null) {
+        @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+        Card(modifier = modifier.fillMaxWidth().clip(shape).combinedClickable(onClick = onClick ?: {}, onLongClick = onLongClick), shape = shape, colors = colors, border = border) {
+            if (selected == null) Column(Modifier.padding(12.dp), content = content)
+            else Row(Modifier.padding(start = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.Checkbox(selected, onCheckedChange = null, modifier = Modifier.padding(start = 8.dp),
+                    colors = androidx.compose.material3.CheckboxDefaults.colors(checkedColor = c.acc, checkmarkColor = c.onAcc))
+                Column(Modifier.weight(1f).padding(12.dp), content = content)
+            }
+        }
+        return
+    }
     if (onClick != null) Card(onClick = onClick, modifier = modifier.fillMaxWidth(), shape = shape, colors = colors, border = border) { Column(Modifier.padding(12.dp), content = content) }
     else Card(modifier = modifier.fillMaxWidth(), shape = shape, colors = colors, border = border) { Column(Modifier.padding(12.dp), content = content) }
 }

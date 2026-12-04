@@ -33,13 +33,12 @@ object IosApp : android.app.Application()
 object BuildConfigInfo {
     fun versionName(ctx: android.content.Context): String = IOS_VERSION + " (iPhone)"
 }
-const val IOS_VERSION = "7.5"
+const val IOS_VERSION = "7.6"
 
 private val vm by lazy { AppViewModel(IosApp) }
 
 /** Uygulamanın ana ekranı; Xcode'daki Swift kodu bunu çerçevedeki MainViewController() ile açar (ios/src/iosMain) */
 fun cihazioEkrani(): UIViewController = ComposeUIViewController {
-    DisposableEffect(Unit) { KeyboardCloser.install(); onDispose { } }
     // Uygulama öndeyken düzenli eşitleme
     DisposableEffect(Unit) { vm.foreground(true); onDispose { vm.foreground(false) } }
     val dark = when (vm.theme) { ThemeMode.AUTO -> isSystemInDarkTheme(); ThemeMode.DARK -> true; ThemeMode.LIGHT -> false }
