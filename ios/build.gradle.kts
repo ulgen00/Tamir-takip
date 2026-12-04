@@ -28,7 +28,7 @@ tasks.matching { it.name.startsWith("compileKotlinIos") || it.name.startsWith("c
 
 kotlin {
     listOf(iosArm64(), iosSimulatorArm64(), iosX64()).forEach {
-        it.binaries.framework { baseName = "CihazioKit"; isStatic = true }
+        it.binaries.framework { baseName = "CihazioKit"; isStatic = true; binaryOption("bundleId", "com.cihazio.app.kit") }
     }
     sourceSets {
         val iosMain by creating {
