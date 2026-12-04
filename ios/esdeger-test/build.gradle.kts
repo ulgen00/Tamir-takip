@@ -11,7 +11,7 @@ val kopya by tasks.registering(Sync::class) {
 // ZIP yazıcı JVM'in kendi java.io'su ile derlenir (yalnızca paket adı değişir), çıktısı Java'nın ZIP okuyucusuyla denetlenir
 val zipGen = layout.buildDirectory.dir("uyum-zip")
 val zipKopya by tasks.registering(Sync::class) {
-    from("../uygulama/src/iosMain/kotlin/uyum") { include("JavaZip.kt") }
+    from("../uygulama/src/iosMain/kotlin/uyum") { include("JavaZip.kt", "ZipOku.kt") }
     into(zipGen)
     filter { it.replace("package java.util.zip", "package esdeger.zip") }
 }

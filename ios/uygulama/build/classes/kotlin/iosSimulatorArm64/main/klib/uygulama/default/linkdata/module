@@ -1,3 +1,0 @@
-
-<cihazio-ios:uygulama>:android:android.app:android.app.job:android.content:android.content.pm:android.graphics:android.graphics.pdf:android.net:
-android.os:android.text:android.util:android.widget:androidx.activity.compose:androidx.activity.result:!androidx.activity.result.contract:androidx.compose.ui.graphics:androidx.compose.ui.platform:androidx.compose.ui.res:androidx.core.content:androidx.lifecycle:com.cepatolyesi.app:com.cepatolyesi.app.ui:com.google.zxing:com.google.zxing.common:com.google.zxing.oned:com.google.zxing.qrcode:java.io:	java.lang:java.net:java.security:	java.text:	java.time:java.time.format:java.time.temporal:	java.util:java.util.concurrent.atomic:java.util.zip:org.json

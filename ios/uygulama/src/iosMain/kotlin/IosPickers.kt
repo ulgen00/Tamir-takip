@@ -7,7 +7,11 @@ import platform.CoreGraphics.CGRectMake
 import platform.CoreGraphics.CGSizeMake
 import platform.Foundation.NSData
 import platform.Foundation.NSTemporaryDirectory
+import platform.Foundation.NSURL
 import platform.Foundation.NSUUID
+import platform.UIKit.UIDocumentPickerDelegateProtocol
+import platform.UIKit.UIDocumentPickerViewController
+import platform.UniformTypeIdentifiers.UTTypeItem
 import platform.Foundation.writeToFile
 import platform.PhotosUI.PHPickerConfiguration
 import platform.PhotosUI.PHPickerFilter
@@ -87,7 +91,7 @@ object IosPickers {
     }
 
     /** Uzun kenarı en çok 1280 piksel, yönü düzeltilmiş JPEG (iPhone fotoğrafları yan kaydedilebilir) */
-    private fun save(img: UIImage): Uri? = runCatching {
+    fun save(img: UIImage): Uri? = runCatching {
         val (w, h) = img.size.useContents { width to height }
         if (w <= 0.0 || h <= 0.0) return null
         val s = minOf(1.0, MAX / maxOf(w, h))
@@ -101,7 +105,40 @@ object IosPickers {
         Uri.fromFile(java.io.File(path))
     }.getOrNull()
 
-    fun saveFile(name: String, done: (Uri?) -> Unit) { soon(); done(null) }
-    fun openFile(done: (Uri?) -> Unit) { soon(); done(null) }
-    private fun soon() = android.widget.Toast.makeText(IosApp, "Bu özellik iPhone sürümüne yakında eklenecek.", 1).show()
+    /** Dışa aktarılacak dosyalar bu klasöre yazılır; yazma bitince (ContentResolver) "Dosyalar'a kaydet" penceresi açılır */
+    val exportDir: String get() = NSTemporaryDirectory().trimEnd('/') + "/disa-aktar"
+
+    /**
+     * Android'deki "dosya oluştur" karşılığı: geçici dosyanın adresi döner, uygulama oraya yazar;
+     * yazma bitince iPhone'un "Dosyalar'a kaydet" penceresi açılır (iCloud Drive, iPhone'umda, Google Drive...).
+     */
+    fun saveFile(name: String, done: (Uri?) -> Unit) {
+        val dir = java.io.File(exportDir).apply { mkdirs() }
+        val f = java.io.File(dir, name.replace('/', '-').ifBlank { "cihazio" })
+        f.delete()
+        done(Uri.fromFile(f))
+    }
+
+    /** Yazılan dosyayı kaydetme penceresi (kullanıcı yer seçer) */
+    fun export(path: String) = dispatch_async(dispatch_get_main_queue()) {
+        val top = IosUi.top() ?: return@dispatch_async
+        val p = UIDocumentPickerViewController(forExportingURLs = listOf(NSURL.fileURLWithPath(path)), asCopy = true)
+        top.presentViewController(p, animated = true, completion = null)
+    }
+
+    /** Dosya seçme (Dosyalar uygulaması: iCloud Drive, iPhone'umda, e-posta eklerinden kaydedilenler...); kopyası okunur */
+    fun openFile(done: (Uri?) -> Unit) {
+        val top = IosUi.top() ?: return done(null)
+        val p = UIDocumentPickerViewController(forOpeningContentTypes = listOf(UTTypeItem), asCopy = true)
+        val d = object : NSObject(), UIDocumentPickerDelegateProtocol {
+            override fun documentPicker(controller: UIDocumentPickerViewController, didPickDocumentsAtURLs: List<*>) {
+                keep = null
+                done((didPickDocumentsAtURLs.firstOrNull() as? NSURL)?.path?.let { Uri.fromFile(java.io.File(it)) })
+            }
+            override fun documentPickerWasCancelled(controller: UIDocumentPickerViewController) { keep = null; done(null) }
+        }
+        keep = d
+        p.delegate = d
+        top.presentViewController(p, animated = true, completion = null)
+    }
 }

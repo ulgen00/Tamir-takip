@@ -5,6 +5,7 @@ package android.content
 import android.net.Uri
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
@@ -73,7 +74,19 @@ class AssetManager {
 
 class ContentResolver {
     fun openInputStream(u: Uri): InputStream? = runCatching { File(u.path!!).inputStream() }.getOrNull()
-    fun openOutputStream(u: Uri): OutputStream? = runCatching { File(u.path!!).outputStream() }.getOrNull()
+    fun openOutputStream(u: Uri): OutputStream? = runCatching {
+        val path = u.path!!
+        // "Dosya oluştur" ile verilen geçici dosya: yazma bitince kaydetme penceresi açılır (IosPickers.saveFile)
+        if (path.startsWith(com.cepatolyesi.app.IosPickers.exportDir + "/")) object : ByteArrayOutputStream() {
+            private var closed = false
+            override fun close() {
+                if (closed) return
+                closed = true
+                File(path).writeBytes(toByteArray())
+                com.cepatolyesi.app.IosPickers.export(path)
+            }
+        } else File(path).outputStream()
+    }.getOrNull()
 }
 
 class Intent(val action: String = "", val data: Uri? = null) {
