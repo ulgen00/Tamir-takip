@@ -789,6 +789,22 @@ async function trackLookup(env, req) {
   return statusHtml(br && br !== "Merkez" ? `${shopName} – ${br}` : shopName, best.r);
 }
 
+// ---- Web paneli dosyaları (deploy.py KV'ye yazar) ----
+const PANEL_TYPES = { html: "text/html; charset=utf-8", js: "text/javascript; charset=utf-8", mjs: "text/javascript; charset=utf-8", wasm: "application/wasm",
+  json: "application/json; charset=utf-8", txt: "text/plain; charset=utf-8", map: "application/json", png: "image/png", svg: "image/svg+xml", ttf: "font/ttf", ico: "image/x-icon" };
+async function panelFile(env, pathname) {
+  if (!env.PANEL) return fail("Bulunamadı.", 404);
+  let key = pathname.replace(/^\/+/, "");
+  if (key.endsWith("/")) key += "index.html";
+  if (key.includes("..") || key.endsWith("/.manifest")) return fail("Bulunamadı.", 404);
+  const body = await env.PANEL.get(key, { type: "arrayBuffer", cacheTtl: 300 });
+  if (!body) return fail("Bulunamadı.", 404);
+  const ext = key.split(".").pop();
+  // Adı içeriğe göre değişen wasm dosyaları uzun süre, IMEI veritabanı bir gün, sayfa ve yükleyici kısa süre önbellekte
+  const cache = ext === "wasm" ? "public, max-age=31536000, immutable" : key.startsWith("panel/tac/") ? "public, max-age=86400" : "no-cache";
+  return new Response(body, { headers: { "Content-Type": PANEL_TYPES[ext] || "application/octet-stream", "Cache-Control": cache } });
+}
+
 export default {
   async fetch(req, env) {
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
@@ -798,9 +814,9 @@ export default {
     if (url.hostname === "www." + SITE_HOST) return Response.redirect("https://" + SITE_HOST + url.pathname + url.search, 301);
     try {
       if (p === "" && req.method === "GET") return sitePage(env);
-      // Web paneli (Kotlin/Wasm): dosyalar Cloudflare'in statik dosyalarında (ASSETS); /panel -> /panel/
+      // Web paneli (Kotlin/Wasm): dosyalar Cloudflare KV'de (PANEL); /panel -> /panel/
       if (p === "/panel" && !url.pathname.endsWith("/")) return Response.redirect("https://" + url.host + "/panel/", 301);
-      if ((p === "/panel" || p.startsWith("/panel/")) && env.ASSETS) return env.ASSETS.fetch(req);
+      if ((p === "/panel" || p.startsWith("/panel/")) && req.method === "GET") return await panelFile(env, url.pathname);
       const im = p.match(/^\/img\/([a-z]+)\.jpg$/);
       if (im && req.method === "GET") return siteImage(im[1]) || fail("Bulunamadı.", 404);
       if (p === "/api/health") return json({ ok: true });

@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """
 Sunucuyu Cloudflare'e yükler: API/site kodu (bütün .js modülleri) ve web paneli (cihazio.com/panel).
-Panel dosyaları (Kotlin/Wasm derlemesi + tac/ IMEI veritabanı) Cloudflare'in statik dosyalarına (Workers Static Assets)
-yüklenir; Worker bunlara ASSETS bağlantısıyla ulaşır. Panel derlenmemişse (web/build/dist yoksa) yalnızca kod yüklenir
-ve önceki panel dosyaları korunur. Cloudflare API anahtarı ortamdan/vekilden gelir.
+Panel dosyaları (Kotlin/Wasm derlemesi + tac/ IMEI veritabanı) Cloudflare KV'ye (cihazio-panel) yazılır; Worker bunları
+PANEL bağlantısıyla sunar. Panel derlenmemişse (web/build/dist yoksa) yalnızca kod yüklenir, paneldeki dosyalar korunur. Cloudflare API anahtarı ortamdan/vekilden gelir.
 Kullanım: python3 deploy.py
 """
 import base64, hashlib, json, mimetypes, os, subprocess, sys
@@ -33,48 +32,49 @@ def panel_files():
     for base, prefix in ((DIST, "/panel/"), (TAC, "/panel/tac/")):
         for d, _, names in os.walk(base):
             for n in names:
+                if n.endswith(".map"): continue   # hata ayıklama haritası yayına gerekmez
                 full = os.path.join(d, n)
                 out[prefix + os.path.relpath(full, base).replace(os.sep, "/")] = full
     return out
 
 
-def upload_assets():
+KV = "0889e2a640e94502a4813a194e78b4c7"   # cihazio-panel
+KVAPI = f"{API}/storage/kv/namespaces/{KV}"
+
+
+def kv_bulk(method, payload):
+    r = curl(["-X", method, f"{KVAPI}/bulk", "-H", f"Authorization: Bearer {TOKEN}", "-H", "Content-Type: application/json",
+              "--data-binary", "@-"], json.dumps(payload).encode())
+    if not r.get("success"): sys.exit(f"Panel dosyaları yazılamadı: {r.get('errors')}")
+
+
+def upload_panel():
+    """Panel dosyalarını KV'ye yazar: yalnızca değişenler (önceki yüklemenin listesi panel/.manifest'te); artık olmayanlar silinir"""
     files = panel_files()
-    manifest, by_hash = {}, {}
-    for path, full in files.items():
-        b = open(full, "rb").read()
-        h = hashlib.sha256(b + os.path.splitext(full)[1].encode()).hexdigest()[:32]
-        manifest[path] = {"hash": h, "size": len(b)}
-        by_hash[h] = full
-    s = curl(["-X", "POST", f"{API}/workers/scripts/{SCRIPT}/assets-upload-session", "-H", f"Authorization: Bearer {TOKEN}",
-              "-H", "Content-Type: application/json", "--data-binary", "@-"], json.dumps({"manifest": manifest}).encode())
-    if not s.get("success"): sys.exit(f"Yükleme oturumu açılamadı: {s.get('errors')}")
-    jwt, buckets = s["result"]["jwt"], s["result"].get("buckets") or []
-    print(f"Panel: {len(files)} dosya, {sum(len(b) for b in buckets)} tanesi yeni/değişmiş")
-    done = jwt
-    for i, bucket in enumerate(buckets):
-        form = []
-        for h in bucket:
-            full = by_hash[h]
-            tmp = os.path.join("/tmp", "cihazio-asset-" + h)
-            open(tmp, "wb").write(base64.b64encode(open(full, "rb").read()))
-            form += ["-F", f"{h}=@{tmp};type={mimetypes.guess_type(full)[0] or 'application/octet-stream'}"]
-        r = curl(["-X", "POST", f"{API}/workers/assets/upload?base64=true", "-H", f"Authorization: Bearer {jwt}"] + form)
-        for h in bucket: os.remove(os.path.join("/tmp", "cihazio-asset-" + h))
-        if not r.get("success"): sys.exit(f"Panel dosyaları yüklenemedi: {r.get('errors')}")
-        if r.get("result", {}).get("jwt"): done = r["result"]["jwt"]
-        print(f"  {i + 1}/{len(buckets)} grup yüklendi")
-    return done
+    hashes = {path.lstrip("/"): hashlib.sha256(open(full, "rb").read()).hexdigest() for path, full in files.items()}
+    r = subprocess.run(["curl", "-s", f"{KVAPI}/values/panel/.manifest", "-H", f"Authorization: Bearer {TOKEN}"], capture_output=True)
+    try: old = json.loads(r.stdout)
+    except Exception: old = {}
+    if not isinstance(old, dict) or "errors" in old: old = {}
+    changed = [k for k, h in hashes.items() if old.get(k) != h]
+    gone = [k for k in old if k not in hashes]
+    print(f"Panel: {len(files)} dosya, {len(changed)} tanesi yeni/değişmiş, {len(gone)} tanesi silinecek")
+    batch, size = [], 0
+    for k in changed:
+        v = base64.b64encode(open(files["/" + k], "rb").read()).decode()
+        if batch and size + len(v) > 50_000_000:
+            kv_bulk("PUT", batch); batch, size = [], 0
+        batch.append({"key": k, "value": v, "base64": True}); size += len(v)
+    if batch: kv_bulk("PUT", batch)
+    kv_bulk("PUT", [{"key": "panel/.manifest", "value": json.dumps(hashes)}])
+    if gone: kv_bulk("DELETE", gone)
 
 
-def deploy(assets_jwt):
+def deploy():
     meta = {"main_module": "api-worker.js", "compatibility_date": "2024-11-01",
-            "bindings": [{"type": "d1", "name": "DB", "id": "d80d0c40-cc4f-4dd9-8249-38961085cb9a"}, {"type": "assets", "name": "ASSETS"}],
+            "bindings": [{"type": "d1", "name": "DB", "id": "d80d0c40-cc4f-4dd9-8249-38961085cb9a"},
+                         {"type": "kv_namespace", "name": "PANEL", "namespace_id": KV}],
             "keep_bindings": ["secret_text", "plain_text"]}
-    if assets_jwt:
-        meta["assets"] = {"jwt": assets_jwt, "config": {"html_handling": "auto-trailing-slash", "not_found_handling": "none"}}
-    else:
-        meta["keep_assets"] = True
     form = ["-F", "metadata=" + json.dumps(meta) + ";type=application/json"]
     for n in sorted(os.listdir(HERE)):
         if n.endswith(".js"): form += ["-F", f"{n}=@{os.path.join(HERE, n)};type=application/javascript+module"]
@@ -83,4 +83,6 @@ def deploy(assets_jwt):
 
 
 if __name__ == "__main__":
-    deploy(upload_assets() if os.path.isdir(DIST) else None)
+    if os.path.isdir(DIST): upload_panel()
+    else: print("Panel derlenmemiş (web/build/dist yok): yalnızca sunucu kodu yüklenir, paneldeki dosyalar korunur")
+    deploy()
