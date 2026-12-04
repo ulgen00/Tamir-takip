@@ -4,14 +4,14 @@ kotlin { jvmToolchain(21) }
 // iPhone karşılıkları paket adı değiştirilerek JVM'de derlenir (java.* paketleri JVM'de yasak)
 val gen = layout.buildDirectory.dir("uyum-kopya")
 val kopya by tasks.registering(Sync::class) {
-    from("../src/iosMain/kotlin/uyum") { include("OrgJson.kt", "JavaTime.kt", "JavaTimeExtra.kt", "JavaTimeTemporal.kt", "JavaUtil.kt", "JavaText.kt", "Zxing*.kt") }
+    from("../uygulama/src/iosMain/kotlin/uyum") { include("OrgJson.kt", "JavaTime.kt", "JavaTimeExtra.kt", "JavaTimeTemporal.kt", "JavaUtil.kt", "JavaText.kt", "Zxing*.kt") }
     into(gen)
     filter { it.replace("package org.json", "package esdeger.json").replace(Regex("""(?<![\w.])java\.(time|util|text|io|net|lang)\b"""), "esdeger.java.$1").replace("com.google.zxing", "esdeger.zxing") }
 }
 // ZIP yazıcı JVM'in kendi java.io'su ile derlenir (yalnızca paket adı değişir), çıktısı Java'nın ZIP okuyucusuyla denetlenir
 val zipGen = layout.buildDirectory.dir("uyum-zip")
 val zipKopya by tasks.registering(Sync::class) {
-    from("../src/iosMain/kotlin/uyum") { include("JavaZip.kt") }
+    from("../uygulama/src/iosMain/kotlin/uyum") { include("JavaZip.kt") }
     into(zipGen)
     filter { it.replace("package java.util.zip", "package esdeger.zip") }
 }
