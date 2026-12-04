@@ -63,11 +63,12 @@ footer{padding:30px 0 40px;color:var(--soluk);font-size:14px;border-top:1px soli
 @media (max-width:760px){.hero{grid-template-columns:1fr;padding-top:12px}.hero .tel{width:min(260px,72vw)}header nav{display:none}}
 </style></head><body>
 <div class="w">
-<header>${LOGO}<b>Cihazio</b><nav><a href="#takip">Tamir takibi</a><a href="#ozellikler">Özellikler</a><a href="#ekranlar">Ekranlar</a>${mail ? `<a href="mailto:${esc(mail)}">İletişim</a>` : ""}</nav></header>
+<header>${LOGO}<b>Cihazio</b><nav><a href="/panel/"><b>Web paneli</b></a><a href="#takip">Tamir takibi</a><a href="#ozellikler">Özellikler</a><a href="#ekranlar">Ekranlar</a>${mail ? `<a href="mailto:${esc(mail)}">İletişim</a>` : ""}</nav></header>
 <div class="hero"><div>
 <h1>Telefon tamir ve alım-satım mağazanızın <span>defteri</span></h1>
 <p>Tamire gelen cihazlar, müşteri bildirimleri, etiketler, cihaz testi, IMEI sorgusu, alım-satım, stok ve kasa. Hepsi telefonunuzda, bütün çalışanlarınızda aynı.</p>
-<div class="btns"><span class="btn a">Yakında Google Play'de</span><a class="btn b" href="#ozellikler">Neler yapabilir?</a></div>
+<div class="btns"><a class="btn a" href="/panel/">Web panelini aç</a><span class="btn b">Yakında Google Play'de</span><a class="btn b" href="#ozellikler">Neler yapabilir?</a></div>
+<p class="takipLink">Hesabınızla bilgisayardan da girin: tamir, alım-satım, stok, kasa ve cari hesap tarayıcıda.</p>
 <p class="takipLink">Cihazınız tamirde mi? <a href="#takip">Durumunu sorgulayın →</a></p>
 </div><div class="tel"><img src="/img/tamir.jpg" width="540" height="960" alt="Cihazio tamir listesi ekranı"></div></div>
 <section id="takip"><div class="takip"><div><h2>Tamir takibi</h2><p>Cihazınızı Cihazio kullanan bir mağazaya bıraktıysanız; fişteki ya da WhatsApp mesajındaki <b>kayıt numarası</b> ve telefon numaranızla tamirin ne durumda olduğunu görün.</p></div>

@@ -12,6 +12,8 @@ val kopya by tasks.registering(Sync::class) {
 val zipGen = layout.buildDirectory.dir("uyum-zip")
 val zipKopya by tasks.registering(Sync::class) {
     from("../uygulama/src/iosMain/kotlin/uyum") { include("JavaZip.kt", "ZipOku.kt") }
+    // Web panelinin saf Kotlin deflate açıcısı (tarayıcıda zlib yok)
+    from("../../web/src/wasmJsMain/kotlin/uyum") { include("Inflate.kt") }
     into(zipGen)
     filter { it.replace("package java.util.zip", "package esdeger.zip") }
 }

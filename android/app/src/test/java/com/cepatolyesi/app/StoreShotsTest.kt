@@ -62,6 +62,8 @@ class StoreShotsTest {
                 Tx("t8", "out", 950.0, "Kira/fatura", d(5), "Elektrik", null),
                 Tx("t6", "in", 1500.0, "Tamir", d(8), "Huawei P30 Lite · Elif Şahin", null),
             ).forEach { s.upsertTx(it) }
+            // Web panelini tarayıcıda örnek verilerle denemek için (web/README)
+            java.io.File("build/web-ornek.json").writeText(s.toJson())
         }
         rule.waitForIdle()
         shot("1-tamir-listesi")

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cihazio Panel</title>
+<meta name="description" content="Cihazio web paneli: tamir, alım-satım, stok, kasa ve cari hesap tarayıcıdan.">
+<link rel="icon" href="/favicon.ico">
+<meta name="theme-color" content="#7a4a2a">
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #f3ebe0; }
+  @media (prefers-color-scheme: dark) { html, body { background: #1d1814; } }
+  canvas { display: block; outline: none; }
+  #yukleniyor { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    font: 16px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #7a4a2a; }
+  #yukleniyor .c { width: 38px; height: 38px; border: 4px solid #e4d5c3; border-top-color: #7a4a2a; border-radius: 50%; animation: d 0.9s linear infinite; }
+  @keyframes d { to { transform: rotate(360deg); } }
+  #tara { position: fixed; inset: 0; background: #000; z-index: 10; display: none; }
+  #tara video { width: 100%; height: 100%; object-fit: cover; }
+  #tara .cerceve { position: absolute; left: 10%; right: 10%; top: 35%; height: 30%; border: 3px solid rgba(255,255,255,.85); border-radius: 16px; }
+  #tara .ipucu, #tara .durum { position: absolute; left: 16px; right: 16px; text-align: center; color: #fff; font: 600 17px system-ui, sans-serif; text-shadow: 0 1px 3px #000; }
+  #tara .ipucu { top: 24%; } #tara .durum { top: 68%; background: rgba(0,0,0,.55); border-radius: 10px; padding: 8px; display: none; }
+  #tara .dugmeler { position: absolute; bottom: 28px; left: 0; right: 0; display: flex; justify-content: center; gap: 12px; }
+  #tara button { font: 600 16px system-ui, sans-serif; padding: 12px 22px; border-radius: 24px; border: 0; background: #fff; color: #222; cursor: pointer; }
+  #tara button.ana { background: #7a4a2a; color: #fff; }
+</style>
+</head>
+<body>
+<div id="yukleniyor"><div class="c"></div><div>Cihazio açılıyor…</div></div>
+<div id="tara"><video playsinline muted></video><div class="cerceve"></div><div class="ipucu"></div><div class="durum"></div>
+  <div class="dugmeler"><button class="kapat">Kapat</button><button class="ana bitti">Bitti</button></div></div>
+<script>
+// Uygulamanın dosyaları: açılışta tarayıcının veritabanından (IndexedDB) belleğe alınır, yazılanlar arka planda geri yazılır.
+// Geçici dosyalar (/gecici, /disari) kaydedilmez.
+(function () {
+  const fs = globalThis.cihazioFs = new Map();
+  let db = null;
+  const queue = new Map(); let busy = false;
+  function flush() {
+    if (!db || busy || queue.size === 0) return;
+    busy = true;
+    const items = Array.from(queue.entries()); queue.clear();
+    const tx = db.transaction('dosyalar', 'readwrite'); const st = tx.objectStore('dosyalar');
+    for (const [k, v] of items) { if (v === null) st.delete(k); else st.put(v, k); }
+    tx.oncomplete = tx.onerror = tx.onabort = () => { busy = false; flush(); };
+  }
+  globalThis.cihazioKaydet = (k, v) => { if (k.startsWith('/gecici/') || k.startsWith('/disari/')) return; queue.set(k, v); flush(); };
+  function start() {
+    const s = document.createElement('script'); s.src = 'cihazio.js'; document.body.appendChild(s);
+    const wait = setInterval(() => { if (document.querySelector('canvas')) { clearInterval(wait); document.getElementById('yukleniyor').remove(); } }, 200);
+  }
+  try {
+    const r = indexedDB.open('cihazio', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('dosyalar');
+    r.onsuccess = () => {
+      db = r.result;
+      const tx = db.transaction('dosyalar', 'readonly'); const st = tx.objectStore('dosyalar');
+      const c = st.openCursor();
+      c.onsuccess = () => { const cur = c.result; if (cur) { fs.set(cur.key, cur.value); cur.continue(); } else start(); };
+      c.onerror = start;
+    };
+    r.onerror = start;
+  } catch (e) { start(); }
+  // Sekme kapanırken bekleyen yazmalar bitsin
+  addEventListener('beforeunload', (e) => { if (queue.size > 0 || busy) { flush(); } });
+})();
+
+// Kamerayla barkod okuma katmanı (BarcodeDetector)
+globalThis.cihazioTara = (function () {
+  const el = document.getElementById('tara'), video = el.querySelector('video');
+  const hintEl = el.querySelector('.ipucu'), statusEl = el.querySelector('.durum');
+  const doneBtn = el.querySelector('.bitti'), closeBtn = el.querySelector('.kapat');
+  let stream = null, timer = null, cb = null, det = null;
+  const formats = ['code_128', 'code_39', 'ean_13', 'ean_8', 'upc_a', 'upc_e', 'itf', 'qr_code', 'data_matrix'];
+  function detector() { if (!det) { try { det = new BarcodeDetector({ formats }); } catch (e) { det = new BarcodeDetector(); } } return det; }
+  function stop() { if (timer) clearInterval(timer); timer = null; if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; el.style.display = 'none'; }
+  function finish() { const c = cb; cb = null; stop(); if (c) c(null); }
+  closeBtn.onclick = finish; doneBtn.onclick = finish;
+  return {
+    open(hint, doneLabel, f) {
+      cb = f; hintEl.textContent = hint; statusEl.style.display = 'none';
+      doneBtn.style.display = doneLabel ? '' : 'none'; doneBtn.textContent = doneLabel || 'Bitti';
+      el.style.display = 'block';
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })
+        .then(s => {
+          if (!cb) { s.getTracks().forEach(t => t.stop()); return; }
+          stream = s; video.srcObject = s; video.play();
+          let running = false;
+          timer = setInterval(async () => {
+            if (running || video.readyState < 2 || !cb) return;
+            running = true;
+            try { const r = await detector().detect(video); if (r.length && cb) cb(r.map(x => x.rawValue).join('\n')); } catch (e) {}
+            running = false;
+          }, 250);
+        })
+        .catch(() => { hintEl.textContent = 'Kamera açılamadı. Tarayıcıda kamera iznini verin ya da numarayı elle yazın.'; });
+    },
+    hint(t) { hintEl.textContent = t; },
+    status(t) { statusEl.textContent = t; statusEl.style.display = t ? 'block' : 'none'; },
+    close() { cb = null; stop(); },
+    image(data, f) {
+      const b = new Uint8Array(data.length); for (let i = 0; i < data.length; i++) b[i] = data.charCodeAt(i);
+      createImageBitmap(new Blob([b])).then(img => detector().detect(img)).then(r => f(r.length ? r.map(x => x.rawValue).join('\n') : null)).catch(() => f(null));
+    },
+  };
+})();
+</script>
+</body>
+</html>

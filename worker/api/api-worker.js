@@ -798,6 +798,9 @@ export default {
     if (url.hostname === "www." + SITE_HOST) return Response.redirect("https://" + SITE_HOST + url.pathname + url.search, 301);
     try {
       if (p === "" && req.method === "GET") return sitePage(env);
+      // Web paneli (Kotlin/Wasm): dosyalar Cloudflare'in statik dosyalarında (ASSETS); /panel -> /panel/
+      if (p === "/panel" && !url.pathname.endsWith("/")) return Response.redirect("https://" + url.host + "/panel/", 301);
+      if ((p === "/panel" || p.startsWith("/panel/")) && env.ASSETS) return env.ASSETS.fetch(req);
       const im = p.match(/^\/img\/([a-z]+)\.jpg$/);
       if (im && req.method === "GET") return siteImage(im[1]) || fail("Bulunamadı.", 404);
       if (p === "/api/health") return json({ ok: true });

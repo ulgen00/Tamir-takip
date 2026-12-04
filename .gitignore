@@ -12,3 +12,6 @@ ios/iosApp/iosApp.xcodeproj/xcuserdata/
 ios/iosApp/iosApp.xcodeproj/project.xcworkspace/xcuserdata/
 ios/uygulama/build/
 ios/uygulama/.kotlin/
+web/build/
+web/.gradle/
+web/.kotlin/

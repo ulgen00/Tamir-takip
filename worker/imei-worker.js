@@ -174,7 +174,7 @@ const TRANSIENT = /okunamadı|tamamlayamadı|açılamadı|ulaşılamadı/;
 
 export default {
   async fetch(request, env) {
-    const allowed = (env.ALLOWED_ORIGINS || "https://ulgen00.github.io").split(",").map(s => s.trim()).filter(Boolean);
+    const allowed = (env.ALLOWED_ORIGINS || "https://ulgen00.github.io,https://cihazio.com").split(",").map(s => s.trim()).filter(Boolean);
     const origin = request.headers.get("Origin") || "";
     // Cep Atölyesi Android uygulaması tarayıcı olmadığı için Origin yerine kendi başlığını gönderir
     const fromApp = request.headers.get("X-Cep-Atolyesi") === "android";
@@ -182,7 +182,8 @@ export default {
     const cors = {
       "Access-Control-Allow-Origin": ok ? (allowed.includes("*") ? "*" : origin) : "null",
       "Access-Control-Allow-Methods": "POST, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type",
+      // Web paneli (cihazio.com/panel) uygulamayla aynı kodu çalıştırdığı için uygulamanın başlığını da gönderir
+      "Access-Control-Allow-Headers": "Content-Type, X-Cep-Atolyesi",
       Vary: "Origin",
     };
     const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...cors, "Content-Type": "application/json; charset=utf-8" } });

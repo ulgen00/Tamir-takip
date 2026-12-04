@@ -248,6 +248,13 @@ gradle test                # masaüstü testi (giriş, tamir kaydı, eşitleme, 
 
 Kurulum talimatı: `desktop/MAC-KURULUM.md`.
 
+## Web paneli (cihazio.com/panel)
+
+`web/` klasöründe: Android uygulamasının kaynakları Kotlin/Wasm ile tarayıcı için derlenir.
+- Aynı hesapla bilgisayardan ya da telefonun tarayıcısından giriş yapılır, eşitleme aynıdır.
+- Tarayıcıya özgü parçalar ve yayınlama (`python3 worker/api/deploy.py`) için: `web/README.md`.
+- Tarayıcıda olmayanlar: Wi-Fi etiket yazıcısı, kimlik kartı yazısını okuma; Safari ve Firefox'ta kamerayla barkod okuma.
+
 ## iPhone sürümü
 
 `ios/` klasöründe iPhone projesi var: Android uygulamasının kaynakları Kotlin/Native ile (Compose Multiplatform) derlenir. Java ve Android'e özgü parçaların (JSON, tarih, dosya, HTTP, soket, grafik, zxing...) iPhone karşılıkları `ios/uygulama/src/iosMain/kotlin/uyum/` altında; bunların bir kısmı `ios/esdeger-test` ile JVM'de Android/Java'nın kendi davranışıyla karşılaştırılarak test edilir.
