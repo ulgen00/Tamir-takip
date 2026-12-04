@@ -52,7 +52,7 @@ def upload_panel():
     """Panel dosyalarını KV'ye yazar: yalnızca değişenler (önceki yüklemenin listesi panel/.manifest'te); artık olmayanlar silinir"""
     files = panel_files()
     hashes = {path.lstrip("/"): hashlib.sha256(open(full, "rb").read()).hexdigest() for path, full in files.items()}
-    r = subprocess.run(["curl", "-s", f"{KVAPI}/values/panel/.manifest", "-H", f"Authorization: Bearer {TOKEN}"], capture_output=True)
+    r = subprocess.run(["curl", "-s", f"{KVAPI}/values/panel%2F.manifest", "-H", f"Authorization: Bearer {TOKEN}"], capture_output=True)
     try: old = json.loads(r.stdout)
     except Exception: old = {}
     if not isinstance(old, dict) or "errors" in old: old = {}
