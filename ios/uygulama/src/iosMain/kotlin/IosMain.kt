@@ -38,6 +38,7 @@ private val vm by lazy { AppViewModel(IosApp) }
 
 /** Uygulamanın ana ekranı; Xcode'daki Swift kodu bunu çerçevedeki MainViewController() ile açar (ios/src/iosMain) */
 fun cihazioEkrani(): UIViewController = ComposeUIViewController {
+    DisposableEffect(Unit) { KeyboardCloser.install(); onDispose { } }
     // Uygulama öndeyken düzenli eşitleme
     DisposableEffect(Unit) { vm.foreground(true); onDispose { vm.foreground(false) } }
     val dark = when (vm.theme) { ThemeMode.AUTO -> isSystemInDarkTheme(); ThemeMode.DARK -> true; ThemeMode.LIGHT -> false }

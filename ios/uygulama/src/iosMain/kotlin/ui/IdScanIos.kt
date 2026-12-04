@@ -190,10 +190,11 @@ private class IdController(
     }
 
     private fun start() {
-        val dev = AVCaptureDevice.defaultDeviceWithMediaType(AVMediaTypeVideo) ?: return refresh("Kamera açılamadı.")
+        val dev = closeUpCamera() ?: return refresh("Kamera açılamadı.")
         val input = AVCaptureDeviceInput.deviceInputWithDevice(dev, null) as? AVCaptureDeviceInput ?: return refresh("Kamera açılamadı.")
         if (!session.canAddInput(input)) return refresh("Kamera açılamadı.")
         session.addInput(input)
+        setUpCloseUp(dev)
         val out = AVCaptureVideoDataOutput().apply { alwaysDiscardsLateVideoFrames = true }
         if (!session.canAddOutput(out)) return refresh("Kamera açılamadı.")
         session.addOutput(out)

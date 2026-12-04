@@ -132,6 +132,7 @@ private class ScanController(
     private val closeButton = UIButton.buttonWithType(UIButtonTypeSystem)
     private val torchButton = UIButton.buttonWithType(UIButtonTypeSystem)
     private var done = false
+    private var device: AVCaptureDevice? = null
     private var closed = false
     private var lastCode = ""
     private var lastAt = 0.0
@@ -197,10 +198,12 @@ private class ScanController(
     }
 
     private fun start() {
-        val dev = AVCaptureDevice.defaultDeviceWithMediaType(AVMediaTypeVideo) ?: run { hint.text = "Kamera açılamadı."; return }
+        val dev = closeUpCamera() ?: run { hint.text = "Kamera açılamadı."; return }
+        device = dev
         val input = AVCaptureDeviceInput.deviceInputWithDevice(dev, null) as? AVCaptureDeviceInput ?: run { hint.text = "Kamera açılamadı."; return }
         if (!session.canAddInput(input)) { hint.text = "Kamera açılamadı."; return }
         session.addInput(input)
+        setUpCloseUp(dev)
         val out = AVCaptureMetadataOutput()
         if (!session.canAddOutput(out)) { hint.text = "Kamera açılamadı."; return }
         session.addOutput(out)
@@ -228,7 +231,7 @@ private class ScanController(
             NSURL.URLWithString(UIApplicationOpenSettingsURLString)?.let { UIApplication.sharedApplication.openURL(it, options = emptyMap<Any?, Any>(), completionHandler = null) }
             return
         }
-        val dev = AVCaptureDevice.defaultDeviceWithMediaType(AVMediaTypeVideo) ?: return
+        val dev = device ?: return
         if (!dev.hasTorch) return
         if (dev.lockForConfiguration(null)) {
             dev.torchMode = if (dev.torchMode == AVCaptureTorchModeOn) AVCaptureTorchModeOff else AVCaptureTorchModeOn
@@ -240,7 +243,7 @@ private class ScanController(
     fun finish() {
         if (closed) return
         closed = true
-        AVCaptureDevice.defaultDeviceWithMediaType(AVMediaTypeVideo)?.let { d ->
+        device?.let { d ->
             if (d.hasTorch && d.torchMode == AVCaptureTorchModeOn && d.lockForConfiguration(null)) { d.torchMode = AVCaptureTorchModeOff; d.unlockForConfiguration() }
         }
         dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT.toLong(), 0u)) { session.stopRunning() }
