@@ -15,3 +15,4 @@ ios/uygulama/.kotlin/
 web/build/
 web/.gradle/
 web/.kotlin/
+__pycache__/
