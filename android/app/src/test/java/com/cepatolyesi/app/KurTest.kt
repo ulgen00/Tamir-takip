@@ -39,7 +39,7 @@ class KurTest {
         rule.waitUntil(5_000) { rule.onAllNodesWithText("$ 50,99").fetchSemanticsNodes().isNotEmpty() }
         shot("190-dolar-kuru")
         rule.onNodeWithText("$ 50,99").performClick(); rule.waitForIdle()
-        rule.onNodeWithText("TL ⇄ Dolar çevirici").assertExists()
+        rule.onNodeWithText("TL – Dolar çevirici").assertExists()
         rule.onNodeWithText("Kaynak: Harem Altın · 05-12-2026 13:35:47").assertExists()
         rule.onNodeWithText("50,93 ₺").assertExists(); rule.onNodeWithText("%0,38").assertExists()
         fun usd() = rule.onAllNodes(hasSetTextAction())[0]
@@ -57,7 +57,7 @@ class KurTest {
         assertEquals("20,00", text(usd())); assertEquals("1.018,60", text(tl()))
         shot("191-dolar-cevirici")
         rule.onNodeWithContentDescription("Kapat").performClick(); rule.waitForIdle()
-        rule.onNodeWithText("TL ⇄ Dolar çevirici").assertDoesNotExist()
+        rule.onNodeWithText("TL – Dolar çevirici").assertDoesNotExist()
         rule.onNodeWithContentDescription("Dolar kuru 50,99 TL").assertExists()
     }
 }
