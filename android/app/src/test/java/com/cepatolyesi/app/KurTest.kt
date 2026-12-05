@@ -41,7 +41,7 @@ class KurTest {
         rule.onNodeWithText("$ 50,99").performClick(); rule.waitForIdle()
         rule.onNodeWithText("TL ⇄ Dolar çevirici").assertExists()
         rule.onNodeWithText("Kaynak: Harem Altın · 05-12-2026 13:35:47").assertExists()
-        rule.onNodeWithText("50,93 ₺").assertExists(); rule.onNodeWithText("▲ %0,38").assertExists()
+        rule.onNodeWithText("50,93 ₺").assertExists(); rule.onNodeWithText("%0,38").assertExists()
         fun usd() = rule.onAllNodes(hasSetTextAction())[0]
         fun tl() = rule.onAllNodes(hasSetTextAction())[1]
         fun text(n: androidx.compose.ui.test.SemanticsNodeInteraction) = n.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.EditableText].text

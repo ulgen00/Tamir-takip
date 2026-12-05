@@ -16,6 +16,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.ArrowDropUp
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -64,11 +66,11 @@ fun KurButton(vm: AppViewModel) {
     Row(Modifier.padding(end = 6.dp).border(1.dp, c.line, RoundedCornerShape(99.dp)).background(c.surf, RoundedCornerShape(99.dp))
         .clickable(onClickLabel = "TL dolar çevirici") { open = true }
         .semantics { contentDescription = "Dolar kuru" + (k?.let { " ${kurText(it.sell)} TL" } ?: "") }
-        .padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        .padding(start = 10.dp, end = if (k?.change != null) 4.dp else 10.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = if (k == null) c.mut else c.ink, maxLines = 1)
         k?.change?.let { ch ->
-            Spacer(Modifier.size(4.dp))
-            Text(if (ch >= 0) "▲" else "▼", fontSize = 10.sp, color = if (ch >= 0) c.inc else c.out)
+            // ▲/▼ yazı tipi her yerde yok (web); simge kullanılır
+            Icon(if (ch >= 0) Icons.Filled.ArrowDropUp else Icons.Filled.ArrowDropDown, null, tint = if (ch >= 0) c.inc else c.out, modifier = Modifier.size(20.dp))
         }
     }
     if (open) KurDialog(vm) { open = false }
@@ -104,7 +106,10 @@ fun KurDialog(vm: AppViewModel, onClose: () -> Unit) {
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("Kaynak: ${k.sourceName}" + (if (k.time.isNotBlank()) " · ${k.time}" else ""), fontSize = 12.sp, color = c.mut, modifier = Modifier.weight(1f))
-                        k.change?.let { ch -> Text((if (ch >= 0) "▲ %" else "▼ %") + TR2.format(kotlin.math.abs(ch)), fontSize = 13.sp, color = if (ch >= 0) c.inc else c.out) }
+                        k.change?.let { ch ->
+                            Icon(if (ch >= 0) Icons.Filled.ArrowDropUp else Icons.Filled.ArrowDropDown, null, tint = if (ch >= 0) c.inc else c.out, modifier = Modifier.size(20.dp))
+                            Text("%" + TR2.format(kotlin.math.abs(ch)), fontSize = 13.sp, color = if (ch >= 0) c.inc else c.out)
+                        }
                     }
                 }
                 Label("Dolar ($)")
