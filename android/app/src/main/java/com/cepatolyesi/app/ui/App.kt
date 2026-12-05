@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.material.icons.filled.PersonSearch
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.DrawerValue
@@ -94,6 +95,7 @@ import kotlinx.coroutines.launch
 enum class Tab(val title: String, val short: String, val icon: ImageVector) {
     REPAIRS("Tamir", "Tamir", Icons.Filled.Build),
     PHONES("Alım-Satım", "Al-Sat", Icons.Filled.PhoneAndroid),
+    CUSTOMERS("Müşteriler", "Müşteri", Icons.Filled.PersonSearch),
     STOCK("Stok", "Stok", Icons.Filled.Inventory2),
     CASH("Kasa", "Kasa", Icons.Filled.AccountBalanceWallet),
     CARI("Cari hesap", "Cari", Icons.Filled.People),
@@ -223,6 +225,7 @@ fun AppRoot(vm: AppViewModel, dark: Boolean) {
                     Tab.STOCK -> StockScreen(vm, padding, { sheet = SheetReq(3, it) }) { sheet = SheetReq(2, it) }
                     Tab.CASH -> CashScreen(vm, padding) { sheet = SheetReq(1, it) }
                     Tab.CARI -> CariScreen(vm, padding) { sheet = SheetReq(4, it) }
+                    Tab.CUSTOMERS -> CustomersScreen(vm, padding, { sheet = SheetReq(0, it) }, { sheet = SheetReq(2, it) }) { vm.cariKind = com.cepatolyesi.app.CARI_CUSTOMER; tab = Tab.CARI; sheet = SheetReq(4, it) }
                     Tab.SUM -> SummaryScreen(vm, padding)
                     Tab.IMEI -> ImeiScreen(vm, padding)
                     Tab.SETTINGS -> SettingsScreen(vm, padding)

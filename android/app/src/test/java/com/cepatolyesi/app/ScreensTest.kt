@@ -207,7 +207,7 @@ class ScreensTest {
         // Yalnızca alt çubuktaki sekmeler (menü satırları da sekme sayılır)
         fun tabsInBar() = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab))
             .fetchSemanticsNodes().filter { it.boundsInRoot.top > 1800f }.sortedBy { it.boundsInRoot.left }.map { n -> n.config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString() }
-        assertEquals(listOf("Tamir", "Al-Sat", "Stok", "Kasa", "Özet", "IMEI", "Ayarlar"), tabsInBar())
+        assertEquals(listOf("Tamir", "Al-Sat", "Müşteri", "Stok", "Kasa", "Özet", "IMEI", "Ayarlar"), tabsInBar())
         // "Stok"u basılı tut, iki sekme sağa sürükle
         val stok = rule.onAllNodes(hasText("Stok") and androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).let { all ->
             all[all.fetchSemanticsNodes().indexOfFirst { it.boundsInRoot.top > 1800f }] }
@@ -219,14 +219,14 @@ class ScreensTest {
         rule.waitForIdle(); shot("17-sekme-surukleniyor")
         stok.performTouchInput { up() }
         rule.waitForIdle()
-        assertEquals(listOf("Tamir", "Al-Sat", "Kasa", "Özet", "Stok", "IMEI", "Ayarlar"), tabsInBar())
-        assertEquals(listOf("REPAIRS", "PHONES", "CASH", "SUM", "STOCK", "IMEI", "SETTINGS"), vm.tabOrder)
+        assertEquals(listOf("Tamir", "Al-Sat", "Müşteri", "Kasa", "Özet", "Stok", "IMEI", "Ayarlar"), tabsInBar())
+        assertEquals(listOf("REPAIRS", "PHONES", "CUSTOMERS", "CASH", "SUM", "STOCK", "IMEI", "SETTINGS"), vm.tabOrder)
         shot("18-sekme-sirasi")
         // Varsayılan sıraya dön
         rule.runOnUiThread { vm.updateTabOrder(emptyList()) }; rule.waitForIdle()
-        assertEquals(listOf("Tamir", "Al-Sat", "Stok", "Kasa", "Özet", "IMEI", "Ayarlar"), tabsInBar())
+        assertEquals(listOf("Tamir", "Al-Sat", "Müşteri", "Stok", "Kasa", "Özet", "IMEI", "Ayarlar"), tabsInBar())
         rule.runOnUiThread { vm.updateFeatCari(true); vm.updateTabOrder(emptyList()) }; rule.waitForIdle()
-        assertEquals(listOf("Tamir", "Al-Sat", "Stok", "Kasa", "Cari", "Özet", "IMEI", "Ayarlar"), tabsInBar())   // 8 sekme de sığar
+        assertEquals(listOf("Tamir", "Al-Sat", "Müşteri", "Stok", "Kasa", "Cari", "Özet", "IMEI", "Ayarlar"), tabsInBar())   // 9 sekme de sığar
         rule.runOnUiThread { vm.updateNav(NavMode.DRAWER) }   // sonraki testler soldan menüyle başlasın
     }
 }

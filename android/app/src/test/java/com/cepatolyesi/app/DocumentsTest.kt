@@ -86,7 +86,9 @@ class DocumentsTest {
         rule.onNodeWithText("Teslim alma fişi").assertExists(); rule.onNodeWithText("Teslim fişi").assertExists()
         rule.onAllNodesWithText("İmza al")[0].performClick(); rule.waitForIdle()
         rule.onNodeWithTag("imza").performTouchInput { swipe(Offset(width * 0.1f, height * 0.7f), Offset(width * 0.8f, height * 0.3f), 300) }
-        shot("174-imza")
+        rule.waitForIdle()
+        // İmza alanı büyük: ekranın genişliği ve yüksekliğinin çoğu (eskiden 3:1 küçük bir kutuydu)
+        rule.onNodeWithTag("imza").fetchSemanticsNode().size.let { sz -> println("imza alanı: $sz"); assertTrue("imza alanı küçük: $sz", sz.width > 1000 && sz.height > 1300) }
         rule.onNodeWithText("Tamam").performClick(); rule.waitForIdle()
         assertTrue(vm.store.repairs.single().signIn.isNotEmpty())
         rule.onNodeWithText("Müşteri imzası alındı").assertExists()

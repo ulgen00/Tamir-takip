@@ -217,6 +217,18 @@ data class Tech(val id: String, val name: String, val phone: String = "", val ui
 /** Cari hesap: veresiye müşteri ya da toptancı */
 const val CARI_CUSTOMER = "musteri"
 const val CARI_SUPPLIER = "toptanci"
+/** Müşteri özeti (kayıtlardan çıkarılır, ayrıca saklanmaz). soldUs: bize telefon satan, bought: bizden telefon alan */
+data class Customer(val key: String, val name: String, val phone: String, val repairs: List<Repair>, val soldUs: List<Phone>,
+    val bought: List<Phone>, val cari: Cari?, val last: String) {
+    val jobs get() = repairs.size + soldUs.size + bought.size
+}
+/** Aynı müşteriyi bulmak için: telefonun son 10 hanesi, telefon yoksa küçük harfli ad */
+fun customerKey(name: String, phone: String): String? {
+    val d = phone.filter(Char::isDigit).takeLast(10)
+    if (d.length == 10) return d
+    val n = name.trim().lowercase().replace(Regex("\\s+"), " ")
+    return if (n.isEmpty()) null else "ad:$n"
+}
 data class Cari(val id: String, val kind: String, val name: String, val phone: String = "", val note: String = "")
 /**
  * Cari hareket: kind "borc" bakiyeyi artırır (müşteri bize / biz toptancıya borçlandık), "odeme" azaltır.
@@ -458,6 +470,30 @@ class Store(var file: File?) {
                 (r.phone.filter(Char::isDigit).takeLast(10).let { d -> d.length == 10 && p.phone.filter(Char::isDigit).takeLast(10) == d } && r.model.isNotBlank() && p.model.equals(r.model.trim(), true)))
     }.maxByOrNull { it.doneDate }
     /** Aynı telefon numarasıyla önceki kayıtlar (yeniden eskiye) */
+    /** Müşteriler: tamir, alım-satım ve veresiye kayıtlarından; aynı telefon numarası (yoksa aynı ad) tek müşteri sayılır. Son işlem en üstte. */
+    fun customers(): List<Customer> {
+        class Acc(val key: String) {
+            val names = mutableListOf<Pair<String, String>>(); var phone = ""
+            val repairs = mutableListOf<Repair>(); val soldUs = mutableListOf<Phone>(); val bought = mutableListOf<Phone>(); var cari: Cari? = null
+            fun see(name: String, ph: String, date: String) { if (name.isNotBlank()) names.add(date to name.trim()); if (phone.isBlank() && ph.isNotBlank()) phone = ph }
+        }
+        val m = LinkedHashMap<String, Acc>()
+        fun acc(name: String, ph: String) = customerKey(name, ph)?.let { k -> m.getOrPut(k) { Acc(k) } }
+        repairs.forEach { r -> acc(r.name, r.phone)?.apply { see(r.name, r.phone, r.date); repairs.add(r) } }
+        phones.forEach { p ->
+            acc(p.seller, p.sellerPhone)?.apply { see(p.seller, p.sellerPhone, p.buyDate); soldUs.add(p) }
+            if (p.sold) acc(p.buyer, p.buyerPhone)?.apply { see(p.buyer, p.buyerPhone, p.saleDate); bought.add(p) }
+        }
+        cari.filter { it.kind == CARI_CUSTOMER }.forEach { c -> acc(c.name, c.phone)?.apply { see(c.name, c.phone, ""); cari = c } }
+        return m.values.map { a ->
+            val dates = a.repairs.map { it.date } + a.soldUs.map { it.buyDate } + a.bought.map { it.saleDate }
+            // En eksiksiz ad (en çok kelimeli; eşitse en yeni)
+            Customer(a.key, a.names.maxWithOrNull(compareBy<Pair<String, String>>({ it.second.split(" ").size }, { it.first }))?.second ?: a.phone, a.phone,
+                a.repairs.sortedByDescending { it.date }, a.soldUs.sortedByDescending { it.buyDate }, a.bought.sortedByDescending { it.saleDate },
+                a.cari, dates.maxOrNull() ?: "")
+        }.sortedByDescending { it.last }
+    }
+
     fun historyFor(phone: String, exceptId: String?): List<Repair> {
         val d = phone.filter(Char::isDigit).takeLast(10)
         if (d.length < 10) return emptyList()

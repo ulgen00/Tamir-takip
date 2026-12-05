@@ -35,8 +35,8 @@ android {
         applicationId = "com.cihazio.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 59
-        versionName = "7.8"
+        versionCode = 60
+        versionName = "7.9"
         // Telefon işlemcileri (x86 yalnızca emülatörde kullanılır; çıkarınca APK yarıya iner)
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }

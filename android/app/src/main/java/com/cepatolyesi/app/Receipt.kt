@@ -91,6 +91,18 @@ object Receipt {
         st.trim().split(" ").mapNotNull { pt -> pt.split(",").takeIf { it.size == 2 }?.let { (x, y) -> x.toFloatOrNull()?.let { a -> y.toFloatOrNull()?.let { b -> a to b } } } }
     }.filter { it.isNotEmpty() }
 
+    /** İmzayı (her boyuttaki alandan) belge imza kutusuna (1000×333) oranını bozmadan, ortalayarak sığdırır */
+    fun fitSign(strokes: List<List<Pair<Float, Float>>>): List<List<Pair<Float, Float>>> {
+        val pts = strokes.flatten()
+        if (pts.isEmpty()) return strokes
+        val x0 = pts.minOf { it.first }; val x1 = pts.maxOf { it.first }
+        val y0 = pts.minOf { it.second }; val y1 = pts.maxOf { it.second }
+        val bw = (x1 - x0).coerceAtLeast(1f); val bh = (y1 - y0).coerceAtLeast(1f)
+        val k = minOf(960f / bw, 313f / bh)
+        val ox = (1000f - bw * k) / 2; val oy = (333f - bh * k) / 2
+        return strokes.map { s -> s.map { (x, y) -> (x - x0) * k + ox to (y - y0) * k + oy } }
+    }
+
     fun encode(strokes: List<List<Pair<Float, Float>>>): String = strokes.filter { it.isNotEmpty() }.joinToString(";") { s ->
         s.joinToString(" ") { (x, y) -> "${x.toInt().coerceIn(0, 999)},${y.toInt().coerceIn(0, 999)}" }
     }

@@ -6,6 +6,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.aspectRatio
@@ -72,34 +75,39 @@ fun DocumentsDialog(choices: List<DocChoice>, onClose: () -> Unit) {
     }
 }
 
-/** İmza alanı: parmakla imza; sonuç Receipt.encode biçiminde (0-999, 3:1) */
+/** İmza alanı: ekranın çoğunu kaplayan büyük kutu; atılan imza belgeye sığdırılır (Receipt.fitSign) */
 @Composable
 fun SignatureDialog(who: String, onDone: (String?) -> Unit) {
+    val c = LocalColors.current
     val strokes = remember { mutableStateListOf<List<Offset>>() }
     var cur by remember { mutableStateOf<List<Offset>>(emptyList()) }
-    var w by remember { mutableStateOf(1f) }
-    AlertDialog(onDismissRequest = { onDone(null) }, title = { Text("$who imzası") }, text = {
-        Column {
-            Text("Kutunun içine parmakla imza atın.", style = mutStyle)
-            Canvas(Modifier.padding(top = 8.dp).fillMaxWidth().aspectRatio(3f).background(Color.White, RoundedCornerShape(8.dp))
-                .border(1.dp, Color(0xFFBBAA99), RoundedCornerShape(8.dp)).testTag("imza")
+    androidx.compose.ui.window.Dialog(onDismissRequest = { onDone(null) },
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
+        Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f).padding(horizontal = 10.dp)
+            .background(c.bg, RoundedCornerShape(22.dp)).padding(14.dp)) {
+            Text("$who imzası", style = androidx.compose.material3.MaterialTheme.typography.titleLarge)
+            Text("Beyaz alanın içine parmakla imza atın.", style = mutStyle)
+            Canvas(Modifier.padding(vertical = 10.dp).fillMaxWidth().weight(1f).background(Color.White, RoundedCornerShape(12.dp))
+                .border(1.dp, Color(0xFFBBAA99), RoundedCornerShape(12.dp)).testTag("imza")
                 .pointerInput(Unit) {
                     detectDragGestures(onDragStart = { cur = listOf(it) }, onDragEnd = { strokes.add(cur); cur = emptyList() },
                         onDragCancel = { strokes.add(cur); cur = emptyList() }) { ch, _ -> cur = cur + ch.position }
                 }) {
-                w = size.width
+                // İmza çizgisi
+                drawLine(Color(0xFFDDD2C6), Offset(size.width * 0.08f, size.height * 0.78f), Offset(size.width * 0.92f, size.height * 0.78f), 1.dp.toPx())
                 for (s in strokes + listOf(cur)) if (s.isNotEmpty()) {
                     val p = Path().apply { moveTo(s[0].x, s[0].y); s.drop(1).forEach { lineTo(it.x, it.y) } }
-                    drawPath(p, Color(0xFF28211B), style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                    drawPath(p, Color(0xFF28211B), style = Stroke(width = 3.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
                 }
             }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                TextButton(enabled = strokes.isNotEmpty(), onClick = { strokes.clear() }) { Text("Temizle") }
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = { onDone(null) }) { Text("Vazgeç") }
+                androidx.compose.material3.Button(enabled = strokes.isNotEmpty(), onClick = {
+                    onDone(Receipt.encode(Receipt.fitSign(strokes.map { s -> s.map { it.x to it.y } })))
+                }) { Text("Tamam") }
+            }
         }
-    }, confirmButton = {
-        TextButton(enabled = strokes.isNotEmpty(), onClick = {
-            val k = 1000f / w
-            onDone(Receipt.encode(strokes.map { s -> s.map { it.x * k to it.y * k } }))
-        }) { Text("Tamam") }
-    }, dismissButton = {
-        Column { TextButton(onClick = { strokes.clear() }) { Text("Temizle") }; TextButton(onClick = { onDone(null) }) { Text("Vazgeç") } }
-    })
+    }
 }
