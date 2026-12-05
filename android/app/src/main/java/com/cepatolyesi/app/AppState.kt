@@ -113,6 +113,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         syncJob?.cancel()
         syncJob = viewModelScope.launch { kotlinx.coroutines.delay(delayMs); syncNow() }
     }
+    /** Üst çubuktaki dolar kuru; alınamazsa son bilinen değer kalır */
+    var kur by mutableStateOf<Kur?>(null)
+    var kurError by mutableStateOf(false)
+    /** Kur kaynağı (testlerde sahtesi verilir) */
+    var kurSource: () -> Kur = { kurOverride?.invoke() ?: api.kur() }
+    private var kurJob: Job? = null
+    /** Dakikada bir kuru yeniler (bir kez başlatılır) */
+    fun startKurLoop() {
+        if (kurJob?.isActive == true) return
+        // Testlerde (sabit kur) döngü yok: test saati beklemeleri atladığından durmadan dönerdi
+        kurJob = viewModelScope.launch { do { refreshKur(); if (kurOverride == null) kotlinx.coroutines.delay(60_000) } while (kurOverride == null) }
+    }
+    suspend fun refreshKur() {
+        val k = runCatching { withContext(kotlinx.coroutines.Dispatchers.IO) { kurSource() } }.getOrNull()
+        if (k != null) { kur = k; kurError = false } else kurError = true
+    }
+
     /** Hemen eşitler; hata mesajını döner (yoksa null) */
     suspend fun syncNow(): String? {
         val a = account ?: return null

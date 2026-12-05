@@ -805,6 +805,56 @@ async function panelFile(env, pathname) {
   return new Response(body, { headers: { "Content-Type": PANEL_TYPES[ext] || "application/octet-stream", "Cache-Control": cache } });
 }
 
+// ---- Dolar kuru: Harem Altın canlı yayını (socket.io), alınamazsa TCMB; 1 dakika önbellek ----
+async function haremUsd() {
+  const r = await fetch("https://hrmsocketonly.haremaltin.com/socket.io/?EIO=4&transport=websocket",
+    { headers: { Upgrade: "websocket", Origin: "https://www.haremaltin.com", "User-Agent": "Mozilla/5.0" } });
+  const ws = r.webSocket;
+  if (!ws) throw new Error("harem " + r.status);
+  ws.accept();
+  return await new Promise((resolve, reject) => {
+    const done = (f, v) => { clearTimeout(t); try { ws.close(1000); } catch {} f(v); };
+    const t = setTimeout(() => done(reject, new Error("harem zaman aşımı")), 8000);
+    ws.addEventListener("message", (e) => {
+      const m = String(e.data);
+      if (m.startsWith("0{")) ws.send("40");
+      else if (m === "2") ws.send("3");
+      else if (m.startsWith("42")) {
+        try {
+          const [ev, d] = JSON.parse(m.slice(2));
+          const u = ev === "price_changed" && d && d.data && d.data.USDTRY;
+          if (!u) return;
+          const buy = parseFloat(u.alis), sell = parseFloat(u.satis);
+          if (!(buy > 0 && sell > 0)) return;
+          done(resolve, { source: "harem", buy, sell, prevClose: parseFloat(u.kapanis) || 0, time: String(u.tarih || "") });
+        } catch {}
+      }
+    });
+    ws.addEventListener("close", () => done(reject, new Error("harem kapandı")));
+    ws.addEventListener("error", () => done(reject, new Error("harem hata")));
+  });
+}
+async function tcmbUsd() {
+  const r = await fetch("https://www.tcmb.gov.tr/kurlar/today.xml", { headers: { "User-Agent": "Mozilla/5.0" } });
+  const x = await r.text();
+  const m = x.match(/CurrencyCode="USD"[\s\S]*?<ForexBuying>([\d.]+)<\/ForexBuying>\s*<ForexSelling>([\d.]+)<\/ForexSelling>/);
+  if (!m) throw new Error("tcmb " + r.status);
+  const d = (x.match(/Tarih="([^"]+)"/) || [])[1] || "";
+  return { source: "tcmb", buy: parseFloat(m[1]), sell: parseFloat(m[2]), prevClose: 0, time: d };
+}
+async function usdRate() {
+  const cache = caches.default, key = new Request("https://cihazio.com/__kur/usd");
+  const hit = await cache.match(key);
+  if (hit) return new Response(hit.body, { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...CORS } });
+  let k = null;
+  try { k = await haremUsd(); } catch (e) { console.error(e); }
+  if (!k) { try { k = await tcmbUsd(); } catch (e) { console.error(e); } }
+  if (!k) return fail("Kur alınamadı.", 503);
+  const body = JSON.stringify(k);
+  await cache.put(key, new Response(body, { headers: { "Content-Type": "application/json", "Cache-Control": "max-age=" + (k.source === "harem" ? 60 : 600) } }));
+  return new Response(body, { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...CORS } });
+}
+
 export default {
   async fetch(req, env) {
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
@@ -820,6 +870,7 @@ export default {
       const im = p.match(/^\/img\/([a-z]+)\.jpg$/);
       if (im && req.method === "GET") return siteImage(im[1]) || fail("Bulunamadı.", 404);
       if (p === "/api/health") return json({ ok: true });
+      if (p === "/api/kur" && req.method === "GET") return await usdRate();
       if (p === "/takip" && req.method === "GET") return trackForm();
       if (p === "/takip" && req.method === "POST") return trackLookup(env, req);
       if ((p === "/gizlilik" || p === "/privacy") && req.method === "GET") return privacyPage(env);

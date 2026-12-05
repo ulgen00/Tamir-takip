@@ -65,6 +65,16 @@ fun permsJson(m: Map<String, Boolean>) = JSONObject().apply { m.forEach { (k, v)
 data class TeamUser(val id: String, val email: String, val name: String, val role: String, val verified: Boolean, val perms: Map<String, Boolean> = emptyMap(),
     val branches: List<String> = emptyList())
 
+/** Dolar kuru (USD/TRY). source: "harem" (Harem Altın, anlık) ya da "tcmb" (Merkez Bankası, günlük) */
+data class Kur(val buy: Double, val sell: Double, val source: String, val time: String, val prevClose: Double = 0.0) {
+    /** Önceki kapanışa göre değişim yüzdesi (bilinmiyorsa null) */
+    val change: Double? get() = if (prevClose > 0) (sell - prevClose) / prevClose * 100 else null
+    val sourceName get() = if (source == "tcmb") "TCMB" else "Harem Altın"
+}
+/** Testler için sabit kur (null: sunucudan alınır) */
+var kurOverride: (() -> Kur)? = null
+fun kurOf(o: JSONObject) = Kur(o.optDouble("buy", 0.0), o.optDouble("sell", 0.0), o.optString("source"), o.optString("time"), o.optDouble("prevClose", 0.0).let { if (it.isNaN()) 0.0 else it })
+
 /** Sunucunun Türkçe hata mesajı; code 0 = internete ulaşılamadı; needVerify: e-posta doğrulanmamış */
 class ApiError(message: String, val code: Int, val needVerify: Boolean = false) : Exception(message)
 
@@ -106,6 +116,8 @@ class Api(private val base: String) {
         account(call("POST", "/api/reset", JSONObject().put("email", email).put("code", code).put("password", password).put("device", device), null))
     fun login(email: String, password: String, device: String) =
         account(call("POST", "/api/login", JSONObject().put("email", email).put("password", password).put("device", device), null))
+    /** Anlık dolar kuru (giriş gerekmez; sunucu Harem Altın'dan, olmazsa TCMB'den alır) */
+    fun kur(): Kur = kurOf(call("GET", "/api/kur", null, null)).also { if (it.sell <= 0) throw ApiError("Kur alınamadı.", 0) }
     fun me(token: String) = account(call("GET", "/api/me", null, token), token)
     fun logout(token: String) { call("POST", "/api/logout", null, token) }
     fun changePassword(token: String, old: String, new: String) { call("POST", "/api/password", JSONObject().put("old", old).put("new", new), token) }
