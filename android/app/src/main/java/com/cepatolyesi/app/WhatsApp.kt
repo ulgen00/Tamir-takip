@@ -37,7 +37,21 @@ object WhatsApp {
                 (if (showChanged && r.changed.isNotEmpty()) "Değişen parçalar: ${r.changed.joinToString(", ")}. " else "") +
                 (if (r.left > 0) "Ödenecek tutar: ${money(r.left)}${if (r.deposit > 0) " (ön ödeme düşüldü)" else ""}. " else "") +
                 "Teslim almak için bekliyoruz. Kayıt no: $no – $shop",
-        )
+        ) + listOfNotNull(if (r.st == ST_DELIVERED) "Teslim edildi" to delivered(r, shop, showChanged) else null)
+    }
+
+    /** Teslim mesajı: ücret, (veresiyeyse) borç, değişen parçalar, garanti bitişi */
+    fun delivered(r: Repair, shop: String, showChanged: Boolean = true, credit: Boolean = false): String {
+        val ad = r.name.trim().split(" ").firstOrNull().orEmpty()
+        return "Merhaba${if (ad.isNotEmpty()) " $ad" else ""}, ${r.model} cihazınızı teslim ettik. " +
+            (if (showChanged && r.changed.isNotEmpty()) "Değişen parçalar: ${r.changed.joinToString(", ")}. " else "") +
+            (when {
+                r.price <= 0 -> ""
+                credit && r.left > 0 -> "Tamir ücreti ${money(r.price)}; ${money(r.left)} hesabınıza borç olarak yazıldı. "
+                else -> "Tamir ücreti: ${money(r.price)}${if (r.deposit > 0) " (ön ödeme dahil)" else ""}. "
+            }) +
+            (r.warrantyUntil?.let { "Garanti ${dfmt(it)} tarihine kadar geçerlidir. " } ?: "") +
+            "Bizi tercih ettiğiniz için teşekkür ederiz. Kayıt no: ${LabelPrinter.jobNo(r.id)} – $shop"
     }
 
     fun open(ctx: Context, phone: String, text: String): Boolean {

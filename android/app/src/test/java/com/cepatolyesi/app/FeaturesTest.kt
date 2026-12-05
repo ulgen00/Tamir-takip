@@ -120,6 +120,12 @@ class FeaturesTest {
         val d = vm.store.repairs.first { it.id == id }
         assertEquals(today(), d.doneDate); assertEquals(LocalDate.now().plusMonths(3).toString(), d.warrantyUntil)
         assertTrue(vm.store.tx.any { it.amt == 1500.0 && it.note.endsWith("(kalan)") })
+        // Teslimden sonra WhatsApp teslim mesajı: ücret ve garanti bitişi
+        shot("153-teslim-whatsapp")
+        rule.onNodeWithText("WhatsApp'tan gönder").performClick(); rule.waitForIdle()
+        val msg = android.net.Uri.decode(lastIntent()!!.dataString!!)
+        assertTrue(msg, msg.startsWith("https://wa.me/905321234567?text=Merhaba Ayşe") && msg.contains("teslim ettik") &&
+            msg.contains("Tamir ücreti: 2.000 ₺") && msg.contains("Garanti ${dfmt(d.warrantyUntil!!)} tarihine kadar"))
 
         // Garantideki cihaz tekrar gelince uyarı
         rule.onNodeWithContentDescription("Yeni kayıt ekle").performClick()

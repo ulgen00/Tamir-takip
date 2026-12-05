@@ -268,6 +268,12 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
     var lockPass by remember { mutableStateOf(if (old?.lockType == "sifre") old.lock else "") }
     var lockPat by remember { mutableStateOf(if (old?.lockType == "desen") old.lock else "") }
     var ask by remember { mutableStateOf<Triple<String, () -> Unit, (() -> Unit)?>?>(null) }
+    // Teslim edilen kayıt (ve veresiye mi): WhatsApp mesajı sorulur; numara yoksa form hemen kapanır
+    var delivered by remember { mutableStateOf<Pair<Repair, Boolean>?>(null) }
+    fun afterDeliver(id: String, credit: Boolean) {
+        val d = st.repairs.firstOrNull { it.id == id }
+        if (d != null && com.cepatolyesi.app.WhatsApp.number(d.phone) != null) delivered = d to credit else onClose()
+    }
     val scope = rememberCoroutineScope()
     val imei = remember {
         ImeiState(st, vm.tacDb, scope, solo = false, initImei = old?.imei ?: "", initEdv = old?.edv) { m ->
@@ -456,14 +462,14 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                     val r = build()
                     ask = Triple(if (r.deposit > 0) "Ön ödeme (${money(r.deposit)}) düşülerek ${money(r.left)} tahsil edilip kasaya gelir olarak eklensin mi?"
                         else "${money(r.price)} tahsil edilip kasaya gelir olarak eklensin mi?", {
-                        ask = null; st.deliver(r); onClose()
+                        ask = null; st.deliver(r); afterDeliver(r.id, false)
                     }, { ask = null })
                 }) { Text("Teslim et ve tahsil et") }
                 if (old != null && com.cepatolyesi.app.isOpen(old.st) && vm.featCari && vm.can(com.cepatolyesi.app.Perm.REPAIR_DELIVER)) OutlinedButton(onClick = {
                     val r = build()
                     if (r.left <= 0) { ask = Triple("Ödenecek tutar yok; “Teslim et ve tahsil et” ile teslim edin.", { ask = null }, null); return@OutlinedButton }
                     ask = Triple("Cihaz teslim edilsin, ${money(r.left)} ${r.name.ifBlank { "müşteri" }} adına veresiye (cari hesaba borç) yazılsın mı? Kasaya gelir yazılmaz.", {
-                        ask = null; st.deliver(r, credit = true); onClose()
+                        ask = null; st.deliver(r, credit = true); afterDeliver(r.id, true)
                     }, { ask = null })
                 }) { Text("Veresiye teslim et") }
                 if (old != null && phone.text.isNotBlank()) OutlinedButton(onClick = {
@@ -508,6 +514,19 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
     }
     if (showLink) StatusLinkDialog(com.cepatolyesi.app.statusUrl(pub), phone.text, name.trim().split(" ").firstOrNull().orEmpty(), vm.shopTitle) { showLink = false }
     ask?.let { (t, yes, no) -> AskDialog(t, yes, no) }
+    // Teslimden sonra: müşteriye WhatsApp'tan teslim mesajı
+    delivered?.let { (d, credit) ->
+        androidx.compose.material3.AlertDialog(onDismissRequest = { delivered = null; onClose() },
+            title = { Text("Cihaz teslim edildi") },
+            text = { Text("Müşteriye WhatsApp'tan teslim mesajı gönderilsin mi?\n\n" + com.cepatolyesi.app.WhatsApp.delivered(d, vm.shopTitle, vm.featChanged, credit)) },
+            confirmButton = { Button(onClick = {
+                delivered = null
+                if (!com.cepatolyesi.app.WhatsApp.open(ctx, d.phone, com.cepatolyesi.app.WhatsApp.delivered(d, vm.shopTitle, vm.featChanged, credit))) ask = Triple("WhatsApp açılamadı.", { ask = null; onClose() }, null)
+                else onClose()
+            }) { Text("WhatsApp'tan gönder") } },
+            dismissButton = { TextButton(onClick = { delivered = null; onClose() }) { Text("Gönderme") } },
+            containerColor = LocalColors.current.bg)
+    }
 }
 
 /** Müşterinin cihaz durumu bağlantısı: QR (müşteri okutur) + WhatsApp ile gönder / paylaş */
@@ -557,7 +576,8 @@ private fun StatusField(value: Int, atService: Boolean = false, onService: (() -
         OutlinedTextField(if (atService) "Dış serviste" else STATUSES[value], {}, Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable), readOnly = true, colors = fieldColors(),
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(open) })
         ExposedDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            com.cepatolyesi.app.STATUS_ORDER.forEach { i ->
+            // "Teslim edildi" elle seçilmez: teslim, ücret kasaya/cari hesaba yazılarak "Teslim et" düğmeleriyle yapılır
+            com.cepatolyesi.app.STATUS_ORDER.filter { it != com.cepatolyesi.app.ST_DELIVERED }.forEach { i ->
                 DropdownMenuItem(text = { Text(STATUSES[i]) }, onClick = { onChange(i); open = false })
                 if (i == 1 && onService != null) DropdownMenuItem(text = { Text("Dış serviste…") }, onClick = { open = false; onService() })
             }

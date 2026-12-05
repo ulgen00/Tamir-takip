@@ -72,6 +72,9 @@ class ScreensTest {
         rule.onNodeWithText("Evet").performClick()
         rule.waitForIdle()
         assertEquals(3, vm.store.repairs[0].st)
+        rule.onNodeWithText("Cihaz teslim edildi").assertExists()   // WhatsApp teslim mesajı sorulur
+        rule.onNodeWithText("Gönderme").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Cihaz teslim edildi").assertDoesNotExist()
     }
 
     @Test fun closeButtonClosesSheet() {
@@ -94,6 +97,7 @@ class ScreensTest {
         val statusBox = androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.EditableText)
         rule.onNode(hasText("Bekliyor") and statusBox).performScrollTo().performClick()
         shot("21-durum-listesi")
+        rule.onNodeWithText("Teslim edildi").assertDoesNotExist()   // teslim yalnız "Teslim et" düğmeleriyle
         rule.onNodeWithText("Parça bekliyor").performClick()
         rule.onNodeWithText("Kaydet").performScrollTo().performClick(); rule.waitForIdle()
         assertEquals(4, vm.store.repairs[0].st)

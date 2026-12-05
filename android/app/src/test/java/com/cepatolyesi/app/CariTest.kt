@@ -96,6 +96,8 @@ class CariTest {
         rule.onNodeWithText("Evet").performClick(); rule.waitForIdle()
         assertEquals(ST_DELIVERED, vm.store.repairs.single().st)
         assertEquals(2000.0, vm.store.balance(vm.store.cari.single().id), 0.0)
+        rule.onNodeWithText("2.000 ₺ hesabınıza borç olarak yazıldı", substring = true).assertExists()
+        rule.onNodeWithText("Gönderme").performClick(); rule.waitForIdle()
         go("Cari hesap")
         rule.onNodeWithText("Ali").performClick(); rule.waitForIdle()
         rule.onNodeWithText("WhatsApp ile hatırlat").performScrollTo().assertExists()

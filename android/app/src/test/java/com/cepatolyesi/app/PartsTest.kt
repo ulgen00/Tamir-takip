@@ -69,6 +69,7 @@ class PartsTest {
         // Teslim: gelir yazılır, stoktan parçanın gideri tekrar yazılmaz
         rule.onNodeWithText("iPhone 11").performClick()
         rule.onNodeWithText("Teslim et ve tahsil et").performScrollTo().performClick(); rule.onNodeWithText("Evet").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Gönderme").performClick(); rule.waitForIdle()
         assertEquals(listOf("in" to 2500.0), vm.store.tx.map { it.type to it.amt })
         assertEquals(2, ekran())
 
