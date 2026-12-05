@@ -61,7 +61,7 @@ fun KurButton(vm: AppViewModel) {
     LaunchedEffect(Unit) { vm.startKurLoop() }
     val k = vm.kur
     val label = k?.let { "$ ${TR2.format(it.sell)}" } ?: "$ …"
-    Row(Modifier.padding(end = 4.dp).border(1.dp, c.line, RoundedCornerShape(99.dp)).background(c.surf, RoundedCornerShape(99.dp))
+    Row(Modifier.padding(end = 6.dp).border(1.dp, c.line, RoundedCornerShape(99.dp)).background(c.surf, RoundedCornerShape(99.dp))
         .clickable(onClickLabel = "TL dolar çevirici") { open = true }
         .semantics { contentDescription = "Dolar kuru" + (k?.let { " ${kurText(it.sell)} TL" } ?: "") }
         .padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {

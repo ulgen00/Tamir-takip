@@ -153,7 +153,7 @@ fun AppRoot(vm: AppViewModel, dark: Boolean) {
                         if (drawerMode) OutlinedIconButton(onClick = { scope.launch { drawer.open() } }, Modifier.padding(start = 8.dp),
                             shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, c.line)) { Icon(Icons.Filled.Menu, "Seçenekler") }
                     },
-                    actions = { KurButton(vm); if (vm.account != null) SyncButton(vm); ThemeSwitch(dark) { vm.updateTheme(it) } },
+                    actions = { if (vm.account != null) SyncButton(vm); KurButton(vm); ThemeSwitch(dark) { vm.updateTheme(it) } },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = c.bg, scrolledContainerColor = c.bg),
                 )
             },
