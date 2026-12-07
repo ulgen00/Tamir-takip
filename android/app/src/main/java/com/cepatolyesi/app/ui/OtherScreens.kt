@@ -44,6 +44,10 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.cepatolyesi.app.ST_DELIVERED
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.ModalBottomSheet
@@ -231,6 +235,7 @@ fun SummaryScreen(vm: AppViewModel, padding: PaddingValues) {
     val cats = tx.filter { it.type == "out" }.groupBy { it.cat }.mapValues { e -> e.value.sumOf { it.amt } }.toList().sortedByDescending { it.second }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = pad(padding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item { Text("Özet", style = MaterialTheme.typography.titleLarge) }
+        item { DailyCard(vm) }
         item { MonthBar(vm.month) { vm.month = it } }
         // İşletme sahibi: bütün mağazaların bu ayki toplamı (sunucudan)
         if (vm.account?.isOwner == true && vm.multiBranch) item { AllBranchesCard(vm) }
@@ -283,6 +288,62 @@ fun SummaryScreen(vm: AppViewModel, padding: PaddingValues) {
                 if (cats.isEmpty()) Text("Bu ay gider yok.", style = mutStyle)
                 cats.forEach { (k, v) -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(k); Text(money(v), color = c.out) } }
             }
+        }
+    }
+}
+
+private val TR_MONTHS = listOf("Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık")
+
+/** Günün özeti başlığı: "Bugün · 7 Aralık", "Dün · 6 Aralık", "5 Aralık 2026 Cumartesi" yerine kısa biçim */
+fun dayTitle(d: String, now: String = today()): String {
+    val x = LocalDate.parse(d); val n = LocalDate.parse(now)
+    val base = "${x.dayOfMonth} ${TR_MONTHS[x.monthValue - 1]}" + if (x.year != n.year) " ${x.year}" else ""
+    return when (d) { now -> "Bugün · $base"; n.minusDays(1).toString() -> "Dün · $base"; else -> base }
+}
+
+/** Seçilen günün kasası ve işleri (varsayılan bugün; oklarla önceki günlere gidilir) */
+@Composable
+private fun DailyCard(vm: AppViewModel) {
+    val c = LocalColors.current
+    val st = vm.store
+    var day by rememberSaveable { mutableStateOf(today()) }
+    val tx = st.tx.filter { it.date == day }
+    val inc = tx.filter { it.type == "in" }.sumOf { it.amt }
+    val exp = tx.filter { it.type == "out" }.sumOf { it.amt }
+    val showMoney = vm.can(com.cepatolyesi.app.Perm.CASH_VIEW)
+    AppCard {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Günlük özet", style = mutStyle)
+                Text(dayTitle(day), fontWeight = FontWeight.Bold)
+            }
+            IconButton(onClick = { day = LocalDate.parse(day).minusDays(1).toString() }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Önceki gün") }
+            IconButton(onClick = { day = LocalDate.parse(day).plusDays(1).toString() }, enabled = day < today()) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Sonraki gün") }
+        }
+        if (showMoney) {
+            Text(money(inc - exp), fontSize = 26.sp, fontWeight = FontWeight.Bold, color = if (inc - exp >= 0) c.inc else c.out)
+            Text("Gelir ${money(inc)} − Gider ${money(exp)}", style = mutStyle)
+        }
+        val lines = buildList {
+            if (vm.showTech) {
+                add("Gelen cihaz" to "${st.repairs.count { it.date == day }}")
+                val done = st.repairs.filter { it.st == ST_DELIVERED && it.doneDate == day }
+                add("Teslim edilen" to "${done.size}" + if (showMoney && done.isNotEmpty()) " · ${money(done.sumOf { it.price })}" else "")
+            }
+            if (vm.showSales) {
+                val bought = st.phones.filter { it.buyDate == day }
+                add("Alınan telefon" to "${bought.size}" + if (showMoney && bought.isNotEmpty()) " · ${money(bought.sumOf { it.buyPrice })}" else "")
+                val sold = st.phones.filter { it.sold && it.saleDate == day }
+                add("Satılan telefon" to "${sold.size}" + if (showMoney && sold.isNotEmpty()) " · kâr ${money(sold.sumOf { it.profit })}" else "")
+            }
+        }
+        Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            lines.forEach { (k, v) -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(k); Text(v, fontWeight = FontWeight.Bold) } }
+        }
+        if (showMoney && tx.any { it.type == "out" }) {
+            Text("Giderler", style = mutStyle, modifier = Modifier.padding(top = 8.dp))
+            tx.filter { it.type == "out" }.groupBy { it.cat }.mapValues { e -> e.value.sumOf { it.amt } }.toList().sortedByDescending { it.second }
+                .forEach { (k, v) -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(k); Text(money(v), color = c.out) } }
         }
     }
 }

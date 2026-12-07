@@ -9,6 +9,8 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -161,8 +163,8 @@ class FeaturesTest {
         rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Özet").performClick(); rule.waitForIdle()
         rule.onNodeWithText("Son 6 ay").performScrollTo().assertExists()
         rule.onNodeWithText("Bu ay net: 2.000 ₺").assertExists()
-        rule.onNodeWithText("En çok gelen arızalar").performScrollTo()
-        rule.onNodeWithText("Ekran değişimi").assertExists(); rule.onNodeWithText("4 kez").assertExists()
+        rule.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onLast().performScrollToNode(androidx.compose.ui.test.hasText("En çok gelen arızalar"))
+        rule.onNodeWithText("Ekran değişimi").assertExists(); assert(rule.onAllNodes(androidx.compose.ui.test.hasText("4 kez")).fetchSemanticsNodes().isNotEmpty())
         shot("154-raporlar")
     }
 
