@@ -103,4 +103,23 @@ class DraftTest {
         assertTrue(JSONObject(vm.store.toJson()).has("contacts"))
         rule.runOnUiThread { vm.store.fromJson("{}"); vm.store.save(); vm.repairDraft = null }
     }
+
+    @Test fun pickCustomer() {
+        start()
+        rule.runOnUiThread {
+            vm.store.upsertContact(Contact("c1", "Zeynep Arslan", "05051112233", ""))
+            vm.store.upsertRepair(Repair("r1", "2026-12-01", "Mehmet Kaya", "05427654321", "Galaxy A54", "", "", "", 0.0, 0.0, 0, null))
+        }
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Yeni kayıt ekle").performClick(); rule.waitForIdle()
+        rule.onNodeWithContentDescription("Müşteri seç").performClick(); rule.waitForIdle()
+        field(rule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size - 1).performTextInput("zeyn"); rule.waitForIdle()
+        shot("212-musteri-sec")
+        assertTrue(!has("Mehmet Kaya"))
+        rule.onNodeWithText("Zeynep Arslan").performClick(); rule.waitForIdle()
+        assertTrue("ad", has("Zeynep Arslan")); assertTrue("tel", has("0505 111 22 33")); assertTrue("kapandi", !has("Müşteri seç"))
+        rule.onNodeWithContentDescription("Kapat").performClick(); rule.waitForIdle()
+        assertEquals("05051112233".takeLast(10), vm.repairDraft?.phone?.filter(Char::isDigit)?.takeLast(10))
+        rule.runOnUiThread { vm.store.fromJson("{}"); vm.store.save(); vm.repairDraft = null }
+    }
 }

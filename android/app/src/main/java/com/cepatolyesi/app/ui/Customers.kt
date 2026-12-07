@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.PersonSearch
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -252,4 +253,46 @@ fun ContactSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
         }
     }
     ask?.let { (t, yes, no) -> AskDialog(t, yes, no) }
+}
+
+/** Kayıt formlarında ad alanının yanındaki "Müşteri seç": kayıtlı müşterilerden ad ve telefonu doldurur */
+@Composable
+fun CustomerPickButton(vm: AppViewModel, onPicked: (name: String, phone: String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    IconButton(onClick = { open = true }) { Icon(Icons.Filled.PersonSearch, "Müşteri seç") }
+    if (open) CustomerPickSheet(vm, onClose = { open = false }) { onPicked(it.name, if (it.phone.isBlank()) "" else fmtPhone(it.phone)); open = false }
+}
+
+/** Rehber ve müşteri seç düğmeleri yan yana (ad alanının sağında) */
+@Composable
+fun NamePickButtons(vm: AppViewModel, onPicked: (name: String, phone: String) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        CustomerPickButton(vm, onPicked)
+        ContactPickButton(onPicked)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CustomerPickSheet(vm: AppViewModel, onClose: () -> Unit, onPick: (Customer) -> Unit) {
+    val st = vm.store
+    var q by remember { mutableStateOf("") }
+    val all = remember(st.repairs.toList(), st.phones.toList(), st.cari.toList(), st.contacts.toList()) { st.customers() }
+    val list = all.filter { customerMatches(it, q) }
+    ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = LocalColors.current.bg) {
+        Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(horizontal = 14.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Müşteri seç", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Kapat") }
+            }
+            OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth(), singleLine = true, colors = fieldColors(),
+                leadingIcon = { Icon(Icons.Filled.Search, null) },
+                placeholder = { Text("Ad, telefon, model ya da IMEI ile ara") })
+            if (list.isEmpty()) Text(if (all.isEmpty()) "Henüz kayıtlı müşteri yok." else "Aramaya uyan müşteri yok.",
+                style = mutStyle, modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp), textAlign = TextAlign.Center)
+            LazyColumn(Modifier.fillMaxWidth().padding(top = 8.dp), contentPadding = PaddingValues(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(list, key = { it.key }) { cu -> CustomerCard(vm, cu) { onPick(cu) } }
+            }
+        }
+    }
 }

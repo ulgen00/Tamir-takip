@@ -291,7 +291,7 @@ fun PhoneSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                 Label("Satan kişi", true)
                 OutlinedTextField(seller, { seller = it }, Modifier.fillMaxWidth().focusRequester(fSeller), singleLine = true, colors = fieldColors(),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                    trailingIcon = { ContactPickButton { n, p -> if (n.isNotBlank()) seller = n; if (p.isNotBlank()) sellerPhone = TextFieldValue(p, TextRange(p.length)) } })
+                    trailingIcon = { NamePickButtons(vm) { n, p -> if (n.isNotBlank()) seller = n; if (p.isNotBlank()) sellerPhone = TextFieldValue(p, TextRange(p.length)) } })
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(Modifier.weight(1f)) {
                         Label("Satanın telefonu")
@@ -326,7 +326,7 @@ fun PhoneSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                     }
                     Label("Alan kişi")
                     OutlinedTextField(buyer, { buyer = it }, Modifier.fillMaxWidth(), singleLine = true, colors = fieldColors(), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                        trailingIcon = { ContactPickButton { n, p -> if (n.isNotBlank()) buyer = n; if (p.isNotBlank()) buyerPhone = TextFieldValue(p, TextRange(p.length)) } })
+                        trailingIcon = { NamePickButtons(vm) { n, p -> if (n.isNotBlank()) buyer = n; if (p.isNotBlank()) buyerPhone = TextFieldValue(p, TextRange(p.length)) } })
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Column(Modifier.weight(1f)) { Label("Alanın telefonu"); PhoneField(buyerPhone) { buyerPhone = it } }
                         Column(Modifier.weight(1f)) {
