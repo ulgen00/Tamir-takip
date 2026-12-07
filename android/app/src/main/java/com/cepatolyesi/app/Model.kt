@@ -219,9 +219,16 @@ const val CARI_CUSTOMER = "musteri"
 const val CARI_SUPPLIER = "toptanci"
 /** Müşteri özeti (kayıtlardan çıkarılır, ayrıca saklanmaz). soldUs: bize telefon satan, bought: bizden telefon alan */
 data class Customer(val key: String, val name: String, val phone: String, val repairs: List<Repair>, val soldUs: List<Phone>,
-    val bought: List<Phone>, val cari: Cari?, val last: String) {
+    val bought: List<Phone>, val cari: Cari?, val last: String, val contact: Contact? = null) {
     val jobs get() = repairs.size + soldUs.size + bought.size
 }
+/** Formda bir şey yazılmış mı (taslak saklamak için; telefonun başındaki tek "0" sayılmaz) */
+fun Repair.hasInput() = name.isNotBlank() || phone.filter(Char::isDigit).length > 1 || model.isNotBlank() || issue.isNotBlank() || imei.isNotBlank() ||
+    price > 0 || cost > 0 || deposit > 0 || photos.isNotEmpty() || lock.isNotEmpty()
+fun Phone.hasInput() = model.isNotBlank() || imei.isNotBlank() || specs.isNotBlank() || buyPrice > 0 || seller.isNotBlank() ||
+    sellerPhone.filter(Char::isDigit).length > 1 || sellerId.isNotBlank() || note.isNotBlank() || idFront.isNotEmpty()
+/** Elle eklenen müşteri */
+data class Contact(val id: String, val name: String, val phone: String, val note: String = "")
 /** Aynı müşteriyi bulmak için: telefonun son 10 hanesi, telefon yoksa küçük harfli ad */
 fun customerKey(name: String, phone: String): String? {
     val d = phone.filter(Char::isDigit).takeLast(10)
@@ -258,6 +265,8 @@ class Store(var file: File?) {
     val stock = mutableStateListOf<StockItem>()
     /** Stok geçmişi */
     val stockLog = mutableStateListOf<StockMove>()
+    /** Elle eklenen müşteriler (tamir/alım-satım kaydı olmadan da müşteri listesinde görünür) */
+    val contacts = mutableStateListOf<Contact>()
     /** IMEI'nin ilk 8 hanesi -> bu işletmede kaydedilen model adı */
     val tac = mutableStateMapOf<String, String>()
     /** Cari hesaplar (veresiye müşteriler, toptancılar) ve hareketleri */
@@ -307,8 +316,9 @@ class Store(var file: File?) {
         "prices" to prices.associate { it.id to it.toJson().toString() },
         "services" to services.associate { it.id to it.toJson().toString() },
         "techs" to techs.associate { it.id to it.toJson().toString() },
+        "contacts" to contacts.associate { it.id to it.toJson().toString() },
     )
-    fun isEmptyData() = repairs.isEmpty() && tx.isEmpty() && phones.isEmpty() && stock.isEmpty() && stockLog.isEmpty() && cari.isEmpty() && cariLog.isEmpty() && prices.isEmpty() && services.isEmpty() && techs.isEmpty()
+    fun isEmptyData() = repairs.isEmpty() && tx.isEmpty() && phones.isEmpty() && stock.isEmpty() && stockLog.isEmpty() && cari.isEmpty() && cariLog.isEmpty() && prices.isEmpty() && services.isEmpty() && techs.isEmpty() && contacts.isEmpty()
 
     /** Sunucudan gelen kayıtları yazar (d == null: silindi). Yan etkisi yoktur (stok düşme vb. yapılmaz), eşitlemeyi tetiklemez. */
     fun applyRemote(changes: List<Triple<String, String, String?>>) {
@@ -329,6 +339,7 @@ class Store(var file: File?) {
                 "prices" -> put(prices, id, { it.id }, o?.let { priceOf(it) })
                 "services" -> put(services, id, { it.id }, o?.let { serviceOf(it) })
                 "techs" -> put(techs, id, { it.id }, o?.let { techOf(it) })
+                "contacts" -> put(contacts, id, { it.id }, o?.let { contactOf(it) })
                 "tac" -> if (d == null) tac.remove(id) else tac[id] = org.json.JSONTokener(d).nextValue().toString()
             }
         }
@@ -348,6 +359,7 @@ class Store(var file: File?) {
         put("prices", JSONArray().apply { prices.forEach { put(it.toJson()) } })
         put("services", JSONArray().apply { services.forEach { put(it.toJson()) } })
         put("techs", JSONArray().apply { techs.forEach { put(it.toJson()) } })
+        put("contacts", JSONArray().apply { contacts.forEach { put(it.toJson()) } })
     }.toString()
 
     /** Yedeği/kaydı okur ve mevcut kayıtların yerine koyar. Biçim hatalıysa istisna atar, hiçbir şey değişmez. */
@@ -368,6 +380,7 @@ class Store(var file: File?) {
         val newPr = o.optJSONArray("prices")?.let { a -> (0 until a.length()).map { priceOf(a.getJSONObject(it)) } } ?: emptyList()
         val newSv = o.optJSONArray("services")?.let { a -> (0 until a.length()).map { serviceOf(a.getJSONObject(it)) } } ?: emptyList()
         val newTc = o.optJSONArray("techs")?.let { a -> (0 until a.length()).map { techOf(a.getJSONObject(it)) } } ?: emptyList()
+        val newCt = o.optJSONArray("contacts")?.let { a -> (0 until a.length()).map { contactOf(a.getJSONObject(it)) } } ?: emptyList()
         val newCl = o.optJSONArray("cariLog")?.let { a -> (0 until a.length()).map { cariMoveOf(a.getJSONObject(it)) } } ?: emptyList()
         repairs.clear(); repairs.addAll(newR)
         tx.clear(); tx.addAll(newT)
@@ -380,6 +393,7 @@ class Store(var file: File?) {
         prices.clear(); prices.addAll(newPr)
         services.clear(); services.addAll(newSv)
         techs.clear(); techs.addAll(newTc)
+        contacts.clear(); contacts.addAll(newCt)
     }
 
     // ---- Dış servis ve teknisyen ----
@@ -470,11 +484,14 @@ class Store(var file: File?) {
                 (r.phone.filter(Char::isDigit).takeLast(10).let { d -> d.length == 10 && p.phone.filter(Char::isDigit).takeLast(10) == d } && r.model.isNotBlank() && p.model.equals(r.model.trim(), true)))
     }.maxByOrNull { it.doneDate }
     /** Aynı telefon numarasıyla önceki kayıtlar (yeniden eskiye) */
-    /** Müşteriler: tamir, alım-satım ve veresiye kayıtlarından; aynı telefon numarası (yoksa aynı ad) tek müşteri sayılır. Son işlem en üstte. */
+    fun upsertContact(c: Contact) { val i = contacts.indexOfFirst { it.id == c.id }; if (i >= 0) contacts[i] = c else contacts.add(c); save() }
+    fun deleteContact(id: String) { contacts.removeAll { it.id == id }; save() }
+
+    /** Müşteriler: elle eklenenler, tamir, alım-satım ve veresiye kayıtlarından; aynı telefon numarası (yoksa aynı ad) tek müşteri sayılır. Son işlem en üstte. */
     fun customers(): List<Customer> {
         class Acc(val key: String) {
             val names = mutableListOf<Pair<String, String>>(); var phone = ""
-            val repairs = mutableListOf<Repair>(); val soldUs = mutableListOf<Phone>(); val bought = mutableListOf<Phone>(); var cari: Cari? = null
+            val repairs = mutableListOf<Repair>(); val soldUs = mutableListOf<Phone>(); val bought = mutableListOf<Phone>(); var cari: Cari? = null; var contact: Contact? = null
             fun see(name: String, ph: String, date: String) { if (name.isNotBlank()) names.add(date to name.trim()); if (phone.isBlank() && ph.isNotBlank()) phone = ph }
         }
         val m = LinkedHashMap<String, Acc>()
@@ -485,12 +502,14 @@ class Store(var file: File?) {
             if (p.sold) acc(p.buyer, p.buyerPhone)?.apply { see(p.buyer, p.buyerPhone, p.saleDate); bought.add(p) }
         }
         cari.filter { it.kind == CARI_CUSTOMER }.forEach { c -> acc(c.name, c.phone)?.apply { see(c.name, c.phone, ""); cari = c } }
+        // Elle girilen ad, kayıtlardaki addan önce gelir
+        contacts.forEach { c -> acc(c.name, c.phone)?.apply { see(c.name, c.phone, "9999"); if (c.phone.isNotBlank()) phone = c.phone; contact = c } }
         return m.values.map { a ->
             val dates = a.repairs.map { it.date } + a.soldUs.map { it.buyDate } + a.bought.map { it.saleDate }
             // En eksiksiz ad (en çok kelimeli; eşitse en yeni)
-            Customer(a.key, a.names.maxWithOrNull(compareBy<Pair<String, String>>({ it.second.split(" ").size }, { it.first }))?.second ?: a.phone, a.phone,
+            Customer(a.key, (a.contact?.name?.takeIf { it.isNotBlank() } ?: a.names.maxWithOrNull(compareBy<Pair<String, String>>({ it.second.split(" ").size }, { it.first }))?.second) ?: a.phone, a.phone,
                 a.repairs.sortedByDescending { it.date }, a.soldUs.sortedByDescending { it.buyDate }, a.bought.sortedByDescending { it.saleDate },
-                a.cari, dates.maxOrNull() ?: "")
+                a.cari, dates.maxOrNull() ?: "", a.contact)
         }.sortedByDescending { it.last }
     }
 
@@ -676,6 +695,8 @@ class Store(var file: File?) {
         fun serviceOf(o: JSONObject) = ExtService(o.optString("id").ifEmpty { uid() }, o.optString("name"), o.optString("phone"), o.optString("note"))
         fun Tech.toJson() = JSONObject().put("id", id).put("name", name).put("phone", phone).put("uid", uid)
         fun techOf(o: JSONObject) = Tech(o.optString("id").ifEmpty { uid() }, o.optString("name"), o.optString("phone"), o.optString("uid"))
+        fun Contact.toJson() = JSONObject().put("id", id).put("name", name).put("phone", phone).put("note", note)
+        fun contactOf(o: JSONObject) = Contact(o.optString("id").ifEmpty { uid() }, o.optString("name"), o.optString("phone"), o.optString("note"))
         fun Cari.toJson() = JSONObject().put("id", id).put("kind", kind).put("name", name).put("phone", phone).put("note", note)
         fun cariOf(o: JSONObject) = Cari(o.optString("id").ifEmpty { uid() }, if (o.optString("kind") == CARI_SUPPLIER) CARI_SUPPLIER else CARI_CUSTOMER,
             o.optString("name"), o.optString("phone"), o.optString("note"))

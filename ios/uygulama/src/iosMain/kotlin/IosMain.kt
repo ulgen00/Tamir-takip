@@ -33,7 +33,7 @@ object IosApp : android.app.Application()
 object BuildConfigInfo {
     fun versionName(ctx: android.content.Context): String = IOS_VERSION + " (iPhone)"
 }
-const val IOS_VERSION = "7.9"
+const val IOS_VERSION = "8.0"
 
 private val vm by lazy { AppViewModel(IosApp) }
 

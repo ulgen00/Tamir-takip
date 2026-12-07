@@ -33,7 +33,7 @@ object WebApp : android.app.Application()
 object BuildConfigInfo {
     fun versionName(ctx: android.content.Context): String = WEB_VERSION + " (web)"
 }
-const val WEB_VERSION = "7.9"
+const val WEB_VERSION = "8.0"
 
 private val vm by lazy { AppViewModel(WebApp) }
 

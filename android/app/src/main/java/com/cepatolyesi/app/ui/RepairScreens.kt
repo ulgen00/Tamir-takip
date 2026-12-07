@@ -68,6 +68,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.cepatolyesi.app.AppViewModel
+import com.cepatolyesi.app.hasInput
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.ui.draw.clip
@@ -231,42 +232,44 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
     val st = vm.store
     val ctx = LocalContext.current
     val old = remember(id) { st.repairs.firstOrNull { it.id == id } }
-    var name by remember { mutableStateOf(old?.name ?: "") }
-    var phone by remember { mutableStateOf(TextFieldValue(old?.phone?.let { fmtPhone(it) } ?: "")) }
-    var model by remember { mutableStateOf(old?.model ?: "") }
+    // Yeni kayıtta: önceki kapatılan formun taslağı (yazılanlar kaybolmasın)
+    val src = remember(id) { old ?: vm.repairDraft }
+    var name by remember { mutableStateOf(src?.name ?: "") }
+    var phone by remember { mutableStateOf(TextFieldValue(src?.phone?.let { fmtPhone(it) } ?: "")) }
+    var model by remember { mutableStateOf(src?.model ?: "") }
     var autoModel by remember { mutableStateOf("") }
-    var issue by remember { mutableStateOf(old?.issue ?: "") }
-    var price by remember { mutableStateOf(amountText(old?.price ?: 0.0)) }
-    var cost by remember { mutableStateOf(amountText(old?.cost ?: 0.0)) }
-    var sup by remember { mutableStateOf(old?.sup ?: "") }
-    var fromSup by remember { mutableStateOf(old?.parts.isNullOrEmpty()) }
-    var parts by remember { mutableStateOf(old?.parts ?: emptyList()) }
-    var changed by remember { mutableStateOf(old?.changed ?: emptyList()) }
-    val pub = remember { old?.pub?.ifEmpty { null } ?: com.cepatolyesi.app.newPub() }
+    var issue by remember { mutableStateOf(src?.issue ?: "") }
+    var price by remember { mutableStateOf(amountText(src?.price ?: 0.0)) }
+    var cost by remember { mutableStateOf(amountText(src?.cost ?: 0.0)) }
+    var sup by remember { mutableStateOf(src?.sup ?: "") }
+    var fromSup by remember { mutableStateOf(src?.parts.isNullOrEmpty()) }
+    var parts by remember { mutableStateOf(src?.parts ?: emptyList()) }
+    var changed by remember { mutableStateOf(src?.changed ?: emptyList()) }
+    val pub = remember { src?.pub?.ifEmpty { null } ?: com.cepatolyesi.app.newPub() }
     var showLink by remember { mutableStateOf(false) }
     var showDocs by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf(old?.st ?: 0) }
-    var deposit by remember { mutableStateOf(amountText(old?.deposit ?: 0.0)) }
-    var warranty by remember { mutableStateOf(old?.warranty?.takeIf { it > 0 }?.toString() ?: "") }
-    var photos by remember { mutableStateOf(old?.photos ?: emptyList()) }
-    var tests by remember { mutableStateOf(old?.tests ?: emptyList()) }
+    var status by remember { mutableStateOf(src?.st ?: 0) }
+    var deposit by remember { mutableStateOf(amountText(src?.deposit ?: 0.0)) }
+    var warranty by remember { mutableStateOf(src?.warranty?.takeIf { it > 0 }?.toString() ?: "") }
+    var photos by remember { mutableStateOf(src?.photos ?: emptyList()) }
+    var tests by remember { mutableStateOf(src?.tests ?: emptyList()) }
     var testing by remember { mutableStateOf(false) }
     var waMenu by remember { mutableStateOf(false) }
     // Dış servis ve teknisyen
-    var svc by remember { mutableStateOf(old?.svc ?: "") }
-    var svcName by remember { mutableStateOf(old?.svcName ?: "") }
-    var svcOut by remember { mutableStateOf(old?.svcOut ?: "") }
-    var svcBack by remember { mutableStateOf(old?.svcBack ?: "") }
-    var svcCost by remember { mutableStateOf(amountText(old?.svcCost ?: 0.0)) }
+    var svc by remember { mutableStateOf(src?.svc ?: "") }
+    var svcName by remember { mutableStateOf(src?.svcName ?: "") }
+    var svcOut by remember { mutableStateOf(src?.svcOut ?: "") }
+    var svcBack by remember { mutableStateOf(src?.svcBack ?: "") }
+    var svcCost by remember { mutableStateOf(amountText(src?.svcCost ?: 0.0)) }
     var picking by remember { mutableStateOf(false) }
-    var tech by remember { mutableStateOf(old?.tech ?: (vm.myTech?.id ?: "")) }
+    var tech by remember { mutableStateOf(src?.tech ?: (vm.myTech?.id ?: "")) }
     // Yetkiler: yeni kayıtta ücret yazmak serbest; kayıtlı cihazın ücretini değiştirmek ayrı yetki
     val canEdit = vm.can(com.cepatolyesi.app.Perm.REPAIR_EDIT)
     val canPrice = canEdit && (old == null || vm.can(com.cepatolyesi.app.Perm.REPAIR_PRICE))
-    var lockType by remember { mutableStateOf(old?.lockType ?: "") }
-    var lockPin by remember { mutableStateOf(if (old?.lockType == "pin") old.lock else "") }
-    var lockPass by remember { mutableStateOf(if (old?.lockType == "sifre") old.lock else "") }
-    var lockPat by remember { mutableStateOf(if (old?.lockType == "desen") old.lock else "") }
+    var lockType by remember { mutableStateOf(src?.lockType ?: "") }
+    var lockPin by remember { mutableStateOf(if (src?.lockType == "pin") src.lock else "") }
+    var lockPass by remember { mutableStateOf(if (src?.lockType == "sifre") src.lock else "") }
+    var lockPat by remember { mutableStateOf(if (src?.lockType == "desen") src.lock else "") }
     var ask by remember { mutableStateOf<Triple<String, () -> Unit, (() -> Unit)?>?>(null) }
     // Teslim edilen kayıt (ve veresiye mi): WhatsApp mesajı sorulur; numara yoksa form hemen kapanır
     var delivered by remember { mutableStateOf<Pair<Repair, Boolean>?>(null) }
@@ -276,13 +279,13 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
     }
     val scope = rememberCoroutineScope()
     val imei = remember {
-        ImeiState(st, vm.tacDb, scope, solo = false, initImei = old?.imei ?: "", initEdv = old?.edv) { m ->
+        ImeiState(st, vm.tacDb, scope, solo = false, initImei = src?.imei ?: "", initEdv = src?.edv) { m ->
             if (model.isBlank() || model == autoModel) { model = m; autoModel = m; true } else false
         }
     }
     val fName = remember { FocusRequester() }; val fPhone = remember { FocusRequester() }; val fModel = remember { FocusRequester() }
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val recId = remember { old?.id ?: uid() }  // etiketteki kayıt no kaydetmeden önce de sabit kalsın
+    val recId = remember { old?.id ?: src?.id ?: uid() }  // etiketteki kayıt no kaydetmeden önce de sabit kalsın
     var printing by remember { mutableStateOf(false) }
 
     fun build(): Repair = Repair(
@@ -308,11 +311,23 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
         return false
     }
 
+    // Yeni kayıt kaydedilmeden kapanırsa (×, geri, aşağı çekme) yazılanlar taslak olarak saklanır
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose { if (old == null) vm.repairDraft = if (st.repairs.any { it.id == recId }) null else build().takeIf { it.hasInput() } }
+    }
+    fun clearForm() {
+        vm.repairDraft = null
+        name = ""; phone = TextFieldValue(""); model = ""; autoModel = ""; issue = ""; price = ""; cost = ""; sup = ""; fromSup = true; parts = emptyList()
+        changed = emptyList(); status = 0; deposit = ""; warranty = ""; photos = emptyList(); tests = emptyList()
+        svc = ""; svcName = ""; svcOut = ""; svcBack = ""; svcCost = ""; tech = vm.myTech?.id ?: ""
+        lockType = ""; lockPin = ""; lockPass = ""; lockPat = ""; imei.input("")
+    }
     ModalBottomSheet(onDismissRequest = onClose, sheetState = sheet, containerColor = LocalColors.current.bg) {
         // Başlık ve × sabit; form altında kayar
         Column(Modifier.fillMaxWidth().tapHidesKeyboard().imePadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(if (old == null) "Yeni cihaz" else "Cihaz detayı", style = androidx.compose.material3.MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                if (old == null) TextButton(onClick = { clearForm() }) { Text("Temizle") }
                 IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Kapat") }
             }
             Column(Modifier.fillMaxWidth().nestedScroll(KeepSheetOpen).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {

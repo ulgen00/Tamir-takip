@@ -113,6 +113,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         syncJob?.cancel()
         syncJob = viewModelScope.launch { kotlinx.coroutines.delay(delayMs); syncNow() }
     }
+    /** Kaydedilmeden kapatılan yeni tamir / alım formu: sonraki açılışta yazılanlar geri gelir ("Temizle" ile silinir) */
+    var repairDraft: Repair? = null
+    var phoneDraft: Phone? = null
+
     /** Üst çubuktaki dolar kuru; alınamazsa son bilinen değer kalır */
     var kur by mutableStateOf<Kur?>(null)
     var kurError by mutableStateOf(false)

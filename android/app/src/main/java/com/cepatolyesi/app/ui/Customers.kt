@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -60,14 +61,14 @@ fun customerMatches(c: Customer, q: String): Boolean {
 
 /** Müşteriler: arama ve müşterinin geçmişi (tamirler, alım-satım, veresiye) */
 @Composable
-fun CustomersScreen(vm: AppViewModel, padding: PaddingValues, onRepair: (String) -> Unit, onPhone: (String) -> Unit, onCari: (String) -> Unit) {
+fun CustomersScreen(vm: AppViewModel, padding: PaddingValues, onSheet: (kind: Int, id: String?) -> Unit, onCari: (String) -> Unit) {
     val st = vm.store
     var q by rememberSaveable { mutableStateOf("") }
     var open by rememberSaveable { mutableStateOf<String?>(null) }
-    val all = remember(st.repairs.toList(), st.phones.toList(), st.cari.toList()) { st.customers() }
-    val shown = all.filter { (vm.showTech && it.repairs.isNotEmpty()) || (vm.showSales && (it.soldUs.isNotEmpty() || it.bought.isNotEmpty())) || it.cari != null }
+    val all = remember(st.repairs.toList(), st.phones.toList(), st.cari.toList(), st.contacts.toList()) { st.customers() }
+    val shown = all.filter { (vm.showTech && it.repairs.isNotEmpty()) || (vm.showSales && (it.soldUs.isNotEmpty() || it.bought.isNotEmpty())) || it.cari != null || it.contact != null }
     val list = shown.filter { customerMatches(it, q) }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = padding.calculateTopPadding() + 6.dp, bottom = padding.calculateBottomPadding() + 32.dp),
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = padding.calculateTopPadding() + 6.dp, bottom = padding.calculateBottomPadding() + 96.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item { Text("Müşteriler", style = MaterialTheme.typography.titleLarge) }
         item {
@@ -78,14 +79,26 @@ fun CustomersScreen(vm: AppViewModel, padding: PaddingValues, onRepair: (String)
         }
         item { Text(if (q.isBlank()) "${shown.size} müşteri" else "${list.size} sonuç", style = mutStyle) }
         if (list.isEmpty()) item {
-            Text(if (shown.isEmpty()) "Henüz müşteri yok. Tamir ya da alım-satım kaydı ekledikçe müşteriler burada listelenir." else "Aramaya uyan müşteri yok.",
+            Text(if (shown.isEmpty()) "Henüz müşteri yok. + ile müşteri ekleyin; tamir ve alım-satım kayıtlarındaki müşteriler de burada listelenir." else "Aramaya uyan müşteri yok.",
                 style = mutStyle, modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp), textAlign = TextAlign.Center)
         }
         items(list, key = { it.key }) { cu -> CustomerCard(vm, cu) { open = cu.key } }
     }
     open?.let { k -> all.firstOrNull { it.key == k } }?.let { cu ->
         CustomerSheet(vm, cu, onClose = { open = null },
-            onRepair = { open = null; onRepair(it) }, onPhone = { open = null; onPhone(it) }, onCari = { open = null; onCari(it) })
+            onRepair = { open = null; onSheet(0, it) }, onPhone = { open = null; onSheet(2, it) }, onCari = { open = null; onCari(it) },
+            onEdit = { open = null; onSheet(5, it) },
+            onNewRepair = {
+                // Yeni tamir formu müşterinin adı ve telefonuyla açılır
+                open = null
+                vm.repairDraft = com.cepatolyesi.app.Repair(com.cepatolyesi.app.uid(), com.cepatolyesi.app.today(), cu.name, cu.phone, "", "", "", "", 0.0, 0.0, 0, null)
+                onSheet(0, null)
+            },
+            onNewPhone = {
+                open = null
+                vm.phoneDraft = com.cepatolyesi.app.Phone(com.cepatolyesi.app.uid(), "", "", "", "", com.cepatolyesi.app.today(), 0.0, cu.name, cu.phone, "", "", null)
+                onSheet(2, null)
+            })
     }
 }
 
@@ -117,7 +130,8 @@ private fun CustomerCard(vm: AppViewModel, cu: Customer, onClick: () -> Unit) {
 /** Müşterinin geçmişi: kayda dokununca o kayıt açılır */
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun CustomerSheet(vm: AppViewModel, cu: Customer, onClose: () -> Unit, onRepair: (String) -> Unit, onPhone: (String) -> Unit, onCari: (String) -> Unit) {
+private fun CustomerSheet(vm: AppViewModel, cu: Customer, onClose: () -> Unit, onRepair: (String) -> Unit, onPhone: (String) -> Unit, onCari: (String) -> Unit,
+    onEdit: (String?) -> Unit, onNewRepair: () -> Unit, onNewPhone: () -> Unit) {
     val c = LocalColors.current
     val ctx = LocalContext.current
     val showMoney = vm.can(Perm.CASH_VIEW)
@@ -132,10 +146,16 @@ private fun CustomerSheet(vm: AppViewModel, cu: Customer, onClose: () -> Unit, o
             }
             Column(Modifier.fillMaxWidth().nestedScroll(KeepSheetOpen).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp).padding(bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (WhatsApp.number(cu.phone) != null) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { runCatching { ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + cu.phone.filter { it.isDigit() || it == '+' }))) } }) { Text("Ara") }
-                    OutlinedButton(onClick = { WhatsApp.open(ctx, cu.phone, "Merhaba ${cu.name.split(" ").first()}, ") }) { Text("WhatsApp") }
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (vm.showTech && vm.can(Perm.REPAIR_EDIT)) androidx.compose.material3.Button(onClick = onNewRepair) { Text("Yeni tamir") }
+                    if (vm.showSales && vm.can(Perm.PHONE_BUY)) OutlinedButton(onClick = onNewPhone) { Text("Telefon al") }
+                    if (WhatsApp.number(cu.phone) != null) {
+                        OutlinedButton(onClick = { runCatching { ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + cu.phone.filter { it.isDigit() || it == '+' }))) } }) { Text("Ara") }
+                        OutlinedButton(onClick = { WhatsApp.open(ctx, cu.phone, "Merhaba ${cu.name.split(" ").first()}, ") }) { Text("WhatsApp") }
+                    }
+                    OutlinedButton(onClick = { onEdit(cu.contact?.id ?: "yeni:" + cu.name + "\n" + cu.phone) }) { Text("Düzenle") }
                 }
+                cu.contact?.note?.takeIf { it.isNotBlank() }?.let { Text("Not: $it", style = mutStyle) }
                 // Özet
                 val spent = cu.repairs.filter { it.st == ST_DELIVERED }.sumOf { it.price } + cu.bought.sumOf { it.salePrice }
                 AppCard {
@@ -186,4 +206,50 @@ private fun CustomerSheet(vm: AppViewModel, cu: Customer, onClose: () -> Unit, o
             }
         }
     }
+}
+
+/** Müşteri ekle / düzenle. id: kayıtlı müşteri kimliği; "yeni:ad\ntelefon" kayıtlardan gelen müşteriyi listeye ekler; null boş form */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ContactSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
+    val c = LocalColors.current
+    val st = vm.store
+    val old = remember(id) { st.contacts.firstOrNull { it.id == id } }
+    val seed = remember(id) { id?.takeIf { it.startsWith("yeni:") }?.removePrefix("yeni:")?.split("\n") }
+    var name by remember { mutableStateOf(old?.name ?: seed?.getOrNull(0) ?: "") }
+    var phone by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue((old?.phone ?: seed?.getOrNull(1))?.takeIf { it.isNotBlank() }?.let { fmtPhone(it) } ?: "")) }
+    var note by remember { mutableStateOf(old?.note ?: "") }
+    var ask by remember { mutableStateOf<Triple<String, () -> Unit, (() -> Unit)?>?>(null) }
+    ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = c.bg) {
+        Column(Modifier.fillMaxWidth().tapHidesKeyboard().imePadding().navigationBarsPadding()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(if (old == null) "Müşteri ekle" else "Müşteriyi düzenle", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Kapat") }
+            }
+            Column(Modifier.fillMaxWidth().nestedScroll(KeepSheetOpen).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp).padding(bottom = 16.dp)) {
+                Label("Ad soyad", true)
+                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true, colors = fieldColors(),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Words),
+                    trailingIcon = { ContactPickButton { n, p -> if (n.isNotBlank()) name = n; if (p.isNotBlank()) phone = androidx.compose.ui.text.input.TextFieldValue(p, androidx.compose.ui.text.TextRange(p.length)) } })
+                Label("Telefon numarası")
+                PhoneField(phone) { phone = it }
+                Label("Not")
+                OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), colors = fieldColors(), minLines = 2)
+                Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.material3.Button(onClick = {
+                        val p = phone.text.trim().takeIf { it != "0" } ?: ""
+                        when {
+                            name.isBlank() -> ask = Triple("Müşterinin adını yazın.", { ask = null }, null)
+                            p.isNotEmpty() && com.cepatolyesi.app.phoneDigits(p) < 10 -> ask = Triple("Telefon numarası eksik (ör. 0532 123 45 67).", { ask = null }, null)
+                            else -> { st.upsertContact(com.cepatolyesi.app.Contact(old?.id ?: com.cepatolyesi.app.uid(), name.trim(), p, note.trim())); onClose() }
+                        }
+                    }) { Text("Kaydet") }
+                    if (old != null) OutlinedButton(onClick = {
+                        ask = Triple("Müşteri listeden silinsin mi? Tamir ve alım-satım kayıtları silinmez.", { ask = null; st.deleteContact(old.id); onClose() }, { ask = null })
+                    }) { Text("Sil", color = c.out) }
+                }
+            }
+        }
+    }
+    ask?.let { (t, yes, no) -> AskDialog(t, yes, no) }
 }

@@ -65,6 +65,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cepatolyesi.app.AppViewModel
+import com.cepatolyesi.app.hasInput
 import com.cepatolyesi.app.COND_NEW
 import com.cepatolyesi.app.COND_USED
 import com.cepatolyesi.app.USED_GRADES
@@ -171,18 +172,20 @@ fun PhoneSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val c = LocalColors.current
     val old = remember(id) { st.phones.firstOrNull { it.id == id } }
-    val recId = remember { old?.id ?: uid() }
-    var model by remember { mutableStateOf(old?.model ?: "") }
+    // Yeni alışta: önceki kapatılan formun taslağı (yazılanlar kaybolmasın)
+    val src = remember(id) { old ?: vm.phoneDraft }
+    val recId = remember { old?.id ?: src?.id ?: uid() }
+    var model by remember { mutableStateOf(src?.model ?: "") }
     var autoModel by remember { mutableStateOf("") }
-    var specs by remember { mutableStateOf(old?.specs ?: "") }
-    var cond by remember { mutableStateOf(old?.condition ?: "") }
-    var buyPrice by remember { mutableStateOf(amountText(old?.buyPrice ?: 0.0)) }
-    var buyDate by remember { mutableStateOf(old?.buyDate ?: today()) }
-    var seller by remember { mutableStateOf(old?.seller ?: "") }
-    var sellerPhone by remember { mutableStateOf(TextFieldValue(old?.sellerPhone?.let { fmtPhone(it) } ?: "")) }
-    var sellerId by remember { mutableStateOf(old?.sellerId ?: "") }
-    var note by remember { mutableStateOf(old?.note ?: "") }
-    var askPrice by remember { mutableStateOf(amountText(old?.askPrice ?: 0.0)) }
+    var specs by remember { mutableStateOf(src?.specs ?: "") }
+    var cond by remember { mutableStateOf(src?.condition ?: "") }
+    var buyPrice by remember { mutableStateOf(amountText(src?.buyPrice ?: 0.0)) }
+    var buyDate by remember { mutableStateOf(src?.buyDate ?: today()) }
+    var seller by remember { mutableStateOf(src?.seller ?: "") }
+    var sellerPhone by remember { mutableStateOf(TextFieldValue(src?.sellerPhone?.let { fmtPhone(it) } ?: "")) }
+    var sellerId by remember { mutableStateOf(src?.sellerId ?: "") }
+    var note by remember { mutableStateOf(src?.note ?: "") }
+    var askPrice by remember { mutableStateOf(amountText(src?.askPrice ?: 0.0)) }
     // Yetkiler: yeni alışta fiyat yazmak serbest; kayıtlı telefonun fiyatını değiştirmek ayrı yetki
     val canEdit = vm.can(com.cepatolyesi.app.Perm.PHONE_BUY)
     val canPrice = canEdit && (old == null || vm.can(com.cepatolyesi.app.Perm.PHONE_PRICE))
@@ -197,18 +200,18 @@ fun PhoneSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
     var ask by remember { mutableStateOf<Triple<String, () -> Unit, (() -> Unit)?>?>(null) }
     val scope = rememberCoroutineScope()
     val imei = remember {
-        ImeiState(st, vm.tacDb, scope, solo = false, initImei = old?.imei ?: "", initEdv = old?.edv) { m ->
+        ImeiState(st, vm.tacDb, scope, solo = false, initImei = src?.imei ?: "", initEdv = src?.edv) { m ->
             if (model.isBlank() || model == autoModel) { model = m; autoModel = m; true } else false
         }
     }
     val fModel = remember { FocusRequester() }; val fPrice = remember { FocusRequester() }; val fSeller = remember { FocusRequester() }
     val fId = remember { FocusRequester() }; val fSale = remember { FocusRequester() }
 
-    var tests by remember { mutableStateOf(old?.tests ?: emptyList()) }
+    var tests by remember { mutableStateOf(src?.tests ?: emptyList()) }
     var testing by remember { mutableStateOf(false) }
     var showDocs by remember { mutableStateOf(false) }
-    var idFront by remember { mutableStateOf(old?.idFront ?: "") }
-    var idBack by remember { mutableStateOf(old?.idBack ?: "") }
+    var idFront by remember { mutableStateOf(src?.idFront ?: "") }
+    var idBack by remember { mutableStateOf(src?.idBack ?: "") }
     fun build(): Phone = (old ?: Phone(recId, "", "", "", "", today(), 0.0, "", "", "", "", null)).copy(tests = tests, idFront = idFront, idBack = idBack,
         sellerSign = st.phones.firstOrNull { it.id == recId }?.sellerSign ?: "", buyerSign = st.phones.firstOrNull { it.id == recId }?.buyerSign ?: "",
         model = model.trim(), imei = imei.imei, specs = specs.trim(), condition = cond, buyDate = buyDate, buyPrice = parseAmount(buyPrice),
@@ -228,10 +231,20 @@ fun PhoneSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
     val edvNow = imei.edvFor(imei.imei) ?: old?.edv?.takeIf { it.imei == imei.imei }
     val edvWarn = edvNow?.warnings.orEmpty()
 
+    // Yeni alış kaydedilmeden kapanırsa yazılanlar taslak olarak saklanır
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose { if (old == null) vm.phoneDraft = if (st.phones.any { it.id == recId }) null else build().takeIf { it.hasInput() } }
+    }
+    fun clearForm() {
+        vm.phoneDraft = null
+        model = ""; autoModel = ""; specs = ""; cond = ""; buyPrice = ""; buyDate = today(); seller = ""; sellerPhone = TextFieldValue("")
+        sellerId = ""; note = ""; askPrice = ""; tests = emptyList(); idFront = ""; idBack = ""; imei.input("")
+    }
     ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = c.bg) {
         Column(Modifier.fillMaxWidth().tapHidesKeyboard().imePadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(if (old == null) "Telefon al" else if (old.sold) "Satılan telefon" else "Stoktaki telefon", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                if (old == null) TextButton(onClick = { clearForm() }) { Text("Temizle") }
                 IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Kapat") }
             }
             Column(Modifier.fillMaxWidth().nestedScroll(KeepSheetOpen).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {

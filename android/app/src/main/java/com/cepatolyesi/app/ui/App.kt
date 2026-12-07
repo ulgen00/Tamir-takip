@@ -207,10 +207,11 @@ fun AppRoot(vm: AppViewModel, dark: Boolean) {
             floatingActionButton = {
                 val canAdd = when (tab) {
                     Tab.REPAIRS -> vm.can(com.cepatolyesi.app.Perm.REPAIR_EDIT); Tab.CASH, Tab.CARI -> vm.can(com.cepatolyesi.app.Perm.CASH_EDIT)
-                    Tab.PHONES -> vm.can(com.cepatolyesi.app.Perm.PHONE_BUY); Tab.STOCK -> vm.can(com.cepatolyesi.app.Perm.STOCK_ADD); else -> false
+                    Tab.PHONES -> vm.can(com.cepatolyesi.app.Perm.PHONE_BUY); Tab.STOCK -> vm.can(com.cepatolyesi.app.Perm.STOCK_ADD)
+                    Tab.CUSTOMERS -> vm.can(com.cepatolyesi.app.Perm.REPAIR_EDIT) || vm.can(com.cepatolyesi.app.Perm.PHONE_BUY); else -> false
                 }
-                if (canAdd) FloatingActionButton(onClick = { sheet = SheetReq(when (tab) { Tab.CASH -> 1; Tab.PHONES -> 2; Tab.STOCK -> 3; Tab.CARI -> 4; else -> 0 }, null) }, containerColor = c.acc, contentColor = c.onAcc, shape = CircleShape) {
-                    Icon(Icons.Filled.Add, when (tab) { Tab.PHONES -> "Telefon al"; Tab.STOCK -> "Stoğa ekle"; Tab.CARI -> "Cari hesap ekle"; else -> "Yeni kayıt ekle" })
+                if (canAdd) FloatingActionButton(onClick = { sheet = SheetReq(when (tab) { Tab.CASH -> 1; Tab.PHONES -> 2; Tab.STOCK -> 3; Tab.CARI -> 4; Tab.CUSTOMERS -> 5; else -> 0 }, null) }, containerColor = c.acc, contentColor = c.onAcc, shape = CircleShape) {
+                    Icon(Icons.Filled.Add, when (tab) { Tab.PHONES -> "Telefon al"; Tab.STOCK -> "Stoğa ekle"; Tab.CARI -> "Cari hesap ekle"; Tab.CUSTOMERS -> "Müşteri ekle"; else -> "Yeni kayıt ekle" })
                 }
             },
         ) { padding ->
@@ -225,7 +226,7 @@ fun AppRoot(vm: AppViewModel, dark: Boolean) {
                     Tab.STOCK -> StockScreen(vm, padding, { sheet = SheetReq(3, it) }) { sheet = SheetReq(2, it) }
                     Tab.CASH -> CashScreen(vm, padding) { sheet = SheetReq(1, it) }
                     Tab.CARI -> CariScreen(vm, padding) { sheet = SheetReq(4, it) }
-                    Tab.CUSTOMERS -> CustomersScreen(vm, padding, { sheet = SheetReq(0, it) }, { sheet = SheetReq(2, it) }) { vm.cariKind = com.cepatolyesi.app.CARI_CUSTOMER; tab = Tab.CARI; sheet = SheetReq(4, it) }
+                    Tab.CUSTOMERS -> CustomersScreen(vm, padding, { k, id -> sheet = SheetReq(k, id) }) { vm.cariKind = com.cepatolyesi.app.CARI_CUSTOMER; tab = Tab.CARI; sheet = SheetReq(4, it) }
                     Tab.SUM -> SummaryScreen(vm, padding)
                     Tab.IMEI -> ImeiScreen(vm, padding)
                     Tab.SETTINGS -> SettingsScreen(vm, padding)
@@ -255,7 +256,7 @@ fun AppRoot(vm: AppViewModel, dark: Boolean) {
     if (vm.showOverview && vm.account?.isOwner == true) OverviewScreen(vm)
 
     sheet?.let { s ->
-        when (s.kind) { 1 -> TxSheet(vm, s.id) { sheet = null }; 2 -> PhoneSheet(vm, s.id) { sheet = null }; 3 -> StockSheet(vm, s.id) { sheet = null }; 4 -> CariSheet(vm, s.id) { sheet = null }; else -> RepairSheet(vm, s.id) { sheet = null } }
+        when (s.kind) { 1 -> TxSheet(vm, s.id) { sheet = null }; 2 -> PhoneSheet(vm, s.id) { sheet = null }; 3 -> StockSheet(vm, s.id) { sheet = null }; 4 -> CariSheet(vm, s.id) { sheet = null }; 5 -> ContactSheet(vm, s.id) { sheet = null }; else -> RepairSheet(vm, s.id) { sheet = null } }
     }
 }
 
