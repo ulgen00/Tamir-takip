@@ -2,53 +2,39 @@
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{width:100vw;height:100vh;overflow:hidden}
 body{font-family:Inter,sans-serif;color:#FBF6EC;
- background:radial-gradient(ellipse 70% 90% at 78% 40%,#9A6238 0%,rgba(154,98,56,0) 60%),
-            radial-gradient(ellipse 60% 70% at 10% 100%,#5A3520 0%,rgba(90,53,32,0) 70%),
+ background:radial-gradient(ellipse 45% 60% at 60% 45%,#9A6238 0%,rgba(154,98,56,0) 70%),
             linear-gradient(135deg,#2E2017 0%,#4A3020 55%,#6B4026 100%);}
-.grain{position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.035) 1px,transparent 1px);background-size:1.2vh 1.2vh}
-.wrap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:4vw;padding:0 9vw}
-.text{flex:0 0 auto;max-width:40vw}
-.brand{display:flex;align-items:center;gap:1.6vh;margin-bottom:3vh}
-.brand img{height:9vh;border-radius:2.2vh;box-shadow:0 1vh 3vh rgba(0,0,0,.35)}
-.brand span{font-family:'Inter Display',Inter;font-weight:800;font-size:6.2vh;letter-spacing:-.04em}
-h1{font-family:'Inter Display',Inter;font-weight:800;font-size:8.4vh;line-height:1.04;letter-spacing:-.035em;margin-bottom:3vh}
+/* Önemli her şey ortadaki güvenli alanda: Apple görseli ekrana göre ortadan kırpar */
+.safe{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center}
+.brand{display:flex;align-items:center;gap:1.4vh}
+.brand img{height:7vh;border-radius:1.7vh;box-shadow:0 .8vh 2.4vh rgba(0,0,0,.35)}
+.brand span{font-family:'Inter Display',Inter;font-weight:800;font-size:5vh;letter-spacing:-.04em}
+h1{font-family:'Inter Display',Inter;font-weight:800;line-height:1.05;letter-spacing:-.035em}
 h1 em{font-style:normal;color:#F2C48D}
-p{font-size:3vh;line-height:1.4;color:#E8D9C4;max-width:34vw;margin-bottom:3.4vh}
-.chips{display:flex;flex-wrap:wrap;gap:1.2vh}
-.chip{font-weight:600;font-size:2.4vh;padding:1.1vh 2vh;border-radius:999px;background:rgba(251,246,236,.12);border:1px solid rgba(251,246,236,.25)}
-.phones{position:relative;flex:0 0 auto;width:42vh*1;height:86vh;aspect-ratio:auto}
-.ph{position:absolute;border-radius:5.2vh;padding:1.1vh;background:#1A120C;box-shadow:0 3vh 7vh rgba(0,0,0,.5),inset 0 0 0 .25vh #5c4636}
-.ph img{display:block;width:100%;border-radius:4.2vh}
-
-/* düzen: arama sonucu */
-.search .phones{width:64vh}
-.search .p1{width:34vh;left:0;top:8vh;transform:rotate(-6deg)}
-.search .p2{width:36vh;left:26vh;top:2vh;z-index:2}
-/* başlık */
-.header .wrap{flex-direction:column;gap:0;justify-content:flex-start;padding-top:7vh}
-.header .text{max-width:none;text-align:center;display:flex;flex-direction:column;align-items:center}
-.header h1{font-size:7.4vh;margin-bottom:2vh}
-.header .brand{margin-bottom:2.2vh}
-.header p{max-width:none;margin-bottom:0}
-.header .phones{width:110vh;height:60vh;margin-top:5vh}
-.header .ph{width:27vh}
-.header .p1{left:0;top:10vh;transform:rotate(-7deg)}
-.header .p2{left:26vh;top:3vh;transform:rotate(-2deg);z-index:2}
-.header .p3{left:55vh;top:0;z-index:3;width:29vh}
-.header .p4{left:85vh;top:6vh;transform:rotate(6deg);z-index:2}
-</style></head><body><div class="grain"></div>
+.ph{border-radius:3.6vh;padding:.8vh;background:#1A120C;box-shadow:0 2vh 5vh rgba(0,0,0,.5),inset 0 0 0 .2vh #5c4636}
+.ph img{display:block;width:100%;border-radius:2.9vh}
+/* arama sonucu: yazı + tek telefon */
+.search .safe{width:52vw;height:56vh;gap:3vw}
+.search .t{flex:1 1 0}
+.search h1{font-size:6.4vh;margin-top:2.6vh}
+.search p{font-size:2.6vh;color:#E8D9C4;margin-top:2vh;line-height:1.35}
+.search .ph{width:24vh;flex:0 0 auto;transform:rotate(3deg)}
+/* başlık: ortada ad + başlık, iki yanda telefonlar */
+.header .safe{width:50vw;height:52vh;gap:1.6vw}
+.header .t{display:flex;flex-direction:column;align-items:center;text-align:center;flex:0 0 auto}
+.header h1{font-size:5.3vh;margin-top:2vh}
+.header p{font-size:2.2vh;color:#E8D9C4;margin-top:1.8vh}
+.header .ph{width:16vh;flex:0 0 auto}
+.header .l{transform:rotate(-6deg)} .header .r{transform:rotate(6deg)}
+</style></head><body>
 <script>
-const mode=new URLSearchParams(location.search).get('m')||'search';
-document.body.className=mode;
+const m=new URLSearchParams(location.search).get('m')||'search'; document.body.className=m;
 const brand=`<div class="brand"><img src="simge.png"><span>Cihazio</span></div>`;
-document.body.insertAdjacentHTML('beforeend', mode==='search' ? `
-<div class="wrap"><div class="text">${brand}
-<h1>Tamir, <span style="white-space:nowrap">alım‑satım</span> ve kasa <em>tek defterde</em></h1>
-<p>Telefon tamir ve ikinci el mağazaları için. Bütün telefonlarda ve web panelinde anında güncel.</p>
-<div class="chips"><span class="chip">Tamir takibi</span><span class="chip">IMEI sorgu</span><span class="chip">Stok ve kasa</span><span class="chip">Etiket yazıcı</span><span class="chip">Müşteri geçmişi</span></div></div>
-<div class="phones"><div class="ph p1"><img src="5-ozet.png"></div><div class="ph p2"><img src="1-tamir-listesi.png"></div></div></div>` : `
-<div class="wrap"><div class="text">${brand}
-<h1>Telefon mağazasının <em>dijital defteri</em></h1>
-<p>Tamir takibi · Alım-satım · Müşteriler · Stok ve kasa · Etiket yazıcı</p></div>
-<div class="phones"><div class="ph p1"><img src="3-alim-satim.png"></div><div class="ph p2"><img src="2-tamir-kaydi.png"></div><div class="ph p3"><img src="1-tamir-listesi.png"></div><div class="ph p4"><img src="5-ozet.png"></div></div></div>`);
+document.body.insertAdjacentHTML('beforeend', m==='search' ? `
+<div class="safe"><div class="t">${brand}<h1>Tamir, <span style="white-space:nowrap">alım‑satım</span><br>ve kasa <em>tek defterde</em></h1>
+<p>Telefon mağazaları için tamir, stok, kasa ve müşteri takibi</p></div>
+<div class="ph"><img src="1-tamir-listesi.png"></div></div>` : `
+<div class="safe"><div class="ph l"><img src="1-tamir-listesi.png"></div>
+<div class="t">${brand}<h1>Telefon mağazasının<br><em>dijital defteri</em></h1><p>Tamir · Alım-satım · Stok · Kasa</p></div>
+<div class="ph r"><img src="5-ozet.png"></div></div>`);
 </script></body></html>
