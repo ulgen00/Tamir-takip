@@ -42,6 +42,10 @@ class AppStoreShotsTest {
             vm.store.upsertPhone(Phone("p5", "iPhone 11 64 GB", "353333221234567", "64 GB · Siyah", "Pil %84", d(15), 9800.0, "Deniz Ak", "05341112233", "", "", null, sold = true, saleDate = d(0), salePrice = 12500.0, buyer = "Murat Can"))
             vm.store.upsertTx(Tx("t10", "in", 12500.0, "Telefon satışı", d(0), "iPhone 11 64 GB", null))
             vm.store.upsertTx(Tx("t11", "out", 350.0, "Parça", d(0), "Toptancı", null))
+            // Apple inceleme (demo) hesabına yüklenecek aynı örnek kayıtlar: eşitleme biçiminde
+            val ch = org.json.JSONArray()
+            vm.store.snapshot().forEach { (c, m) -> m.forEach { (i, d) -> ch.put(org.json.JSONObject().put("c", c).put("i", i).put("d", d)) } }
+            java.io.File("build/demo-kayitlar.json").writeText(ch.toString())
         }
         rule.waitForIdle()
         shot("1-tamir-listesi")
