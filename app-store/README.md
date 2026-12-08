@@ -148,3 +148,8 @@ Konum, sağlık, tarama geçmişi, arama geçmişi, kişiler (rehberden yalnızc
 ## 6. Güncellemeler
 
 Her yeni sürümde `project.pbxproj` içindeki `CURRENT_PROJECT_VERSION` (yapı numarası) artırılır, `MARKETING_VERSION` sürüm adı olur. Sonra yeniden *Archive › Upload* yapılır ve App Store Connect'te yeni sürüm açılır.
+
+## Tanıtım görselleri (Header ve Search Results)
+
+`tanitim/` klasöründe: ürün sayfası başlığı (`header-*.png`) ve arama sonucu görseli (`search-results-*.png`), 1920×1280. Apple'ın istediği büyük boylar (5244×2950, 3840×2560) aynı tasarımdan üretilir:
+`cd app-store/tanitim && node cek2.js` (tasarım `tasarim.html`; Playwright gerekir).
