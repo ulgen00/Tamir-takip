@@ -63,7 +63,7 @@ object Receipt {
         "Telefon alış belgesi", shop, recNo(p.id), dfmt(p.buyDate),
         listOfNotNull(
             "Satan" to p.seller, "T.C. kimlik no" to p.sellerId, "Telefon" to fmtPhone(p.sellerPhone),
-            "Cihaz" to p.model, "IMEI" to p.imei, "Özellikler" to p.specs, "Durumu" to p.condition,
+            "Cihaz" to p.model, "IMEI" to p.imei, "Özellikler" to p.specs, "RAM" to p.ram, "Durumu" to p.condition,
             p.edv?.let { "e-Devlet kaydı" to it.durum },
             "Alış fiyatı" to money(p.buyPrice),
         ).filter { it.second.isNotBlank() },
@@ -74,7 +74,7 @@ object Receipt {
         "Telefon satış belgesi", shop, recNo(p.id), dfmt(p.saleDate.ifEmpty { today() }),
         listOfNotNull(
             "Alan" to p.buyer, "Telefon" to fmtPhone(p.buyerPhone),
-            "Cihaz" to p.model, "IMEI" to p.imei, "Özellikler" to p.specs, "Durumu" to p.condition,
+            "Cihaz" to p.model, "IMEI" to p.imei, "Özellikler" to p.specs, "RAM" to p.ram, "Durumu" to p.condition,
             "Satış fiyatı" to money(p.salePrice),
             if (p.warranty > 0) "Garanti" to "${p.warranty} ay (${dfmt(addMonths(p.saleDate.ifEmpty { today() }, p.warranty))} tarihine kadar)" else null,
         ).filter { it.second.isNotBlank() },

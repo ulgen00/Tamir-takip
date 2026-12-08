@@ -107,7 +107,7 @@ class DeviceTestTest {
         rule.onNodeWithText("Tamam").performClick(); rule.waitForIdle()
         rule.onNodeWithText("1 madde geçti · 1 sorunlu: Parmak izi / yüz tanıma", substring = true).performScrollTo().assertExists()
         // Alışın geri kalanı
-        field(3).performTextInput("9000"); field(5).performTextInput("Hakan Öz")
+        field(4).performTextInput("9000"); field(6).performTextInput("Hakan Öz")
         shot("163-alis-cihaz-testi")
         rule.onNodeWithText("Alışı kaydet").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithText("Cihaz testinde sorunlu çıkan maddeler var: Parmak izi / yüz tanıma", substring = true).assertExists()

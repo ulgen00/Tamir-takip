@@ -178,6 +178,8 @@ data class Phone(
     val idFront: String = "", val idBack: String = "",
     /** Satanın (alışta) ve alanın (satışta) imzası */
     val sellerSign: String = "", val buyerSign: String = "",
+    /** RAM (ör. "8 GB"); satış etiketinde {ram} */
+    val ram: String = "",
 ) {
     val profit: Double get() = salePrice - buyPrice
 }
@@ -225,7 +227,7 @@ data class Customer(val key: String, val name: String, val phone: String, val re
 /** Formda bir şey yazılmış mı (taslak saklamak için; telefonun başındaki tek "0" sayılmaz) */
 fun Repair.hasInput() = name.isNotBlank() || phone.filter(Char::isDigit).length > 1 || model.isNotBlank() || issue.isNotBlank() || imei.isNotBlank() ||
     price > 0 || cost > 0 || deposit > 0 || photos.isNotEmpty() || lock.isNotEmpty()
-fun Phone.hasInput() = model.isNotBlank() || imei.isNotBlank() || specs.isNotBlank() || buyPrice > 0 || seller.isNotBlank() ||
+fun Phone.hasInput() = model.isNotBlank() || ram.isNotBlank() || imei.isNotBlank() || specs.isNotBlank() || buyPrice > 0 || seller.isNotBlank() ||
     sellerPhone.filter(Char::isDigit).length > 1 || sellerId.isNotBlank() || note.isNotBlank() || idFront.isNotEmpty()
 /** Elle eklenen müşteri */
 data class Contact(val id: String, val name: String, val phone: String, val note: String = "")
@@ -675,6 +677,7 @@ class Store(var file: File?) {
             if (tests.isNotEmpty()) put("tests", JSONArray().apply { tests.forEach { put(it.toJson()) } })
             if (idFront.isNotEmpty()) put("idFront", idFront); if (idBack.isNotEmpty()) put("idBack", idBack)
             if (sellerSign.isNotEmpty()) put("sellerSign", sellerSign); if (buyerSign.isNotEmpty()) put("buyerSign", buyerSign)
+            if (ram.isNotEmpty()) put("ram", ram)
         }
         private fun num(o: JSONObject, k: String) = o.optDouble(k, 0.0).let { if (it.isNaN()) 0.0 else it }
         fun phoneOf(o: JSONObject) = Phone(
@@ -688,6 +691,7 @@ class Store(var file: File?) {
             tests = o.optJSONArray("tests")?.let { a -> (0 until a.length()).mapNotNull { k -> a.optJSONObject(k)?.let { deviceTestOf(it) } } } ?: emptyList(),
             idFront = o.optString("idFront"), idBack = o.optString("idBack"),
             sellerSign = o.optString("sellerSign"), buyerSign = o.optString("buyerSign"),
+            ram = o.optString("ram"),
         )
         fun PriceItem.toJson() = JSONObject().put("id", id).put("model", model).put("job", job).put("price", price)
         fun priceOf(o: JSONObject) = PriceItem(o.optString("id").ifEmpty { uid() }, o.optString("model"), o.optString("job"), num(o, "price"))
@@ -747,3 +751,6 @@ class Store(var file: File?) {
         )
     }
 }
+
+/** RAM yazımı: yalnızca sayı yazıldıysa "GB" eklenir ("8" → "8 GB") */
+fun ramText(v: String): String { val t = v.trim(); return if (t.isNotEmpty() && t.all(Char::isDigit)) "$t GB" else t }

@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cepatolyesi.app.AppViewModel
 import com.cepatolyesi.app.hasInput
+import com.cepatolyesi.app.ramText
 import com.cepatolyesi.app.COND_NEW
 import com.cepatolyesi.app.COND_USED
 import com.cepatolyesi.app.USED_GRADES
@@ -148,7 +149,7 @@ private fun PhoneCard(p: Phone, showProfit: Boolean, selected: Boolean? = null, 
             Text(p.model, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             if (p.sold) Pill("Satıldı", c.st[2].first, c.st[2].second) else Pill("Stokta", c.st[1].first, c.st[1].second)
         }
-        listOf(p.specs, p.condition).filter { it.isNotBlank() }.joinToString(" · ").takeIf { it.isNotEmpty() }?.let { Text(it, style = mutStyle) }
+        listOf(p.specs, p.ram.takeIf { it.isNotBlank() }?.let { "RAM $it" }.orEmpty(), p.condition).filter { it.isNotBlank() }.joinToString(" · ").takeIf { it.isNotEmpty() }?.let { Text(it, style = mutStyle) }
         if (p.imei.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
             Text("IMEI ${p.imei}", style = mutStyle); p.edv?.let { Spacer(Modifier.padding(start = 6.dp)); EdvPill(it) }
         }
@@ -178,6 +179,7 @@ fun PhoneSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
     var model by remember { mutableStateOf(src?.model ?: "") }
     var autoModel by remember { mutableStateOf("") }
     var specs by remember { mutableStateOf(src?.specs ?: "") }
+    var ram by remember { mutableStateOf(src?.ram ?: "") }
     var cond by remember { mutableStateOf(src?.condition ?: "") }
     var buyPrice by remember { mutableStateOf(amountText(src?.buyPrice ?: 0.0)) }
     var buyDate by remember { mutableStateOf(src?.buyDate ?: today()) }
@@ -214,7 +216,7 @@ fun PhoneSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
     var idBack by remember { mutableStateOf(src?.idBack ?: "") }
     fun build(): Phone = (old ?: Phone(recId, "", "", "", "", today(), 0.0, "", "", "", "", null)).copy(tests = tests, idFront = idFront, idBack = idBack,
         sellerSign = st.phones.firstOrNull { it.id == recId }?.sellerSign ?: "", buyerSign = st.phones.firstOrNull { it.id == recId }?.buyerSign ?: "",
-        model = model.trim(), imei = imei.imei, specs = specs.trim(), condition = cond, buyDate = buyDate, buyPrice = parseAmount(buyPrice),
+        model = model.trim(), imei = imei.imei, specs = specs.trim(), ram = ramText(ram), condition = cond, buyDate = buyDate, buyPrice = parseAmount(buyPrice),
         seller = seller.trim(), sellerPhone = sellerPhone.text.trim(), sellerId = sellerId.trim(), note = note.trim(), askPrice = parseAmount(askPrice),
         edv = imei.edvFor(imei.imei) ?: old?.edv?.takeIf { it.imei == imei.imei },
     )
@@ -237,7 +239,7 @@ fun PhoneSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
     }
     fun clearForm() {
         vm.phoneDraft = null
-        model = ""; autoModel = ""; specs = ""; cond = ""; buyPrice = ""; buyDate = today(); seller = ""; sellerPhone = TextFieldValue("")
+        model = ""; autoModel = ""; specs = ""; ram = ""; cond = ""; buyPrice = ""; buyDate = today(); seller = ""; sellerPhone = TextFieldValue("")
         sellerId = ""; note = ""; askPrice = ""; tests = emptyList(); idFront = ""; idBack = ""; imei.input("")
     }
     ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = c.bg) {
@@ -264,6 +266,11 @@ fun PhoneSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                 if (edvWarn.isNotEmpty() || edvBad) EdvWarnCard(edvWarn.ifEmpty { listOf(edvNow?.durum ?: "") }, if (old?.sold == true) "Satılmış telefon" else if (old != null) "Bu telefonu satmadan önce kontrol edin." else "Bu telefonu almadan önce kontrol edin.")
                 Label("Özellikler (hafıza, renk vb.)")
                 OutlinedTextField(specs, { specs = it }, Modifier.fillMaxWidth(), singleLine = true, colors = fieldColors(), placeholder = { Text("Örn. 128 GB, siyah, kutulu") })
+                Label("RAM")
+                OutlinedTextField(ram, { ram = it.take(12) }, Modifier.fillMaxWidth(), singleLine = true, colors = fieldColors(), placeholder = { Text("Örn. 8 GB") })
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (g in listOf("3", "4", "6", "8", "12", "16")) { val v = "$g GB"; FChip(v, ramText(ram) == v) { ram = if (ramText(ram) == v) "" else v } }
+                }
                 Label("Kondisyon")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FChip(COND_NEW, cond == COND_NEW) { cond = if (cond == COND_NEW) "" else COND_NEW }

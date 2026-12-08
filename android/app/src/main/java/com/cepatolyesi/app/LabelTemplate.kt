@@ -61,7 +61,7 @@ data class LabelTemplate(val items: List<LabelItem>) {
         )
         /** Satış etiketi alanları */
         val SALE_FIELDS = listOf(
-            "İşletme" to "{dukkan}", "Model" to "{model}", "Özellikler" to "{ozellik}", "Kondisyon" to "{kondisyon}", "IMEI" to "{imei}",
+            "İşletme" to "{dukkan}", "Model" to "{model}", "Özellikler" to "{ozellik}", "RAM" to "{ram}", "Kondisyon" to "{kondisyon}", "IMEI" to "{imei}",
             "Fiyat" to "{fiyat}", "Garanti" to "{garanti}", "e-Devlet" to "{edevlet}", "Tarih" to "{tarih}", "Kayıt no" to "{kayitno}", "Alan kişi" to "{alan}",
         )
         fun fields(k: LabelKind) = if (k == LabelKind.SALE) SALE_FIELDS else FIELDS
@@ -85,7 +85,7 @@ data class LabelTemplate(val items: List<LabelItem>) {
         fun phoneData(p: Phone, shop: String = DEFAULT_SHOP, maskImei: Boolean = false): LabelData {
             val price = if (p.sold) p.salePrice else p.askPrice
             return LabelData(mapOf(
-                "{dukkan}" to shop, "{model}" to p.model, "{ozellik}" to p.specs, "{kondisyon}" to p.condition, "{imei}" to if (maskImei) maskImei(p.imei) else p.imei,
+                "{dukkan}" to shop, "{model}" to p.model, "{ozellik}" to p.specs, "{ram}" to if (p.ram.isNotBlank()) "RAM ${p.ram}" else "", "{kondisyon}" to p.condition, "{imei}" to if (maskImei) maskImei(p.imei) else p.imei,
                 "{fiyat}" to if (price > 0) money(price) else "", "{garanti}" to if (p.sold && p.warranty > 0) "${p.warranty} ay garanti" else "",
                 "{edevlet}" to (p.edv?.durum ?: ""), "{tarih}" to dfmt(if (p.sold) p.saleDate else p.buyDate),
                 "{kayitno}" to LabelPrinter.jobNo(p.id), "{alan}" to if (p.sold) p.buyer else "",
