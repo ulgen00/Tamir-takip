@@ -90,7 +90,7 @@ fun KurDialog(vm: AppViewModel, onClose: () -> Unit) {
     fun fromUsd(v: String) { usd = v; tl = if (rate > 0 && v.isNotBlank()) amt(parseAmount(v) * rate) else "" }
     fun fromTl(v: String) { tl = v; usd = if (rate > 0 && v.isNotBlank()) amt(parseAmount(v) / rate) else "" }
     LaunchedEffect(rate) { if (rate > 0) fromUsd(usd) }
-    ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = c.bg) {
+    AppSheet(onDismissRequest = onClose, containerColor = c.bg) {
         Column(Modifier.fillMaxWidth().tapHidesKeyboard().imePadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("TL – Dolar çevirici", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))

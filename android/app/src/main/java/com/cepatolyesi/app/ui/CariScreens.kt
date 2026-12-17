@@ -63,6 +63,7 @@ import com.cepatolyesi.app.uid
 /** Cari hesap: veresiye müşteriler (alacağımız) ve toptancılar (borcumuz) */
 @Composable
 fun CariScreen(vm: AppViewModel, padding: PaddingValues, onOpen: (String) -> Unit) {
+    val gridCols = LocalGridCols.current
     val c = LocalColors.current
     val st = vm.store
     val kind = vm.cariKind
@@ -94,7 +95,7 @@ fun CariScreen(vm: AppViewModel, padding: PaddingValues, onOpen: (String) -> Uni
             Text(if (cust) "Veresiye müşteri yok. + ile ekleyin ya da tamiri “Veresiye teslim et” ile teslim edin." else "Toptancı yok. + ile ekleyin.",
                 style = mutStyle, modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp), textAlign = TextAlign.Center)
         }
-        items(list, key = { it.first.id }) { (a, bal) ->
+        gridItems(list, gridCols, { it.first.id }) { (a, bal) ->
             AppCard(onClick = { onOpen(a.id) }) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -131,7 +132,7 @@ fun CariSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
         if (name.isBlank()) { ask = Triple("Adını yazın.", { ask = null }, null); return false }
         st.upsertCari(Cari(recId, kind, name.trim(), phone.trim(), note.trim())); return true
     }
-    ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = c.bg) {
+    AppSheet(onDismissRequest = onClose, containerColor = c.bg) {
         Column(Modifier.fillMaxWidth().tapHidesKeyboard().imePadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(if (saved == null) (if (cust) "Yeni veresiye müşteri" else "Yeni toptancı") else name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))

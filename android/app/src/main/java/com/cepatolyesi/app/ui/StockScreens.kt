@@ -78,6 +78,7 @@ private fun String.norm() = lowercase(java.util.Locale.ROOT).replace('ı', 'i').
 @Composable
 fun StockScreen(vm: AppViewModel, padding: PaddingValues, onOpen: (String) -> Unit, onOpenPhone: (String) -> Unit) {
     val c = LocalColors.current
+    val cols = LocalGridCols.current
     val both = vm.showTech && vm.showSales
     var flt by rememberSaveable { mutableStateOf(0) }   // 0 hepsi, 1 tamir parçaları, 2 satış ürünleri, 3 azalanlar
     var q by rememberSaveable { mutableStateOf("") }
@@ -160,14 +161,14 @@ fun StockScreen(vm: AppViewModel, padding: PaddingValues, onOpen: (String) -> Un
         }
         if (partList.isNotEmpty()) {
             if (both) item { SectionTitle("Tamir parçaları") }
-            items(partList, key = { it.id }) { s -> StockCard(s, adjust?.let { f -> { d: Int -> f(s.id, d) } }, pick.state(s.id), if (canDelStock) ({ pick.start(s.id) }) else null) { pick.tap(s.id) { onOpen(s.id) } } }
+            gridItems(partList, cols, { it.id }) { s -> StockCard(s, adjust?.let { f -> { d: Int -> f(s.id, d) } }, pick.state(s.id), if (canDelStock) ({ pick.start(s.id) }) else null) { pick.tap(s.id) { onOpen(s.id) } } }
         }
         if (saleList.isNotEmpty() || phoneList.isNotEmpty()) {
             if (both) item { SectionTitle("Satış ürünleri") }
-            items(saleList, key = { it.id }) { s -> StockCard(s, adjust?.let { f -> { d: Int -> f(s.id, d) } }, pick.state(s.id), if (canDelStock) ({ pick.start(s.id) }) else null) { pick.tap(s.id) { onOpen(s.id) } } }
+            gridItems(saleList, cols, { it.id }) { s -> StockCard(s, adjust?.let { f -> { d: Int -> f(s.id, d) } }, pick.state(s.id), if (canDelStock) ({ pick.start(s.id) }) else null) { pick.tap(s.id) { onOpen(s.id) } } }
             if (phoneList.isNotEmpty()) {
                 item { Text("Telefonlar (Alım-Satım)", style = mutStyle, modifier = Modifier.padding(top = 4.dp)) }
-                items(phoneList, key = { "p" + it.id }) { p -> StockPhoneCard(p, pick.state("tel:" + p.id), if (canDelPhone) ({ pick.start("tel:" + p.id) }) else null) { pick.tap("tel:" + p.id) { onOpenPhone(p.id) } } }
+                gridItems(phoneList, cols, { "p" + it.id }) { p -> StockPhoneCard(p, pick.state("tel:" + p.id), if (canDelPhone) ({ pick.start("tel:" + p.id) }) else null) { pick.tap("tel:" + p.id) { onOpenPhone(p.id) } } }
             }
         }
     }
@@ -244,7 +245,7 @@ fun StockSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
     fun build() = StockItem(old?.id ?: uid(), kind, name.trim(), qty.toIntOrNull() ?: 0, parseAmount(cost), parseAmount(price), min.toIntOrNull() ?: 0, note.trim(), barcode.trim())
     fun warn(t: String, f: FocusRequester) { ask = Triple(t, { ask = null; runCatching { f.requestFocus() } }, null) }
 
-    ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = c.bg) {
+    AppSheet(onDismissRequest = onClose, containerColor = c.bg) {
         Column(Modifier.fillMaxWidth().tapHidesKeyboard().imePadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(if (old == null) "Stoğa ekle" else "Stok kalemi", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))

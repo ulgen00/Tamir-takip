@@ -140,6 +140,27 @@ fun AppRoot(vm: AppViewModel, dark: Boolean) {
     // Ana sekme dışındaki sekmelerde geri tuşu ana sekmeye döner; ana sekmedeyken uygulamadan çıkılır (Android varsayılanı)
     BackHandler(enabled = tab != home && !drawer.isOpen) { tab = home }
 
+    val canAdd = when (tab) {
+        Tab.REPAIRS -> vm.can(com.cepatolyesi.app.Perm.REPAIR_EDIT); Tab.CASH, Tab.CARI -> vm.can(com.cepatolyesi.app.Perm.CASH_EDIT)
+        Tab.PHONES -> vm.can(com.cepatolyesi.app.Perm.PHONE_BUY); Tab.STOCK -> vm.can(com.cepatolyesi.app.Perm.STOCK_ADD)
+        Tab.CUSTOMERS -> vm.can(com.cepatolyesi.app.Perm.REPAIR_EDIT) || vm.can(com.cepatolyesi.app.Perm.PHONE_BUY); else -> false
+    }
+    val addKind = when (tab) { Tab.CASH -> 1; Tab.PHONES -> 2; Tab.STOCK -> 3; Tab.CARI -> 4; Tab.CUSTOMERS -> 5; else -> 0 }
+    val addLabel = when (tab) { Tab.PHONES -> "Telefon al"; Tab.STOCK -> "Stoğa ekle"; Tab.CARI -> "Cari hesap ekle"; Tab.CUSTOMERS -> "Müşteri ekle"; else -> "Yeni kayıt ekle" }
+    val screen: @Composable (Tab, androidx.compose.foundation.layout.PaddingValues) -> Unit = { t, padding ->
+        when (t) {
+            Tab.REPAIRS -> RepairsScreen(vm, padding) { sheet = SheetReq(0, it) }
+            Tab.PHONES -> PhonesScreen(vm, padding) { sheet = SheetReq(2, it) }
+            Tab.STOCK -> StockScreen(vm, padding, { sheet = SheetReq(3, it) }) { sheet = SheetReq(2, it) }
+            Tab.CASH -> CashScreen(vm, padding) { sheet = SheetReq(1, it) }
+            Tab.CARI -> CariScreen(vm, padding) { sheet = SheetReq(4, it) }
+            Tab.CUSTOMERS -> CustomersScreen(vm, padding, { k, id -> sheet = SheetReq(k, id) }) { vm.cariKind = com.cepatolyesi.app.CARI_CUSTOMER; tab = Tab.CARI; sheet = SheetReq(4, it) }
+            Tab.SUM -> SummaryScreen(vm, padding)
+            Tab.IMEI -> ImeiScreen(vm, padding)
+            Tab.SETTINGS -> SettingsScreen(vm, padding)
+        }
+    }
+
     val content: @Composable () -> Unit = {
         Scaffold(
             containerColor = c.bg,
@@ -205,13 +226,8 @@ fun AppRoot(vm: AppViewModel, dark: Boolean) {
                 }
             },
             floatingActionButton = {
-                val canAdd = when (tab) {
-                    Tab.REPAIRS -> vm.can(com.cepatolyesi.app.Perm.REPAIR_EDIT); Tab.CASH, Tab.CARI -> vm.can(com.cepatolyesi.app.Perm.CASH_EDIT)
-                    Tab.PHONES -> vm.can(com.cepatolyesi.app.Perm.PHONE_BUY); Tab.STOCK -> vm.can(com.cepatolyesi.app.Perm.STOCK_ADD)
-                    Tab.CUSTOMERS -> vm.can(com.cepatolyesi.app.Perm.REPAIR_EDIT) || vm.can(com.cepatolyesi.app.Perm.PHONE_BUY); else -> false
-                }
-                if (canAdd) FloatingActionButton(onClick = { sheet = SheetReq(when (tab) { Tab.CASH -> 1; Tab.PHONES -> 2; Tab.STOCK -> 3; Tab.CARI -> 4; Tab.CUSTOMERS -> 5; else -> 0 }, null) }, containerColor = c.acc, contentColor = c.onAcc, shape = CircleShape) {
-                    Icon(Icons.Filled.Add, when (tab) { Tab.PHONES -> "Telefon al"; Tab.STOCK -> "Stoğa ekle"; Tab.CARI -> "Cari hesap ekle"; Tab.CUSTOMERS -> "Müşteri ekle"; else -> "Yeni kayıt ekle" })
+                if (canAdd) FloatingActionButton(onClick = { sheet = SheetReq(addKind, null) }, containerColor = c.acc, contentColor = c.onAcc, shape = CircleShape) {
+                    Icon(Icons.Filled.Add, addLabel)
                 }
             },
         ) { padding ->
@@ -219,23 +235,27 @@ fun AppRoot(vm: AppViewModel, dark: Boolean) {
             AnimatedContent(tab, label = "sekme", transitionSpec = {
                 val dir = if (tabs.indexOf(targetState) > tabs.indexOf(initialState)) 1 else -1
                 (slideInHorizontally(tween(320)) { it / 12 * dir } + fadeIn(tween(320))) togetherWith fadeOut(tween(120))
-            }) { t ->
-                when (t) {
-                    Tab.REPAIRS -> RepairsScreen(vm, padding) { sheet = SheetReq(0, it) }
-                    Tab.PHONES -> PhonesScreen(vm, padding) { sheet = SheetReq(2, it) }
-                    Tab.STOCK -> StockScreen(vm, padding, { sheet = SheetReq(3, it) }) { sheet = SheetReq(2, it) }
-                    Tab.CASH -> CashScreen(vm, padding) { sheet = SheetReq(1, it) }
-                    Tab.CARI -> CariScreen(vm, padding) { sheet = SheetReq(4, it) }
-                    Tab.CUSTOMERS -> CustomersScreen(vm, padding, { k, id -> sheet = SheetReq(k, id) }) { vm.cariKind = com.cepatolyesi.app.CARI_CUSTOMER; tab = Tab.CARI; sheet = SheetReq(4, it) }
-                    Tab.SUM -> SummaryScreen(vm, padding)
-                    Tab.IMEI -> ImeiScreen(vm, padding)
-                    Tab.SETTINGS -> SettingsScreen(vm, padding)
-                }
-            }
+            }) { t -> screen(t, padding) }
         }
     }
 
-    ModalNavigationDrawer(
+  androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+   val wide = maxWidth >= WIDE_MIN
+   androidx.compose.runtime.CompositionLocalProvider(LocalWide provides wide) {
+    if (wide) DesktopShell(vm, dark, tabs, tab, { tab = it }, if (canAdd) when (tab) { Tab.REPAIRS -> "Yeni cihaz"; Tab.CASH -> "Kasa kaydı ekle"; else -> addLabel } else null, { sheet = SheetReq(addKind, null) }) { w ->
+        // Liste sekmeleri geniş; ayar, özet gibi sayfalar okunaklı genişlikte ortada
+        val list = tab in setOf(Tab.REPAIRS, Tab.PHONES, Tab.CUSTOMERS, Tab.STOCK, Tab.CARI)
+        val cols = if (list) (w.value / 380).toInt().coerceIn(1, 4) else 1
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            Box(Modifier.widthIn(max = if (list) 1600.dp else 920.dp).fillMaxSize()) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalGridCols provides cols) {
+                    AnimatedContent(tab, label = "sekme", transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(100)) }) { t ->
+                        screen(t, androidx.compose.foundation.layout.PaddingValues(top = 10.dp, bottom = 0.dp))
+                    }
+                }
+            }
+        }
+    } else ModalNavigationDrawer(
         drawerState = drawer, gesturesEnabled = drawerMode,
         drawerContent = {
             ModalDrawerSheet(drawerContainerColor = c.surf, modifier = Modifier.width(290.dp)) {
@@ -257,6 +277,60 @@ fun AppRoot(vm: AppViewModel, dark: Boolean) {
 
     sheet?.let { s ->
         when (s.kind) { 1 -> TxSheet(vm, s.id) { sheet = null }; 2 -> PhoneSheet(vm, s.id) { sheet = null }; 3 -> StockSheet(vm, s.id) { sheet = null }; 4 -> CariSheet(vm, s.id) { sheet = null }; 5 -> ContactSheet(vm, s.id) { sheet = null }; else -> RepairSheet(vm, s.id) { sheet = null } }
+    }
+   }
+  }
+}
+
+/** Geniş ekran düzeni: solda sabit menü, üstte başlık çubuğu ve ana işlem düğmesi, ortada içerik */
+@Composable
+private fun DesktopShell(vm: AppViewModel, dark: Boolean, tabs: List<Tab>, tab: Tab, onTab: (Tab) -> Unit, addLabel: String?, onAdd: () -> Unit,
+                         body: @Composable (androidx.compose.ui.unit.Dp) -> Unit) {
+    val c = LocalColors.current
+    Row(Modifier.fillMaxSize().background(c.bg)) {
+        // Yan menü
+        Column(Modifier.width(248.dp).fillMaxSize().background(c.surf).border(androidx.compose.foundation.BorderStroke(1.dp, c.line)).padding(horizontal = 14.dp, vertical = 18.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 6.dp, bottom = 22.dp)) {
+                Box(Modifier.size(38.dp).background(c.acc, RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.Build, null, tint = c.onAcc, modifier = Modifier.size(20.dp))
+                }
+                Column(Modifier.padding(start = 10.dp)) {
+                    Text("Cihazio", fontWeight = FontWeight.Bold, fontSize = 19.sp, color = c.ink)
+                    Text("Yönetim paneli", fontSize = 12.sp, color = c.mut)
+                }
+            }
+            tabs.forEach { t ->
+                val on = tab == t
+                Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).clip(RoundedCornerShape(10.dp))
+                    .background(if (on) c.st[1].second else Color.Transparent)
+                    .clickable(role = androidx.compose.ui.semantics.Role.Tab) { onTab(t) }.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Icon(t.icon, null, tint = if (on) c.acc else c.mut, modifier = Modifier.size(20.dp))
+                    Text(t.title, color = if (on) c.acc else c.ink, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, fontSize = 15.sp,
+                        modifier = Modifier.padding(start = 12.dp))
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            ThemeSwitch(dark) { vm.updateTheme(it) }
+        }
+        Column(Modifier.weight(1f).fillMaxSize()) {
+            // Başlık çubuğu
+            Row(Modifier.fillMaxWidth().height(68.dp).padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(vm.shopTitle, color = c.acc, fontWeight = FontWeight.Bold, fontSize = 21.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    if (vm.multiBranch) BranchPicker(vm)
+                }
+                if (vm.account != null) SyncButton(vm)
+                KurButton(vm)
+                if (addLabel != null) androidx.compose.material3.Button(onClick = onAdd, modifier = Modifier.padding(start = 12.dp),
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = c.acc, contentColor = c.onAcc), shape = RoundedCornerShape(12.dp)) {
+                    Icon(Icons.Filled.Add, null, modifier = Modifier.size(18.dp))
+                    Text(addLabel, modifier = Modifier.padding(start = 6.dp))
+                }
+            }
+            androidx.compose.material3.HorizontalDivider(color = c.line)
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp)) { body(maxWidth) }
+        }
     }
 }
 

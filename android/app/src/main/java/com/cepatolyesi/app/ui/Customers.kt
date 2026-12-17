@@ -63,6 +63,7 @@ fun customerMatches(c: Customer, q: String): Boolean {
 /** Müşteriler: arama ve müşterinin geçmişi (tamirler, alım-satım, veresiye) */
 @Composable
 fun CustomersScreen(vm: AppViewModel, padding: PaddingValues, onSheet: (kind: Int, id: String?) -> Unit, onCari: (String) -> Unit) {
+    val gridCols = LocalGridCols.current
     val st = vm.store
     var q by rememberSaveable { mutableStateOf("") }
     var open by rememberSaveable { mutableStateOf<String?>(null) }
@@ -83,7 +84,7 @@ fun CustomersScreen(vm: AppViewModel, padding: PaddingValues, onSheet: (kind: In
             Text(if (shown.isEmpty()) "Henüz müşteri yok. + ile müşteri ekleyin; tamir ve alım-satım kayıtlarındaki müşteriler de burada listelenir." else "Aramaya uyan müşteri yok.",
                 style = mutStyle, modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp), textAlign = TextAlign.Center)
         }
-        items(list, key = { it.key }) { cu -> CustomerCard(vm, cu) { open = cu.key } }
+        gridItems(list, gridCols, { it.key }) { cu -> CustomerCard(vm, cu) { open = cu.key } }
     }
     open?.let { k -> all.firstOrNull { it.key == k } }?.let { cu ->
         CustomerSheet(vm, cu, onClose = { open = null },
@@ -136,7 +137,7 @@ private fun CustomerSheet(vm: AppViewModel, cu: Customer, onClose: () -> Unit, o
     val c = LocalColors.current
     val ctx = LocalContext.current
     val showMoney = vm.can(Perm.CASH_VIEW)
-    ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = c.bg) {
+    AppSheet(onDismissRequest = onClose, containerColor = c.bg) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -221,7 +222,7 @@ fun ContactSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
     var phone by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue((old?.phone ?: seed?.getOrNull(1))?.takeIf { it.isNotBlank() }?.let { fmtPhone(it) } ?: "")) }
     var note by remember { mutableStateOf(old?.note ?: "") }
     var ask by remember { mutableStateOf<Triple<String, () -> Unit, (() -> Unit)?>?>(null) }
-    ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = c.bg) {
+    AppSheet(onDismissRequest = onClose, containerColor = c.bg) {
         Column(Modifier.fillMaxWidth().tapHidesKeyboard().imePadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(if (old == null) "Müşteri ekle" else "Müşteriyi düzenle", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
@@ -279,7 +280,7 @@ private fun CustomerPickSheet(vm: AppViewModel, onClose: () -> Unit, onPick: (Cu
     var q by remember { mutableStateOf("") }
     val all = remember(st.repairs.toList(), st.phones.toList(), st.cari.toList(), st.contacts.toList()) { st.customers() }
     val list = all.filter { customerMatches(it, q) }
-    ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = LocalColors.current.bg) {
+    AppSheet(onDismissRequest = onClose, containerColor = LocalColors.current.bg) {
         Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(horizontal = 14.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Müşteri seç", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))

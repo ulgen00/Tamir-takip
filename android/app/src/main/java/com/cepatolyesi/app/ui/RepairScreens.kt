@@ -110,6 +110,7 @@ fun RepairsScreen(vm: AppViewModel, padding: PaddingValues, onOpen: (String?) ->
     // Toplu silme: silme yetkisi olan, karta uzun basarak ya da “Seç” ile seçer
     val canDel = vm.can(com.cepatolyesi.app.Perm.REPAIR_DELETE)
     val pick = rememberPicker()
+    val cols = LocalGridCols.current
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = padding.calculateTopPadding() + 6.dp, bottom = padding.calculateBottomPadding() + 96.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -165,7 +166,7 @@ fun RepairsScreen(vm: AppViewModel, padding: PaddingValues, onOpen: (String?) ->
         if (list.isEmpty()) item {
             Text("Henüz cihaz yok. Sağ alttaki + ile ilk cihazı kaydedin.", style = mutStyle, modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
-        items(list, key = { it.id }) { r ->
+        gridItems(list, cols, { it.id }) { r ->
             RepairCard(r, vm.featDeposit, vm.featWarranty, vm.featChanged, st.techName(r.tech), pick.state(r.id), if (canDel) ({ pick.start(r.id) }) else null) { pick.tap(r.id) { onOpen(r.id) } }
         }
     }
@@ -322,7 +323,7 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
         svc = ""; svcName = ""; svcOut = ""; svcBack = ""; svcCost = ""; tech = vm.myTech?.id ?: ""
         lockType = ""; lockPin = ""; lockPass = ""; lockPat = ""; imei.input("")
     }
-    ModalBottomSheet(onDismissRequest = onClose, sheetState = sheet, containerColor = LocalColors.current.bg) {
+    AppSheet(onDismissRequest = onClose, sheetState = sheet, containerColor = LocalColors.current.bg) {
         // Başlık ve × sabit; form altında kayar
         Column(Modifier.fillMaxWidth().tapHidesKeyboard().imePadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {

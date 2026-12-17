@@ -166,7 +166,7 @@ fun TxSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
     val cats = (if (type == "in") CAT_IN else CAT_OUT).filter { it !in hidden || it == old?.cat }
     if (cat !in cats) cat = cats[0]
 
-    ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = LocalColors.current.bg) {
+    AppSheet(onDismissRequest = onClose, containerColor = LocalColors.current.bg) {
         // Başlık ve × sabit; form altında kayar
         Column(Modifier.fillMaxWidth().tapHidesKeyboard().imePadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {

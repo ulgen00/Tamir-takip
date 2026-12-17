@@ -90,6 +90,7 @@ import java.time.ZoneOffset
 /** Alım-Satım sekmesi: stoktaki ve satılan telefonlar */
 @Composable
 fun PhonesScreen(vm: AppViewModel, padding: PaddingValues, onOpen: (String) -> Unit) {
+    val gridCols = LocalGridCols.current
     val c = LocalColors.current
     val all = vm.store.phones
     var flt by rememberSaveable { mutableStateOf(0) }   // 0 stokta, 1 satıldı, 2 hepsi
@@ -137,7 +138,7 @@ fun PhonesScreen(vm: AppViewModel, padding: PaddingValues, onOpen: (String) -> U
                 style = mutStyle, modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp), textAlign = TextAlign.Center)
         }
         val showProfit = vm.can(com.cepatolyesi.app.Perm.CASH_VIEW)
-        items(list, key = { it.id }) { p -> PhoneCard(p, showProfit, pick.state(p.id), if (canDel) ({ pick.start(p.id) }) else null) { pick.tap(p.id) { onOpen(p.id) } } }
+        gridItems(list, gridCols, { it.id }) { p -> PhoneCard(p, showProfit, pick.state(p.id), if (canDel) ({ pick.start(p.id) }) else null) { pick.tap(p.id) { onOpen(p.id) } } }
     }
 }
 
@@ -242,7 +243,7 @@ fun PhoneSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
         model = ""; autoModel = ""; specs = ""; ram = ""; cond = ""; buyPrice = ""; buyDate = today(); seller = ""; sellerPhone = TextFieldValue("")
         sellerId = ""; note = ""; askPrice = ""; tests = emptyList(); idFront = ""; idBack = ""; imei.input("")
     }
-    ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = c.bg) {
+    AppSheet(onDismissRequest = onClose, containerColor = c.bg) {
         Column(Modifier.fillMaxWidth().tapHidesKeyboard().imePadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(if (old == null) "Telefon al" else if (old.sold) "Satılan telefon" else "Stoktaki telefon", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
