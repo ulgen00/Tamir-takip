@@ -16,7 +16,6 @@ import java.io.File
 import java.time.YearMonth
 
 enum class ThemeMode { AUTO, LIGHT, DARK }
-enum class NavMode { DRAWER, BOTTOM }
 /** Hangi bölümler açık: ikisi, yalnızca teknik servis (tamir), yalnızca alım-satım */
 enum class ShopMode { BOTH, TECH, SALES }
 
@@ -34,8 +33,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val tacDb = TacDb(app)
 
     var theme by mutableStateOf(runCatching { ThemeMode.valueOf(prefs.getString("tema", "AUTO")!!) }.getOrDefault(ThemeMode.AUTO))
-        private set
-    var nav by mutableStateOf(runCatching { NavMode.valueOf(prefs.getString("gezinme", "DRAWER")!!) }.getOrDefault(NavMode.DRAWER))
         private set
     var mode by mutableStateOf(runCatching { ShopMode.valueOf(prefs.getString("bolumler", "BOTH")!!) }.getOrDefault(ShopMode.BOTH))
         private set
@@ -414,7 +411,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun updateTheme(t: ThemeMode) { theme = t; prefs.edit().putString("tema", t.name).apply() }
-    fun updateNav(n: NavMode) { nav = n; prefs.edit().putString("gezinme", n.name).apply() }
 }
 
 /**

@@ -5,6 +5,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -33,8 +34,8 @@ class PhoneTest {
 
     @Test fun buySellUndo() {
         val vm = androidx.lifecycle.ViewModelProvider(rule.activity)[AppViewModel::class.java]
-        rule.runOnUiThread { vm.updateNav(NavMode.DRAWER); vm.store.fromJson("{}"); vm.store.save() }
-        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Alım-Satım").performClick()
+        rule.runOnUiThread { vm.store.fromJson("{}"); vm.store.save() }
+        rule.onNodeWithTag("sekme:Alım-Satım").performClick()
         rule.onNodeWithText("Henüz telefon yok. Sağ alttaki + ile ilk alışı kaydedin.").assertExists()
         shot("70-alim-satim-bos")
 
@@ -91,13 +92,13 @@ class PhoneTest {
         shot("74-satildi")
 
         // Özet
-        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Özet").performClick()
+        rule.onNodeWithTag("sekme:Özet").performClick()
         rule.onNodeWithText("1 telefon satıldı").performScrollTo().assertExists()
         rule.onNodeWithText("Satış kârı 750 ₺").assertExists()
         shot("75-ozet-alim-satim")
 
         // Satışı geri al
-        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Alım-Satım").performClick()
+        rule.onNodeWithTag("sekme:Alım-Satım").performClick()
         rule.onNodeWithText("Hepsi 1").performClick(); rule.onNodeWithText("Samsung Galaxy Alpha").performClick()
         rule.onNodeWithText("Satışı geri al").performScrollTo().performClick()
         rule.onNodeWithText("Evet").performClick(); rule.waitForIdle()
@@ -113,11 +114,11 @@ class PhoneTest {
     @Test fun badEdvWarning() {
         val vm = androidx.lifecycle.ViewModelProvider(rule.activity)[AppViewModel::class.java]
         rule.runOnUiThread {
-            vm.updateNav(NavMode.DRAWER); vm.store.fromJson("{}")
+            vm.store.fromJson("{}")
             vm.store.upsertPhone(Phone("x1", "iPhone 11", "356015060194519", "", "", "2026-11-28", 5000.0, "Ali", "", "", "",
                 Edv("356015060194519", "Kayıp/çalıntı bildirimi var", "kapali", "", "28/11/2026", "")))
         }
-        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Alım-Satım").performClick()
+        rule.onNodeWithTag("sekme:Alım-Satım").performClick()
         rule.onNodeWithText("Kapalı").assertExists()          // kartta e-Devlet etiketi
         rule.onNodeWithText("iPhone 11").performClick()
         rule.onNodeWithText("• Çalıntı / kayıp bildirimi var").performScrollTo().assertExists()
@@ -151,12 +152,12 @@ class PhoneTest {
         val bmp = android.graphics.Bitmap.createBitmap(856, 540, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(0xFFB3D4F5.toInt()) }
         val f = vm.photos.save(bmp)
         rule.runOnUiThread {
-            vm.updateNav(NavMode.DRAWER); vm.store.fromJson("{}"); vm.updateFeatIdPhoto(true)
+            vm.store.fromJson("{}"); vm.updateFeatIdPhoto(true)
             vm.store.upsertPhone(Phone("k1", "iPhone 13", "", "", "", "2026-11-28", 15000.0, "Ayşe Öztürk", "", "10000000146", "", null, idFront = f))
         }
         // Kayıt dosyasında kimlik fotoğrafı da saklanır
         val s2 = Store(null); s2.fromJson(vm.store.toJson()); assertEquals(f, s2.phones.single().idFront); assertEquals("", s2.phones.single().idBack)
-        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Alım-Satım").performClick()
+        rule.onNodeWithTag("sekme:Alım-Satım").performClick()
         rule.onNodeWithText("iPhone 13").performClick()
         rule.onNodeWithText("Satanın kimliği").performScrollTo().assertExists()
         rule.onNodeWithText("Ön yüz").assertExists(); rule.onNodeWithText("Arka yüz").assertExists()
@@ -174,14 +175,14 @@ class PhoneTest {
 
     /** Ayarlar > Bölümler: yalnızca teknik / yalnızca alım-satım / ikisi */
     /** Soldan menüdeki sekme sayısı */
-    private fun tabs(t: String) = rule.onAllNodes(hasText(t) and androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab))
+    private fun tabs(t: String) = rule.onAllNodes(androidx.compose.ui.test.hasTestTag("sekme:" + t))
         .fetchSemanticsNodes().size
 
-    private fun menu(t: String) { rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText(t).performClick(); rule.waitForIdle() }
+    private fun menu(t: String) { rule.onNodeWithTag("sekme:" + t).performClick(); rule.waitForIdle() }
 
     @Test fun sectionModes() {
         val vm = androidx.lifecycle.ViewModelProvider(rule.activity)[AppViewModel::class.java]
-        rule.runOnUiThread { vm.updateNav(NavMode.DRAWER); vm.updateMode(ShopMode.BOTH); vm.store.fromJson("{}") }
+        rule.runOnUiThread { vm.updateMode(ShopMode.BOTH); vm.store.fromJson("{}") }
         assertEquals(1, tabs("Alım-Satım")); assertEquals(1, tabs("Tamir"))
         menu("Ayarlar")
         // Bölümler satırı kapalı gelir, özette seçili bölüm yazar; dokununca seçenekler açılır
@@ -207,7 +208,7 @@ class PhoneTest {
         rule.runOnUiThread { vm.updateMode(ShopMode.TECH) }; rule.waitForIdle()
         assertEquals(0, tabs("Alım-Satım")); assertEquals(1, tabs("Tamir"))
         rule.onNodeWithText("Açık işler").assertExists(); rule.onNodeWithText("Telefon alım-satım").assertDoesNotExist()
-        rule.runOnUiThread { vm.updateMode(ShopMode.BOTH); vm.updateNav(NavMode.DRAWER) }; rule.waitForIdle()
+        rule.runOnUiThread { vm.updateMode(ShopMode.BOTH) }; rule.waitForIdle()
         assertEquals(1, tabs("Alım-Satım"))
     }
 }

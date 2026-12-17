@@ -4,6 +4,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -41,9 +42,9 @@ class RamTest {
     }
 
     @Test fun formChip() {
-        rule.runOnUiThread { vm.updateNav(NavMode.DRAWER); vm.updateMode(ShopMode.BOTH); vm.store.fromJson("{}"); vm.phoneDraft = null }
+        rule.runOnUiThread { vm.updateMode(ShopMode.BOTH); vm.store.fromJson("{}"); vm.phoneDraft = null }
         rule.waitForIdle()
-        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Alım-Satım").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("sekme:Alım-Satım").performClick(); rule.waitForIdle()
         rule.onNodeWithContentDescription("Telefon al").performClick(); rule.waitForIdle()
         rule.onAllNodes(hasSetTextAction())[0].performTextInput("Galaxy S23")
         rule.onNodeWithText("8 GB").performScrollTo().performClick(); rule.waitForIdle()

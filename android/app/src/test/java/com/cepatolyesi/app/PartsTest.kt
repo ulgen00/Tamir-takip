@@ -5,6 +5,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -33,7 +34,7 @@ class PartsTest {
     @Test fun partsFromStock() {
         val vm = androidx.lifecycle.ViewModelProvider(rule.activity)[AppViewModel::class.java]
         rule.runOnUiThread {
-            vm.updateNav(NavMode.DRAWER); vm.updateMode(ShopMode.BOTH); vm.store.fromJson("{}")
+            vm.updateMode(ShopMode.BOTH); vm.store.fromJson("{}")
             vm.store.addStock(StockItem("e1", STOCK_PART, "iPhone 11 ekran", 3, 800.0), toCash = false)
             vm.store.addStock(StockItem("b1", STOCK_PART, "iPhone 11 batarya", 0, 300.0), toCash = false)
         }
@@ -74,7 +75,7 @@ class PartsTest {
         assertEquals(2, ekran())
 
         // Stok geçmişi: hangi cihaza takıldığı
-        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Stok").performClick()
+        rule.onNodeWithTag("sekme:Stok").performClick()
         rule.onNodeWithText("iPhone 11 ekran").performClick()
         rule.onNodeWithText("Takıldı: iPhone 11 · Ali Veli").performScrollTo().assertExists()
         assertEquals(listOf("ekle" to 3, "tak" to -2, "iade" to 1), vm.store.stockLog.filter { it.stockId == "e1" }.map { it.kind to it.delta })

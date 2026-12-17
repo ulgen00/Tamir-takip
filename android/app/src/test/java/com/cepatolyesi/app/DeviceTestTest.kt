@@ -4,6 +4,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.performTextInput
@@ -36,7 +37,7 @@ class DeviceTestTest {
     @Test fun qrTestFlow() {
         val owner = TestServer.owner("Test Telekom")
         rule.runOnUiThread {
-            vm.apiBase = TestServer.base; vm.updateNav(NavMode.DRAWER); vm.updateMode(ShopMode.BOTH); vm.updateShopName(DEFAULT_SHOP)
+            vm.apiBase = TestServer.base; vm.updateMode(ShopMode.BOTH); vm.updateShopName(DEFAULT_SHOP)
             vm.store.fromJson("{}"); vm.sync.reset(); vm.loginRequired = true
         }
         if (vm.account != null) { ui { vm.logout(force = true) }; rule.waitUntil(30_000) { vm.account == null } }
@@ -84,13 +85,13 @@ class DeviceTestTest {
     @Test fun phoneBuyTest() {
         val owner = TestServer.owner("Alım Telekom")
         rule.runOnUiThread {
-            vm.apiBase = TestServer.base; vm.updateNav(NavMode.DRAWER); vm.updateMode(ShopMode.BOTH); vm.updateShopName(DEFAULT_SHOP)
+            vm.apiBase = TestServer.base; vm.updateMode(ShopMode.BOTH); vm.updateShopName(DEFAULT_SHOP)
             vm.store.fromJson("{}"); vm.sync.reset(); vm.loginRequired = true
         }
         if (vm.account != null) { ui { vm.logout(force = true) }; rule.waitUntil(30_000) { vm.account == null } }
         ui { vm.login(owner.email, "gizli123") }
         rule.waitUntil(30_000) { vm.account?.email == owner.email && !vm.syncBusy }
-        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Alım-Satım").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("sekme:Alım-Satım").performClick(); rule.waitForIdle()
         rule.onNodeWithContentDescription("Telefon al").performClick(); rule.waitForIdle()
         val field = { k: Int -> rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction())[k] }
         field(0).performTextInput("Samsung Galaxy S21")

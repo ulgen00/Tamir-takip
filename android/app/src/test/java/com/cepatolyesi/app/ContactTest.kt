@@ -14,6 +14,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.cepatolyesi.app.ui.normalizePhone
@@ -68,7 +69,7 @@ class ContactTest {
     @Test fun pickIntoForms() {
         Robolectric.setupContentProvider(FakeContacts::class.java, "test.rehber")
         val vm = androidx.lifecycle.ViewModelProvider(rule.activity)[AppViewModel::class.java]
-        rule.runOnUiThread { vm.updateNav(NavMode.DRAWER); vm.updateMode(ShopMode.BOTH); vm.store.fromJson("{}") }
+        rule.runOnUiThread { vm.updateMode(ShopMode.BOTH); vm.store.fromJson("{}") }
         // Tamir formu: müşteri
         rule.onNodeWithContentDescription("Yeni kayıt ekle").performClick()
         rule.onNodeWithContentDescription("Rehberden seç").performClick()
@@ -77,7 +78,7 @@ class ContactTest {
         rule.onNode(hasText("0532 123 45 67") and hasSetTextAction()).assertExists()
         rule.onNodeWithContentDescription("Kapat").performClick(); rule.waitForIdle()
         // Alım-satım formu: satan kişi
-        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Alım-Satım").performClick()
+        rule.onNodeWithTag("sekme:Alım-Satım").performClick()
         rule.onNodeWithContentDescription("Telefon al").performClick()
         rule.onAllNodesWithContentDescription("Rehberden seç")[0].performScrollTo().performClick()
         pick(2)

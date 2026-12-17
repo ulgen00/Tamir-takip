@@ -39,7 +39,7 @@ class DocumentsTest {
     private fun shot(n: String) { rule.waitForIdle(); captureScreenRoboImage("build/ekranlar/$n.png") }
     private val vm get() = androidx.lifecycle.ViewModelProvider(rule.activity)[AppViewModel::class.java]
     private fun start(block: Store.() -> Unit = {}) {
-        rule.runOnUiThread { vm.updateNav(NavMode.DRAWER); vm.updateMode(ShopMode.BOTH); vm.store.fromJson("{}"); vm.store.block() }
+        rule.runOnUiThread { vm.updateMode(ShopMode.BOTH); vm.store.fromJson("{}"); vm.store.block() }
         rule.waitForIdle()
     }
     private val sig = "50,250 200,80 350,260 500,90 650,240;700,200 950,120"
@@ -110,7 +110,7 @@ class DocumentsTest {
     @Test fun phoneDocuments() {
         start { upsertPhone(Phone("p1", "Samsung S23", "356789012345678", "", "", today(), 18000.0, "Veli", "05551112233", "", "", null,
             sold = true, saleDate = today(), salePrice = 21000.0, buyer = "Ayşe", buyerPhone = "05334445566")) }
-        rule.onNodeWithText("Alım-Satım").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("sekme:Alım-Satım").performClick(); rule.waitForIdle()
         rule.onNodeWithText("Satıldı 1").performClick(); rule.waitForIdle()
         rule.onNodeWithText("Samsung S23", substring = true).performClick(); rule.waitForIdle()
         rule.onNodeWithText("Belgeler").performScrollTo().performClick(); rule.waitForIdle()

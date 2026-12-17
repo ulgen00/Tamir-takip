@@ -63,11 +63,11 @@ class PaletteTest {
 
     @Test fun choosePalette() {
         val vm = androidx.lifecycle.ViewModelProvider(rule.activity)[AppViewModel::class.java]
-        rule.runOnUiThread { vm.updateNav(NavMode.DRAWER); vm.updateTheme(ThemeMode.LIGHT); vm.updatePalette("kahve") }
-        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Ayarlar").performClick()
+        rule.runOnUiThread { vm.updateTheme(ThemeMode.LIGHT); vm.updatePalette("kahve") }
+        rule.onNodeWithTag("sekme:Ayarlar").performClick()
         // Kapalıyken paletler görünmez; renk paleti "Uygulama ayarları" satırının içinde
         rule.onNodeWithText("Okyanus").assertDoesNotExist()
-        rule.onNodeWithText("Renk paleti, sekmelerin yeri, özellikler").assertExists()
+        rule.onNodeWithText("Renk paleti, sekme sırası, özellikler").assertExists()
         captureScreenRoboImage("build/ekranlar/49-ayarlar-kapali.png")
         rule.onNodeWithText("Uygulama ayarları").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithText("Renk paleti").assertExists()
@@ -84,7 +84,7 @@ class PaletteTest {
         rule.onNodeWithContentDescription("Açık tema").performClick(); rule.onNodeWithText("Orman").performScrollTo().performClick(); rule.waitForIdle()
         captureScreenRoboImage("build/ekranlar/53-palet-orman.png")
         rule.onNodeWithText("Lavanta").performScrollTo().performClick(); rule.waitForIdle()
-        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Tamir").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("sekme:Tamir").performClick(); rule.waitForIdle()
         captureScreenRoboImage("build/ekranlar/54-palet-lavanta-tamir.png")
         rule.runOnUiThread { vm.updatePalette("kahve") }
     }

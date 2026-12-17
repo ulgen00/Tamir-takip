@@ -5,6 +5,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -33,10 +34,10 @@ class WorkshopTest {
     private fun has(t: String, sub: Boolean = false) = rule.onAllNodes(hasText(t, substring = sub)).fetchSemanticsNodes().isNotEmpty()
     private val vm get() = androidx.lifecycle.ViewModelProvider(rule.activity)[AppViewModel::class.java]
     private fun start(block: Store.() -> Unit = {}) {
-        rule.runOnUiThread { vm.updateNav(NavMode.DRAWER); vm.updateMode(ShopMode.BOTH); vm.store.fromJson("{}"); vm.store.block() }
+        rule.runOnUiThread { vm.updateMode(ShopMode.BOTH); vm.store.fromJson("{}"); vm.store.block() }
         rule.waitForIdle()
     }
-    private fun go(t: String) { rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText(t).performClick(); rule.waitForIdle() }
+    private fun go(t: String) { rule.onNodeWithTag("sekme:" + t).performClick(); rule.waitForIdle() }
     /** Açılır seçim alanı (yazı alanı olarak) */
     private fun field(t: String) = rule.onNode(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.EditableText) and hasText(t))
     private fun rep(id: String, model: String, st: Int = 1, tech: String = "") =
@@ -141,7 +142,7 @@ class WorkshopTest {
         val owner = TestServer.owner("Teknisyen İşletme")
         val staff = TestServer.staff(owner)
         rule.runOnUiThread {
-            vm.apiBase = TestServer.base; vm.updateNav(NavMode.DRAWER); vm.updateMode(ShopMode.BOTH)
+            vm.apiBase = TestServer.base; vm.updateMode(ShopMode.BOTH)
             vm.store.fromJson("{}"); vm.sync.reset(); vm.loginRequired = true
         }
         rule.runOnUiThread { vm.viewModelScope.launch { vm.login(owner.email, "gizli123") } }

@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
@@ -68,9 +69,9 @@ class CustomersTest {
     }
 
     @Test fun searchAndHistory() {
-        rule.runOnUiThread { vm.updateNav(NavMode.DRAWER); vm.updateMode(ShopMode.BOTH); vm.store.fromJson("{}"); seed(vm.store) }
+        rule.runOnUiThread { vm.updateMode(ShopMode.BOTH); vm.store.fromJson("{}"); seed(vm.store) }
         rule.waitForIdle()
-        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Müşteriler").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("sekme:Müşteriler").performClick(); rule.waitForIdle()
         rule.onNodeWithText("3 müşteri").assertExists()
         shot("200-musteriler")
         rule.onAllNodes(hasSetTextAction())[0].performTextReplacement("ayşe"); rule.waitForIdle()

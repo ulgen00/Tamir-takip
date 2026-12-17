@@ -7,6 +7,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.viewModelScope
@@ -33,7 +34,7 @@ class PermsTest {
     private fun shot(n: String) { rule.waitForIdle(); captureScreenRoboImage("build/ekranlar/$n.png") }
     private fun has(t: String) = rule.onAllNodes(hasText(t)).fetchSemanticsNodes().isNotEmpty()
     private val vm get() = androidx.lifecycle.ViewModelProvider(rule.activity)[AppViewModel::class.java]
-    private fun menu(t: String) { rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText(t).performClick(); rule.waitForIdle() }
+    private fun menu(t: String) { rule.onNodeWithTag("sekme:" + t).performClick(); rule.waitForIdle() }
     private fun login(email: String, pass: String, ready: () -> Boolean = { true }) {
         rule.runOnUiThread { vm.viewModelScope.launch { vm.login(email, pass) } }
         rule.waitUntil(30_000) { vm.account != null && !vm.syncBusy && vm.sync.pending().isEmpty() && ready() }
@@ -53,7 +54,7 @@ class PermsTest {
         val staffEmail = TestServer.email("usta")
         TestServer.staff(owner, staffEmail)
         rule.runOnUiThread {
-            vm.apiBase = TestServer.base; vm.updateNav(NavMode.DRAWER); vm.updateMode(ShopMode.BOTH)
+            vm.apiBase = TestServer.base; vm.updateMode(ShopMode.BOTH)
             vm.store.fromJson("{}"); vm.sync.reset(); vm.loginRequired = true
         }
         // Sahip: kayıt girer, çalışanın yetkilerini değiştirir
@@ -83,9 +84,8 @@ class PermsTest {
         // Çalışan: kasa/özet yok, stoğa ekleyemez, fiyatı düzeltebilir, silemez; kayıtlı cihazın ücretini değiştiremez
         login(staffEmail, "usta1234") { vm.store.repairs.isNotEmpty() && vm.store.stock.isNotEmpty() }
         assertFalse(vm.can(Perm.STOCK_ADD)); assertTrue(vm.can(Perm.STOCK_PRICE))
-        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.waitForIdle()
         assertFalse(has("Kasa")); assertFalse(has("Özet")); assertTrue(has("Stok"))
-        rule.onNodeWithText("Stok").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("sekme:Stok").performClick(); rule.waitForIdle()
         assertFalse(has("Değer 3.600 ₺"))
         rule.onNodeWithContentDescription("Stoğa ekle").assertDoesNotExist()
         rule.onNodeWithContentDescription("iPhone 13 ekran bir artır").assertExists()

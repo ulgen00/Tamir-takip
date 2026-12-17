@@ -3,6 +3,7 @@ package com.cepatolyesi.app
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
@@ -34,7 +35,7 @@ class DailyTest {
     @Test fun daily() {
         val d = today(); val y = LocalDate.now().minusDays(1).toString()
         rule.runOnUiThread {
-            vm.updateNav(NavMode.DRAWER); vm.updateMode(ShopMode.BOTH); vm.store.fromJson("{}")
+            vm.updateMode(ShopMode.BOTH); vm.store.fromJson("{}")
             val s = vm.store
             s.upsertRepair(Repair("r1", d, "Ali", "05321234567", "iPhone 13", "Ekran", "", "", 2000.0, 0.0, 0, null))
             s.upsertRepair(Repair("r2", y, "Can", "05421234567", "Galaxy A54", "Batarya", "", "", 1500.0, 0.0, ST_DELIVERED, null, doneDate = d))
@@ -44,7 +45,7 @@ class DailyTest {
             s.tx.add(Tx("t3", "out", 9000.0, "Telefon alışı", d, "", null)); s.tx.add(Tx("t4", "out", 300.0, "Kira", y, "", null))
         }
         rule.waitForIdle()
-        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Özet").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("sekme:Özet").performClick(); rule.waitForIdle()
         rule.onNodeWithText("Günlük özet").assertExists()
         rule.onNodeWithText("Gelir ${money(7000.0)} − Gider ${money(9000.0)}").assertExists()
         rule.onNodeWithText("1 · ${money(1500.0)}").assertExists()                // teslim edilen

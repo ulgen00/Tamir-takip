@@ -5,6 +5,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -41,7 +42,7 @@ class LoginTest {
 
     private fun start(local: List<Repair>) {
         rule.runOnUiThread {
-            vm.apiBase = TestServer.base; vm.updateNav(NavMode.DRAWER); vm.updateMode(ShopMode.BOTH); vm.updateShopName(DEFAULT_SHOP)
+            vm.apiBase = TestServer.base; vm.updateMode(ShopMode.BOTH); vm.updateShopName(DEFAULT_SHOP)
             vm.store.fromJson("{}"); vm.sync.reset(); vm.pendingVerify = null; local.forEach { vm.store.upsertRepair(it) }
             vm.loginRequired = true
         }
@@ -97,7 +98,7 @@ class LoginTest {
         rule.waitUntil(30_000) { vm.sync.pending().isEmpty() && !vm.syncBusy }
 
         // Ayarlar > Hesap: çalışan davet et
-        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Ayarlar").performClick()
+        rule.onNodeWithTag("sekme:Ayarlar").performClick()
         rule.onNodeWithText("Hesap").performClick(); rule.waitForIdle()
         rule.waitUntil(30_000) { has("$owner · İşletme sahibi (siz)") }
         rule.onNodeWithText("Çalışan davet et").performScrollTo().performClick(); rule.waitForIdle()
@@ -129,7 +130,7 @@ class LoginTest {
         rule.waitUntil(30_000) { vm.account != null && vm.store.repairs.size == 2 }
         assertEquals("staff", vm.account!!.role)
         assertTrue(vm.can(Perm.CASH_VIEW)); assertTrue(!vm.can(Perm.REPAIR_DELETE))   // davette verilen yetkilerle başladı
-        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Ayarlar").performClick()
+        rule.onNodeWithTag("sekme:Ayarlar").performClick()
         rule.onNodeWithText("Hesap").performClick(); rule.waitForIdle()
         rule.onNodeWithText("Usta Mehmet · $staff — Çalışan").assertExists()
         assertTrue(!has("Çalışan davet et"))
@@ -201,7 +202,7 @@ class LoginTest {
         start(emptyList())
         login(owner.email, "gizli123")
         rule.waitUntil(30_000) { vm.account != null && vm.store.repairs.size == 1 }
-        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Ayarlar").performClick()
+        rule.onNodeWithTag("sekme:Ayarlar").performClick()
         rule.onNodeWithText("Hesap").performClick(); rule.waitForIdle()
         rule.onNodeWithText("Gizlilik politikası").performScrollTo().assertExists()
         rule.onNodeWithText("Hesabı sil").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); rule.waitForIdle()

@@ -95,7 +95,6 @@ import com.cepatolyesi.app.CAT_OUT
 import com.cepatolyesi.app.DEFAULT_SHOP
 import com.cepatolyesi.app.ImeiState
 import com.cepatolyesi.app.LabelPrinter
-import com.cepatolyesi.app.NavMode
 import com.cepatolyesi.app.PrinterCfg
 import com.cepatolyesi.app.PrinterScan
 import com.cepatolyesi.app.STATUSES
@@ -393,14 +392,10 @@ fun SettingsScreen(vm: AppViewModel, padding: PaddingValues) {
         OutlinedTextField(vm.shopName, { vm.updateShopName(it.take(40)) }, Modifier.fillMaxWidth(), singleLine = true, colors = fieldColors(),
             placeholder = { Text(DEFAULT_SHOP) }, keyboardOptions = KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Words))
         // Görünüm ayarları tek satırda: renk paleti, sekmelerin yeri, özellikler
-        ExpandRow("Uygulama ayarları", "Renk paleti, sekmelerin yeri, özellikler", Icons.Filled.Tune, "uygulama") {
+        ExpandRow("Uygulama ayarları", "Renk paleti, sekme sırası, özellikler", Icons.Filled.Tune, "uygulama") {
             PaletteSection(vm, inline = true)
-            Text("Sekmelerin yeri", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Option("Soldan menü", "Sol üstteki ☰ düğmesiyle ya da ekranın sol kenarından sağa kaydırarak açılır.", vm.nav == NavMode.DRAWER) { vm.updateNav(NavMode.DRAWER) }
-                Option("Alt çubuk", "Sekmeler ekranın altında, her zaman görünür.", vm.nav == NavMode.BOTTOM) { vm.updateNav(NavMode.BOTTOM) }
-            }
-            Text("Alt çubukta bir sekmeye basılı tutup sağa sola sürükleyerek sırasını değiştirebilirsiniz; soldan menü de aynı sırayı kullanır.", style = mutStyle, modifier = Modifier.padding(top = 6.dp))
+            Text("Sekme sırası", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
+            Text("Alt çubukta bir sekmeye basılı tutup sağa sola sürükleyerek sırasını değiştirebilirsiniz.", style = mutStyle)
             if (vm.tabOrder.isNotEmpty()) TextButton(onClick = { vm.updateTabOrder(emptyList()) }) { Text("Varsayılan sıraya dön") }
             FeatureSection(vm)
             ReceiptSection(vm)

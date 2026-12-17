@@ -5,6 +5,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -34,10 +35,10 @@ class DraftTest {
     private fun field(i: Int) = rule.onAllNodes(hasSetTextAction())[i]
     private fun has(t: String) = rule.onAllNodes(hasText(t)).fetchSemanticsNodes().isNotEmpty()
     private fun start() {
-        rule.runOnUiThread { vm.updateNav(NavMode.DRAWER); vm.updateMode(ShopMode.BOTH); vm.store.fromJson("{}"); vm.repairDraft = null; vm.phoneDraft = null }
+        rule.runOnUiThread { vm.updateMode(ShopMode.BOTH); vm.store.fromJson("{}"); vm.repairDraft = null; vm.phoneDraft = null }
         rule.waitForIdle()
     }
-    private fun go(t: String) { rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText(t).performClick(); rule.waitForIdle() }
+    private fun go(t: String) { rule.onNodeWithTag("sekme:" + t).performClick(); rule.waitForIdle() }
 
     @Test fun repairDraftKeptAndCleared() {
         start()

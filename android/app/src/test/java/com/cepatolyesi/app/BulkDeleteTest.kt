@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -28,13 +29,13 @@ class BulkDeleteTest {
     private val vm by lazy { androidx.lifecycle.ViewModelProvider(rule.activity)[AppViewModel::class.java] }
     private fun shot(n: String) { rule.waitForIdle(); captureScreenRoboImage("build/ekranlar/$n.png") }
     private fun has(t: String) = rule.onAllNodes(hasText(t)).fetchSemanticsNodes().isNotEmpty()
-    private fun menu(t: String) { rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText(t).performClick(); rule.waitForIdle() }
+    private fun menu(t: String) { rule.onNodeWithTag("sekme:" + t).performClick(); rule.waitForIdle() }
     private fun repair(id: String, name: String) = Repair(id, today(), name, "05321234567", "iPhone 13", "Ekran", "", "", 1500.0, 0.0, 0, null)
     private fun phone(id: String, model: String) = Phone(id, model, "", "128 GB", "İkinci el (İyi)", "2026-11-20", 9000.0, "Ali", "", "", "", null)
 
     @Test fun repairs() {
         rule.runOnUiThread {
-            vm.updateNav(NavMode.DRAWER); vm.updateMode(ShopMode.BOTH); vm.store.fromJson("{}")
+            vm.updateMode(ShopMode.BOTH); vm.store.fromJson("{}")
             vm.store.addStock(StockItem("s1", STOCK_PART, "Ekran", 5, 100.0, 0.0, 0, ""), false)
             vm.store.upsertRepair(repair("r1", "Ayşe").copy(parts = listOf(UsedPart("s1", "Ekran", 2, 100.0))))
             vm.store.upsertRepair(repair("r2", "Mehmet")); vm.store.upsertRepair(repair("r3", "Zeynep"))
@@ -64,7 +65,7 @@ class BulkDeleteTest {
 
     @Test fun phonesAndStock() {
         rule.runOnUiThread {
-            vm.updateNav(NavMode.DRAWER); vm.updateMode(ShopMode.BOTH); vm.store.fromJson("{}")
+            vm.updateMode(ShopMode.BOTH); vm.store.fromJson("{}")
             vm.store.upsertPhone(phone("t1", "iPhone 11")); vm.store.upsertPhone(phone("t2", "iPhone 12")); vm.store.upsertPhone(phone("t3", "Galaxy S21"))
             vm.store.addStock(StockItem("s1", STOCK_SALE, "Kılıf", 5, 50.0, 100.0, 0, ""), false)
             vm.store.addStock(StockItem("s2", STOCK_PART, "Batarya", 5, 50.0, 0.0, 0, ""), false)

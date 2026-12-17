@@ -79,6 +79,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -87,7 +88,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cepatolyesi.app.AppViewModel
-import com.cepatolyesi.app.NavMode
 import com.cepatolyesi.app.ShopMode
 import com.cepatolyesi.app.ThemeMode
 import kotlinx.coroutines.launch
@@ -132,13 +132,8 @@ fun AppRoot(vm: AppViewModel, dark: Boolean) {
         save = { s -> if (s == null) emptyList() else listOf(s.kind, s.id ?: "") },
         restore = { l -> if (l.isEmpty()) null else SheetReq(l[0] as Int, (l[1] as String).ifEmpty { null }) },
     )) { mutableStateOf<SheetReq?>(null) }
-    val drawer = rememberDrawerState(DrawerValue.Closed)
-    val scope = rememberCoroutineScope()
-    val drawerMode = vm.nav == NavMode.DRAWER
-
-    BackHandler(enabled = drawer.isOpen) { scope.launch { drawer.close() } }
     // Ana sekme dışındaki sekmelerde geri tuşu ana sekmeye döner; ana sekmedeyken uygulamadan çıkılır (Android varsayılanı)
-    BackHandler(enabled = tab != home && !drawer.isOpen) { tab = home }
+    BackHandler(enabled = tab != home) { tab = home }
 
     val canAdd = when (tab) {
         Tab.REPAIRS -> vm.can(com.cepatolyesi.app.Perm.REPAIR_EDIT); Tab.CASH, Tab.CARI -> vm.can(com.cepatolyesi.app.Perm.CASH_EDIT)
@@ -172,17 +167,13 @@ fun AppRoot(vm: AppViewModel, dark: Boolean) {
                             if (vm.multiBranch) BranchPicker(vm)
                         }
                     },
-                    navigationIcon = {
-                        if (drawerMode) OutlinedIconButton(onClick = { scope.launch { drawer.open() } }, Modifier.padding(start = 8.dp),
-                            shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, c.line)) { Icon(Icons.Filled.Menu, "Seçenekler") }
-                    },
                     actions = { if (vm.account != null) SyncButton(vm); KurButton(vm); ThemeSwitch(dark) { vm.updateTheme(it) } },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = c.bg, scrolledContainerColor = c.bg),
                 )
             },
             bottomBar = {
                 // Alt çubuk: ekranın altına yapışık değil, kenarlardan boşluklu yuvarlak bir kutu
-                if (!drawerMode) Box(Modifier.background(c.bg).navigationBarsPadding().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 10.dp)) {
+                Box(Modifier.background(c.bg).navigationBarsPadding().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 10.dp)) {
                   val pill = RoundedCornerShape(28.dp)
                   // Kendi sekme düğmelerimiz: 7 sekme dar ekrana da sığsın (vurgu ve yazı kesilmesin)
                   // Basılı tutup sürükleyince sekmenin yeri değişir (bırakınca kaydedilir)
@@ -191,13 +182,17 @@ fun AppRoot(vm: AppViewModel, dark: Boolean) {
                   var dragX by remember { mutableStateOf(0f) }
                   var itemW by remember { mutableStateOf(1f) }
                   val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-                  Row(Modifier.fillMaxWidth().shadow(6.dp, pill).clip(pill).border(1.dp, c.line, pill).background(c.surf).padding(horizontal = 6.dp, vertical = 6.dp)
+                  // Çok sekme dar ekrana sığmıyorsa simge ve yazı küçülür (bütün sekmeler hep görünür)
+                  androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+                  val tight = (maxWidth - 12.dp) / order.size.coerceAtLeast(1) < 44.dp
+                  Row(Modifier.fillMaxWidth().shadow(6.dp, pill).clip(pill).border(1.dp, c.line, pill).background(c.surf)
+                      .padding(horizontal = if (tight) 3.dp else 6.dp, vertical = 6.dp)
                       .onSizeChanged { itemW = it.width.toFloat() / order.size.coerceAtLeast(1) },
                       horizontalArrangement = Arrangement.SpaceEvenly) {
                     order.forEach { t -> androidx.compose.runtime.key(t) {
                         val on = tab == t
                         val moving = dragging == t
-                        Column(Modifier.weight(1f).zIndex(if (moving) 1f else 0f)
+                        Column(Modifier.weight(1f).testTag("sekme:" + t.title).zIndex(if (moving) 1f else 0f)
                             .graphicsLayer { if (moving) { translationX = dragX; scaleX = 1.12f; scaleY = 1.12f } }
                             .clip(RoundedCornerShape(16.dp)).background(if (moving) c.st[1].second else Color.Transparent)
                             .pointerInput(t) {
@@ -215,13 +210,14 @@ fun AppRoot(vm: AppViewModel, dark: Boolean) {
                             }
                             .clickable(role = androidx.compose.ui.semantics.Role.Tab) { tab = t }.padding(vertical = 4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(Modifier.width(44.dp).height(30.dp).background(if (on) c.st[1].second else c.surf, RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) {
+                            Box(Modifier.width(if (tight) 34.dp else 44.dp).height(30.dp).background(if (on) c.st[1].second else c.surf, RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) {
                                 Icon(t.icon, null, tint = if (on) c.acc else c.mut, modifier = Modifier.size(22.dp))
                             }
-                            Text(t.short, maxLines = 1, softWrap = false, fontSize = 11.sp, color = if (on) c.acc else c.mut,
+                            Text(t.short, maxLines = 1, softWrap = false, fontSize = if (tight) 9.5.sp else 11.sp, color = if (on) c.acc else c.mut,
                                 fontWeight = if (on) FontWeight.Bold else null, modifier = Modifier.padding(top = 2.dp))
                         }
                     } }
+                  }
                   }
                 }
             },
@@ -235,7 +231,12 @@ fun AppRoot(vm: AppViewModel, dark: Boolean) {
             AnimatedContent(tab, label = "sekme", transitionSpec = {
                 val dir = if (tabs.indexOf(targetState) > tabs.indexOf(initialState)) 1 else -1
                 (slideInHorizontally(tween(320)) { it / 12 * dir } + fadeIn(tween(320))) togetherWith fadeOut(tween(120))
-            }) { t -> screen(t, padding) }
+            }) { t ->
+                // İçerik alt çubuğun üstünde biter (son satırlar çubuğun arkasında kalmaz)
+                Box(Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())) {
+                    screen(t, androidx.compose.foundation.layout.PaddingValues(top = padding.calculateTopPadding()))
+                }
+            }
         }
     }
 
@@ -255,23 +256,7 @@ fun AppRoot(vm: AppViewModel, dark: Boolean) {
                 }
             }
         }
-    } else ModalNavigationDrawer(
-        drawerState = drawer, gesturesEnabled = drawerMode,
-        drawerContent = {
-            ModalDrawerSheet(drawerContainerColor = c.surf, modifier = Modifier.width(290.dp)) {
-                Text("Seçenekler", color = c.acc, fontWeight = FontWeight.Bold, fontSize = 20.sp, modifier = Modifier.padding(20.dp))
-                tabs.forEach { t ->
-                    NavigationDrawerItem(
-                        label = { Text(t.title) }, icon = { Icon(t.icon, null) }, selected = tab == t,
-                        onClick = { tab = t; scope.launch { drawer.close() } },
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
-                        colors = NavigationDrawerItemDefaults.colors(selectedContainerColor = c.st[1].second, selectedTextColor = c.acc, selectedIconColor = c.acc, unselectedContainerColor = c.surf),
-                    )
-                }
-            }
-        },
-        content = content,
-    )
+    } else content()
 
     if (vm.showOverview && vm.account?.isOwner == true) OverviewScreen(vm)
 

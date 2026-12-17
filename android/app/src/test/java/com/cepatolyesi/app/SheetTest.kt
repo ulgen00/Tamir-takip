@@ -25,7 +25,7 @@ class SheetTest {
 
     @Test fun swipeDoesNotClose() {
         val vm = androidx.lifecycle.ViewModelProvider(rule.activity)[AppViewModel::class.java]
-        rule.runOnUiThread { vm.updateNav(NavMode.DRAWER); vm.updateMode(ShopMode.BOTH) }
+        rule.runOnUiThread { vm.updateMode(ShopMode.BOTH) }
         rule.onNodeWithContentDescription("Yeni kayıt ekle").performClick(); rule.waitForIdle()
         assertTrue(has("Yeni cihaz"))
         // İçerikte (Müşteri adı yazısının üstünden) hızlı ve uzun aşağı çekme, birkaç kez

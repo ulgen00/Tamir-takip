@@ -34,7 +34,7 @@ class LockTest {
 
     @Test fun lockKinds() {
         val vm = androidx.lifecycle.ViewModelProvider(rule.activity)[AppViewModel::class.java]
-        rule.runOnUiThread { vm.updateNav(NavMode.DRAWER); vm.updateMode(ShopMode.BOTH); vm.store.fromJson("{}") }
+        rule.runOnUiThread { vm.updateMode(ShopMode.BOTH); vm.store.fromJson("{}") }
 
         // Yeni cihaz, PIN
         rule.onNodeWithContentDescription("Yeni kayıt ekle").performClick()

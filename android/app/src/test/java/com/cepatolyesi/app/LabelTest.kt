@@ -225,8 +225,8 @@ class LabelTest {
 
     @Test fun editorFlow() {
         val vm = androidx.lifecycle.ViewModelProvider(rule.activity)[AppViewModel::class.java]
-        rule.runOnUiThread { vm.updateNav(NavMode.DRAWER); vm.updateTemplate(null) }
-        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Ayarlar").performClick()
+        rule.runOnUiThread { vm.updateTemplate(null) }
+        rule.onNodeWithTag("sekme:Ayarlar").performClick()
         rule.onNodeWithText("Etiket yazıcısı").performScrollTo().performClick(); rule.waitForIdle()
         rule.onAllNodes(hasText("Düzenle"))[0].performScrollTo().performClick()   // Tamir etiketi
         rule.waitForIdle(); captureScreenRoboImage("build/ekranlar/36-tasarim-ekrani.png")
@@ -262,7 +262,7 @@ class LabelTest {
     @Test fun printFromForm() {
         val (port, result) = fakePrinter()
         val vm = androidx.lifecycle.ViewModelProvider(rule.activity)[AppViewModel::class.java]
-        rule.runOnUiThread { vm.updateNav(NavMode.DRAWER); vm.updatePrinter(PrinterCfg(ip = "127.0.0.1", port = port)) }
+        rule.runOnUiThread { vm.updatePrinter(PrinterCfg(ip = "127.0.0.1", port = port)) }
         rule.onNodeWithContentDescription("Yeni kayıt ekle").performClick()
         rule.onAllNodes(hasSetTextAction())[0].performTextInput("Ayşe Yılmaz")
         rule.onAllNodes(hasSetTextAction())[2].performTextInput("iPhone 13")
@@ -276,7 +276,7 @@ class LabelTest {
         rule.onNodeWithContentDescription("Kapat").performClick()
         // × formu kapatıyor mu
         rule.waitUntil(5_000) { rule.onAllNodes(hasText("Yeni cihaz")).fetchSemanticsNodes().isEmpty() }
-        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Ayarlar").performClick()
+        rule.onNodeWithTag("sekme:Ayarlar").performClick()
         rule.onNodeWithText("Etiket yazıcısı").performScrollTo().performClick()
         rule.waitForIdle(); captureScreenRoboImage("build/ekranlar/33-ayarlar-yazici.png")
         rule.onNodeWithText("Deneme etiketi").performScrollTo(); rule.waitForIdle()
@@ -294,8 +294,8 @@ class LabelTest {
             rule.onNodeWithText("Tamam").performClick(); rule.waitForIdle()
             return decodeTspl(result())
         }
-        rule.runOnUiThread { vm.updateNav(NavMode.DRAWER); vm.updateMode(ShopMode.BOTH); vm.updateMaskSaleImei(false) }
-        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Ayarlar").performClick()
+        rule.runOnUiThread { vm.updateMode(ShopMode.BOTH); vm.updateMaskSaleImei(false) }
+        rule.onNodeWithTag("sekme:Ayarlar").performClick()
         rule.onNodeWithText("Etiket yazıcısı").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithText("Deneme etiketi").performScrollTo(); rule.waitForIdle()
         captureScreenRoboImage("build/ekranlar/100-deneme-etiketi.png")
@@ -324,10 +324,10 @@ class LabelTest {
         val (port, result) = fakePrinter()
         val vm = androidx.lifecycle.ViewModelProvider(rule.activity)[AppViewModel::class.java]
         rule.runOnUiThread {
-            vm.updateNav(NavMode.DRAWER); vm.updateMode(ShopMode.BOTH); vm.updateTemplate(null); vm.updateTemplate(LabelKind.SALE, null)
+            vm.updateMode(ShopMode.BOTH); vm.updateTemplate(null); vm.updateTemplate(LabelKind.SALE, null)
             vm.updatePrinter(PrinterCfg(ip = "127.0.0.1", port = port)); vm.store.fromJson("{}")
         }
-        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Ayarlar").performClick()
+        rule.onNodeWithTag("sekme:Ayarlar").performClick()
         rule.onNodeWithText("Etiket yazıcısı").performScrollTo().performClick(); rule.waitForIdle()
         rule.onAllNodes(hasText("Satış etiketi"))[0].performScrollTo()
         captureScreenRoboImage("build/ekranlar/96-ayarlar-iki-etiket.png")
@@ -343,7 +343,7 @@ class LabelTest {
 
         // Alım-Satım formundan yazdır
         rule.runOnUiThread { vm.updateTemplate(LabelKind.SALE, null); vm.store.upsertPhone(p.copy(id = "Q1W2E3")) }
-        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Alım-Satım").performClick()
+        rule.onNodeWithTag("sekme:Alım-Satım").performClick()
         rule.onNodeWithText("Fiyat 24.500 ₺").assertExists()
         rule.onNodeWithText("iPhone 13").performClick()
         rule.onNodeWithText("Etiket yazdır").performScrollTo().performClick()
@@ -374,15 +374,15 @@ class LabelTest {
         val (port, result) = fakePrinter()
         val vm = androidx.lifecycle.ViewModelProvider(rule.activity)[AppViewModel::class.java]
         rule.runOnUiThread {
-            vm.updateNav(NavMode.DRAWER); vm.updateMode(ShopMode.BOTH); vm.updateTemplate(LabelKind.SALE, null); vm.updateMaskSaleImei(false)
+            vm.updateMode(ShopMode.BOTH); vm.updateTemplate(LabelKind.SALE, null); vm.updateMaskSaleImei(false)
             vm.updatePrinter(PrinterCfg(ip = "127.0.0.1", port = port)); vm.store.fromJson("{}"); vm.store.upsertPhone(p)
         }
-        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Ayarlar").performClick()
+        rule.onNodeWithTag("sekme:Ayarlar").performClick()
         rule.onNodeWithText("Etiket yazıcısı").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithText("Satış etiketinde IMEI'yi sansürle").performScrollTo().performClick(); rule.waitForIdle()
         assertTrue(vm.maskSaleImei)
         captureScreenRoboImage("build/ekranlar/99-ayar-imei-sansur.png")
-        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Alım-Satım").performClick()
+        rule.onNodeWithTag("sekme:Alım-Satım").performClick()
         rule.onNodeWithText("iPhone 13").performClick()
         rule.onNodeWithText("Etiket yazdır").performScrollTo().performClick()
         rule.waitUntil(10_000) { rule.onAllNodes(hasText("Etiket yazıcıya gönderildi.")).fetchSemanticsNodes().isNotEmpty() }

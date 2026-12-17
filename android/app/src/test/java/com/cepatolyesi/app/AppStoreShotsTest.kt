@@ -5,6 +5,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -27,11 +28,11 @@ class AppStoreShotsTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
     private val vm get() = androidx.lifecycle.ViewModelProvider(rule.activity)[AppViewModel::class.java]
     private fun shot(n: String) { rule.waitForIdle(); captureScreenRoboImage("../../app-store/ekranlar/$n.png") }
-    private fun go(t: String) { rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText(t).performClick(); rule.waitForIdle() }
+    private fun go(t: String) { rule.onNodeWithTag("sekme:" + t).performClick(); rule.waitForIdle() }
 
     @Test fun appStoreShots() {
         rule.runOnUiThread {
-            storeSeed(vm); vm.updateNav(NavMode.DRAWER)
+            storeSeed(vm)
             // Müşteri geçmişi dolu görünsün: Ayşe Yılmaz'ın eski işleri
             val d = { n: Long -> LocalDate.now().minusDays(n).toString() }
             vm.store.upsertRepair(Repair("a6", d(40), "Ayşe Yılmaz", "05321234567", "iPhone 11", "Batarya değişimi", "", "", 1300.0, 600.0, ST_DELIVERED, null, warranty = 6, doneDate = d(39)))

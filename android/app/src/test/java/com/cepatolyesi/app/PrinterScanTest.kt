@@ -4,6 +4,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -64,8 +65,8 @@ class PrinterScanTest {
         val ss = listener(9100)
         PrinterScan.hostsOverride = listOf("127.0.0.2", "127.0.0.1", "127.0.0.3")
         val vm = androidx.lifecycle.ViewModelProvider(rule.activity)[AppViewModel::class.java]
-        rule.runOnUiThread { vm.updateNav(NavMode.DRAWER); vm.updatePrinter(PrinterCfg()) }
-        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Ayarlar").performClick()
+        rule.runOnUiThread { vm.updatePrinter(PrinterCfg()) }
+        rule.onNodeWithTag("sekme:Ayarlar").performClick()
         rule.onNodeWithText("Ayarlanmadı").assertExists()   // kapalı satırda özet
         rule.onNodeWithText("Etiket yazıcısı").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithText("Ağda yazıcı ara").performScrollTo().performClick()

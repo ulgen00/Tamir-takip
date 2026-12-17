@@ -5,6 +5,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performSemanticsAction
@@ -36,7 +37,7 @@ class BranchTest {
     private fun shot(n: String) { rule.waitForIdle(); captureScreenRoboImage("build/ekranlar/$n.png") }
     private fun has(t: String) = rule.onAllNodes(hasText(t)).fetchSemanticsNodes().isNotEmpty()
     private val vm get() = androidx.lifecycle.ViewModelProvider(rule.activity)[AppViewModel::class.java]
-    private fun menu(t: String) { rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText(t).performClick(); rule.waitForIdle() }
+    private fun menu(t: String) { rule.onNodeWithTag("sekme:" + t).performClick(); rule.waitForIdle() }
     /** Uzun listede (LazyColumn) metne kaydırır; ekran dışındaki satırlar çizilmediği için performScrollTo yetmez */
     private fun lazyTo(t: String, substring: Boolean = false) {
         runCatching { rule.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onLast().performScrollToNode(hasText(t, substring = substring)) }
@@ -54,7 +55,7 @@ class BranchTest {
         val staff = TestServer.staff(owner, staffEmail)
         api.setUserBranches(owner.token, staff.userId, listOf(kd.id))
         rule.runOnUiThread {
-            vm.apiBase = TestServer.base; vm.updateNav(NavMode.DRAWER); vm.updateMode(ShopMode.BOTH); vm.updateShopName(DEFAULT_SHOP)
+            vm.apiBase = TestServer.base; vm.updateMode(ShopMode.BOTH); vm.updateShopName(DEFAULT_SHOP)
             vm.store.fromJson("{}"); vm.sync.reset(); vm.loginRequired = true
         }
         ui { vm.login(owner.email, "gizli123") }
@@ -155,7 +156,7 @@ class BranchTest {
     @Test fun addBranchFromSettings() {
         val owner = TestServer.owner("Tek Mağaza")
         rule.runOnUiThread {
-            vm.apiBase = TestServer.base; vm.updateNav(NavMode.DRAWER); vm.updateMode(ShopMode.BOTH); vm.updateShopName(DEFAULT_SHOP)
+            vm.apiBase = TestServer.base; vm.updateMode(ShopMode.BOTH); vm.updateShopName(DEFAULT_SHOP)
             vm.store.fromJson("{}"); vm.sync.reset(); vm.loginRequired = true
         }
         // Önceki testten açık hesap kaldıysa çık

@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performScrollTo
@@ -87,7 +88,7 @@ class ScreensTest {
     @Test fun newStatuses() {
         val vm = androidx.lifecycle.ViewModelProvider(rule.activity)[AppViewModel::class.java]
         rule.runOnUiThread {
-            vm.updateNav(NavMode.DRAWER); vm.store.fromJson("{}")
+            vm.store.fromJson("{}")
             vm.store.upsertRepair(Repair("p1", "2026-11-28", "Ali", "05321234567", "iPhone 13", "Ekran", "", "", 1500.0, 0.0, 0, null))
         }
         // Sıra: Hepsi, Bekliyor, Tamirde, Parça bekliyor, Hazır, Teslim edildi, İade
@@ -116,7 +117,7 @@ class ScreensTest {
         rule.onNodeWithText("Teslim et ve tahsil et").assertDoesNotExist()
         rule.onNodeWithContentDescription("Kapat").performClick(); rule.waitForIdle()
         // Özet: iade açık işlere sayılmaz
-        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Özet").performClick()
+        rule.onNodeWithTag("sekme:Özet").performClick()
         rule.onNodeWithText("0 cihaz").assertExists()
         shot("23-ozet-durumlar")
         // Kayıt dosyasında sayı olarak saklanır, geri okunur
@@ -126,24 +127,13 @@ class ScreensTest {
 
     @Test fun backButton() {
         val vm = androidx.lifecycle.ViewModelProvider(rule.activity)[AppViewModel::class.java]
-        rule.runOnUiThread { vm.updateNav(NavMode.DRAWER) }
         fun back() { rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }; rule.waitForIdle() }
         for (t in listOf("Alım-Satım", "Kasa", "Özet", "IMEI Sorgula", "Ayarlar")) {
-            rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText(t).performClick(); rule.waitForIdle()
+            rule.onNodeWithTag("sekme:" + t).performClick(); rule.waitForIdle()
             back()
             rule.onNodeWithText("Tamire gelen cihazlar").assertExists()   // Tamir'e döndü
             assertTrue("$t: uygulama kapanmamalı", !rule.activity.isFinishing)
         }
-        // Menü açıkken geri: önce menü kapanır
-        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.waitForIdle()
-        back(); assertTrue(!rule.activity.isFinishing)
-        // Alt çubukta da aynı
-        rule.runOnUiThread { vm.updateNav(NavMode.BOTTOM) }
-        // Alt çubuktaki Kasa (kapalı menüde de bir Kasa var): ekranın altındaki
-        val kasa = rule.onAllNodes(hasText("Kasa")).fetchSemanticsNodes().indexOfFirst { it.boundsInRoot.top > 1500f }
-        rule.onAllNodes(hasText("Kasa"))[kasa].performClick(); rule.waitForIdle(); back()
-        rule.onNodeWithText("Tamire gelen cihazlar").assertExists()
-        rule.runOnUiThread { vm.updateNav(NavMode.DRAWER) }
         // Tamir'deyken geri: uygulamadan çıkar (ana ekran)
         back()
         assertTrue("Tamir'de geri uygulamayı kapatmalı", rule.activity.isFinishing)
@@ -151,9 +141,9 @@ class ScreensTest {
 
     @Test fun shopName() {
         val vm = androidx.lifecycle.ViewModelProvider(rule.activity)[AppViewModel::class.java]
-        rule.runOnUiThread { vm.updateNav(NavMode.DRAWER); vm.updateShopName("") }
+        rule.runOnUiThread { vm.updateShopName("") }
         rule.onNodeWithText("Cihazio").assertExists()                  // varsayılan
-        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Ayarlar").performClick()
+        rule.onNodeWithTag("sekme:Ayarlar").performClick()
         field(0).performTextInput("Yıldız Telekom")
         rule.waitForIdle()
         assertEquals("Yıldız Telekom", vm.shopTitle)
@@ -168,26 +158,25 @@ class ScreensTest {
     }
 
     @Test fun tabsAndSettings() {
-        rule.onNodeWithContentDescription("Seçenekler").performClick()
-        shot("10-menu")
-        rule.onNodeWithText("Kasa").performClick(); shot("11-kasa")
+        // Soldan menü yok: sekmeler hep alt çubukta
+        rule.onNodeWithContentDescription("Seçenekler").assertDoesNotExist()
+        rule.onNodeWithTag("sekme:Kasa").performClick(); shot("11-kasa")
         rule.onNodeWithContentDescription("Yeni kayıt ekle").performClick(); shot("12-kasa-yeni-kayit")
         field(0).performTextInput("1500")
         rule.onNodeWithText("Kaydet").performClick(); rule.waitForIdle(); shot("13-kasa-kayitli")
 
-        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Özet").performClick(); shot("14-ozet")
-        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("IMEI Sorgula").performClick(); shot("15-imei-sorgula")
-        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Ayarlar").performClick(); shot("16-ayarlar")
+        rule.onNodeWithTag("sekme:Özet").performClick(); shot("14-ozet")
+        rule.onNodeWithTag("sekme:IMEI Sorgula").performClick(); shot("15-imei-sorgula")
+        rule.onNodeWithTag("sekme:Ayarlar").performClick(); shot("16-ayarlar")
 
         rule.onNodeWithText("Uygulama ayarları").performScrollTo().performClick(); rule.waitForIdle()
-        rule.onNodeWithText("Alt çubuk").performScrollTo().performClick(); shot("17-alt-cubuk")
+        rule.onNodeWithText("Soldan menü").assertDoesNotExist()
+        rule.onNodeWithText("Sekme sırası").performScrollTo(); shot("17-uygulama-ayarlari")
         rule.onNodeWithContentDescription("Koyu tema").performClick(); shot("18-koyu-tema")
     }
 
     @Test fun imeiEdevlet() {
-        // Ayarlar testler arasında kalabildiği için soldan menüye al
-        rule.runOnUiThread { androidx.lifecycle.ViewModelProvider(rule.activity)[AppViewModel::class.java].updateNav(NavMode.DRAWER) }
-        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("IMEI Sorgula").performClick()
+        rule.onNodeWithTag("sekme:IMEI Sorgula").performClick()
         field(0).performTextInput("356015060194519")
         // Gerçek e-Devlet sorgusu (Worker üzerinden). Olası sonuçlar: kayıt kartı, doğrulama kodu ekranı ya da anlık hata
         fun has(t: String) = rule.onAllNodes(hasText(t)).fetchSemanticsNodes().isNotEmpty()
@@ -202,7 +191,7 @@ class ScreensTest {
     /** Alt çubukta basılı tutup sürükleyince sekmenin yeri değişir ve kaydedilir; menü de aynı sırayı kullanır */
     @Test fun reorderBottomTabs() {
         val vm = androidx.lifecycle.ViewModelProvider(rule.activity)[AppViewModel::class.java]
-        rule.runOnUiThread { vm.updateNav(NavMode.BOTTOM); vm.updateMode(ShopMode.BOTH); vm.updateTabOrder(emptyList()); vm.store.fromJson("{}"); vm.updateFeatCari(false) }
+        rule.runOnUiThread { vm.updateMode(ShopMode.BOTH); vm.updateTabOrder(emptyList()); vm.store.fromJson("{}"); vm.updateFeatCari(false) }
         rule.waitForIdle()
         // Yalnızca alt çubuktaki sekmeler (menü satırları da sekme sayılır)
         fun tabsInBar() = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab))
@@ -226,7 +215,6 @@ class ScreensTest {
         rule.runOnUiThread { vm.updateTabOrder(emptyList()) }; rule.waitForIdle()
         assertEquals(listOf("Tamir", "Al-Sat", "Müşteri", "Stok", "Kasa", "Özet", "IMEI", "Ayarlar"), tabsInBar())
         rule.runOnUiThread { vm.updateFeatCari(true); vm.updateTabOrder(emptyList()) }; rule.waitForIdle()
-        assertEquals(listOf("Tamir", "Al-Sat", "Müşteri", "Stok", "Kasa", "Cari", "Özet", "IMEI", "Ayarlar"), tabsInBar())   // 9 sekme de sığar
-        rule.runOnUiThread { vm.updateNav(NavMode.DRAWER) }   // sonraki testler soldan menüyle başlasın
+        assertEquals(listOf("Tamir", "Al-Sat", "Müşteri", "Stok", "Kasa", "Cari", "Özet", "IMEI", "Ayarlar"), tabsInBar())   // 9 sekme: çubuk yana kayar
     }
 }

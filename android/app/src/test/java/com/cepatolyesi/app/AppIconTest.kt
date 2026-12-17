@@ -6,6 +6,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -37,8 +38,7 @@ class AppIconTest {
         for (k in 1..7) assertTrue(state(k) != PackageManager.COMPONENT_ENABLED_STATE_ENABLED)
         // Ayarlarda simge / ad seçeneği yok
         val vm = androidx.lifecycle.ViewModelProvider(rule.activity)[AppViewModel::class.java]
-        rule.runOnUiThread { vm.updateNav(NavMode.DRAWER) }
-        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Ayarlar").performClick()
+        rule.onNodeWithTag("sekme:Ayarlar").performClick()
         rule.onNodeWithText("Uygulama ayarları").performScrollTo().performClick(); rule.waitForIdle()
         assertTrue(rule.onAllNodes(hasText("Uygulama simgesi", substring = true)).fetchSemanticsNodes().isEmpty())
         assertTrue(rule.onAllNodes(hasText("Ana ekrana ekle")).fetchSemanticsNodes().isEmpty())

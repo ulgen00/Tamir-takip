@@ -48,7 +48,7 @@ class StoreShotsTest {
 /** Mağaza ekran görüntüleri için örnek işletme (Google Play ve App Store aynı veriyi kullanır) */
 internal fun storeSeed(vm: AppViewModel) {
     fun d(days: Long) = LocalDate.now().minusDays(days).toString()
-    vm.updateNav(NavMode.BOTTOM); vm.updateMode(ShopMode.BOTH); vm.updateShopName("Yıldız Telekom")
+    vm.updateMode(ShopMode.BOTH); vm.updateShopName("Yıldız Telekom")
     val s = vm.store; s.fromJson("{}")
     listOf(
         Repair("a1", d(0), "Ayşe Yılmaz", "05321234567", "iPhone 13", "Ekran kırık, dokunmatik çalışmıyor", "356789104512347", "", 4500.0, 2600.0, 1, null, lockType = "pin", lock = "1234", deposit = 1000.0),

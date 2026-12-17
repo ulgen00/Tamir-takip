@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performScrollToNode
@@ -45,7 +46,7 @@ class FeaturesTest {
     private fun repair(id: String, name: String, phone: String = "05321234567", issue: String = "Ekran değişimi") =
         Repair(id, today(), name, phone, "iPhone 13", issue, "", "", 1500.0, 0.0, 0, null)
     private fun start(block: Store.() -> Unit = {}) {
-        rule.runOnUiThread { vm.updateNav(NavMode.DRAWER); vm.updateMode(ShopMode.BOTH); vm.store.fromJson("{}"); vm.store.block() }
+        rule.runOnUiThread { vm.updateMode(ShopMode.BOTH); vm.store.fromJson("{}"); vm.store.block() }
         rule.waitForIdle()
     }
     private fun lastIntent(): Intent? = shadowOf(rule.activity).nextStartedActivity
@@ -160,8 +161,8 @@ class FeaturesTest {
         rule.onNodeWithText("1 cihaz hazır, 7 günden uzun süredir teslim alınmadı").performClick(); rule.waitForIdle()
         assertTrue(has("Uzun Hazır · 0532 123 45 67")); assertTrue(!has("Yeni Hazır · 0532 123 45 67"))
 
-        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Özet").performClick(); rule.waitForIdle()
-        rule.onNodeWithText("Son 6 ay").performScrollTo().assertExists()
+        rule.onNodeWithTag("sekme:Özet").performClick(); rule.waitForIdle()
+        rule.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onLast().performScrollToNode(hasText("Son 6 ay")); rule.onNodeWithText("Son 6 ay").assertExists()
         rule.onNodeWithText("Bu ay net: 2.000 ₺").assertExists()
         rule.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onLast().performScrollToNode(androidx.compose.ui.test.hasText("En çok gelen arızalar"))
         rule.onNodeWithText("Ekran değişimi").assertExists(); assert(rule.onAllNodes(androidx.compose.ui.test.hasText("4 kez")).fetchSemanticsNodes().isNotEmpty())
@@ -200,7 +201,7 @@ class FeaturesTest {
         start { upsertRepair(repair("f1", "Ali").copy(deposit = 500.0, warranty = 3, st = 3, doneDate = today())) }
         assertTrue(rule.onAllNodes(hasText("Garanti:", substring = true)).fetchSemanticsNodes().isNotEmpty())   // teslim edilmiş, garantili
         // Ayarlar › Uygulama ayarları › Açılıp kapanabilen özellikler: üçünü de kapat
-        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Ayarlar").performClick()
+        rule.onNodeWithTag("sekme:Ayarlar").performClick()
         rule.onNodeWithText("Uygulama ayarları").performClick(); rule.waitForIdle()
         rule.onNodeWithText("Açılıp kapanabilen özellikler").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithText("Fotoğraf, Ön ödeme, Garanti, Değişen parçalar, Durum sayfası, Kimlik, Cari hesap açık").assertExists()
@@ -209,7 +210,7 @@ class FeaturesTest {
         shot("150-ozellikler")
         assertTrue(!vm.featPhotos && !vm.featDeposit && !vm.featWarranty && !vm.featIdPhoto && !vm.featChanged && !vm.featStatus && !vm.featCari)
         // Tamir formunda ve listede görünmez; kayıtlı bilgi silinmez
-        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Tamir").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("sekme:Tamir").performClick(); rule.waitForIdle()
         assertTrue(rule.onAllNodes(hasText("Garanti:", substring = true)).fetchSemanticsNodes().isEmpty())
         rule.onNodeWithContentDescription("Yeni kayıt ekle").performClick(); rule.waitForIdle()
         for (t in listOf("Ön ödeme (₺)", "Garanti (ay)", "Fotoğraf çek", "Galeriden", "Değişen parçalar", "Batarya")) assertTrue(t, !has(t))
@@ -252,7 +253,7 @@ class FeaturesTest {
     @Test fun changedPartOptions() {
         start { upsertRepair(repair("c1", "Ali")) }
         rule.runOnUiThread { vm.updateChangeParts(CHANGE_PARTS) }
-        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Ayarlar").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("sekme:Ayarlar").performClick(); rule.waitForIdle()
         rule.onNodeWithText("Değişen parça seçenekleri").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNode(hasSetTextAction() and hasText("Yeni seçenek")).performScrollTo().performTextInput("Flex kablo")
         rule.onNodeWithText("Ekle").performScrollTo().performClick(); rule.waitForIdle()
@@ -260,7 +261,7 @@ class FeaturesTest {
         rule.onNodeWithContentDescription("Flex kablo yukarı").performScrollTo().performClick(); rule.waitForIdle()
         assertEquals(CHANGE_PARTS.filter { it != "Kasa" }.dropLast(1) + "Flex kablo" + CHANGE_PARTS.last(), vm.changeParts)
         shot("157-degisen-parca-secenekleri")
-        rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText("Tamir").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("sekme:Tamir").performClick(); rule.waitForIdle()
         rule.onNodeWithText("Ali ·", substring = true).performClick(); rule.waitForIdle()
         rule.onNodeWithText("Değişen parçalar").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithText("Flex kablo").performScrollTo().performClick()

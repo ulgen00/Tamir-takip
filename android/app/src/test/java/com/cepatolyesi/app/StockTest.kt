@@ -5,6 +5,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -29,7 +30,7 @@ class StockTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
     private fun shot(n: String) { rule.waitForIdle(); captureScreenRoboImage("build/ekranlar/$n.png") }
     private fun ok() { rule.onNodeWithText("Tamam").performClick(); rule.waitForIdle() }
-    private fun menu(t: String) { rule.onNodeWithContentDescription("Seçenekler").performClick(); rule.onNodeWithText(t).performClick(); rule.waitForIdle() }
+    private fun menu(t: String) { rule.onNodeWithTag("sekme:" + t).performClick(); rule.waitForIdle() }
     /** Alttan açılan formdaki yazı alanları (ekrandaki arama kutusu hariç): 0 ad, 1 adet, 2 uyarı adedi, 3 alış, 4 satış, 5 not, (6 satılan adet, 7 birim fiyat) */
     private fun sf(i: Int) = rule.onAllNodes(hasSetTextAction())[i + 1]
     private fun has(t: String) = rule.onAllNodes(hasText(t)).fetchSemanticsNodes().isNotEmpty()
@@ -37,7 +38,7 @@ class StockTest {
     @Test fun stockFlow() {
         val vm = androidx.lifecycle.ViewModelProvider(rule.activity)[AppViewModel::class.java]
         rule.runOnUiThread {
-            vm.updateNav(NavMode.DRAWER); vm.updateMode(ShopMode.BOTH); vm.store.fromJson("{}")
+            vm.updateMode(ShopMode.BOTH); vm.store.fromJson("{}")
             vm.store.upsertPhone(Phone("t1", "iPhone 12", "", "128 GB", "İyi", "2026-11-20", 9000.0, "Ali", "", "", "", null))
         }
         menu("Stok")
