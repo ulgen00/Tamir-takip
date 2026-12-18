@@ -30,7 +30,8 @@ object IPhone {
     /** UDID → model kodu (bir kez okunur; güven onayı verilmemişse boş kalır, sonra tekrar denenir) */
     private val kodlar = java.util.concurrent.ConcurrentHashMap<String, String>()
     private fun kodu(udid: String): String = kodlar[udid] ?: run {
-        val r = Araclar.run("ideviceinfo", "-u", udid, "-k", "ProductType", timeoutSec = 6)
+        // -s: eşleşme istemeden okunur (kurulum ekranındaki ya da henüz "Güven" denmemiş telefonda da çalışır)
+        val r = Araclar.run("ideviceinfo", "-u", udid, "-s", "-k", "ProductType", timeoutSec = 6)
         val k = r.cikti.trim().takeIf { r.ok && it.startsWith("iPhone") }.orEmpty()
         if (k.isNotBlank()) kodlar[udid] = k
         k
@@ -57,19 +58,37 @@ object IPhone {
         val r = Araclar.run("ideviceinfo", "-u", udid, "-x", timeoutSec = 15)
         if (!r.ok) {
             val msg = (r.hata + r.cikti)
-            // Eşleşme yoksa eşleştirmeyi başlatır: telefonda güven sorusu çıkar
-            if (msg.contains("pair", true) || msg.contains("lockdown", true) || msg.contains("trust", true)) {
-                Araclar.run("idevicepair", "-u", udid, "pair", timeoutSec = 10)
-                return base.copy(durum = Cihaz.Durum.GUVEN_BEKLIYOR)
+            // Eşleşmeden okunabilen temel bilgiler (model, iOS, aktivasyon durumu)
+            val basit = Plist.parse(Araclar.run("ideviceinfo", "-u", udid, "-s", "-x", timeoutSec = 10).cikti) as? Map<*, *>
+            val esles = Araclar.run("idevicepair", "-u", udid, "pair", timeoutSec = 10)
+            if (esles.ok) return oku2(udid)
+            if (basit != null) {
+                val d = coz(udid, basit, null, null, null, null)
+                // Aktive edilmemiş (kurulum ekranındaki) telefonda güven sorusu çıkmaz: temel bilgilerle hazır sayılır
+                return if (d.aktivasyon != "Activated")
+                    d.copy(ekstra = d.ekstra + ("Not" to "Telefon kurulum ekranında; pil ve depolama gibi ayrıntılar kurulumdan sonra okunur"))
+                else d.copy(durum = Cihaz.Durum.GUVEN_BEKLIYOR)
             }
+            if (msg.contains("pair", true) || msg.contains("lockdown", true) || msg.contains("trust", true)) return base.copy(durum = Cihaz.Durum.GUVEN_BEKLIYOR)
             return base.copy(durum = Cihaz.Durum.BAGLANAMADI, ekstra = listOf("Hata" to msg.trim().take(200)))
         }
         val info = Plist.parse(r.cikti) as? Map<*, *> ?: return base.copy(durum = Cihaz.Durum.BAGLANAMADI)
+        return tam(udid, info)
+    }
+
+    /** Eşleşmiş telefonda bütün bilgiler (disk, pil, Bul) */
+    private fun tam(udid: String, info: Map<*, *>): Cihaz {
         val disk = Plist.parse(Araclar.run("ideviceinfo", "-u", udid, "-q", "com.apple.disk_usage", "-x", timeoutSec = 10).cikti) as? Map<*, *>
         val bat = Plist.parse(Araclar.run("ideviceinfo", "-u", udid, "-q", "com.apple.mobile.battery", "-x", timeoutSec = 10).cikti) as? Map<*, *>
         val ioreg = Plist.parse(Araclar.run("idevicediagnostics", "-u", udid, "ioregentry", "AppleSmartBattery", timeoutSec = 15).cikti)
         val fmip = Plist.parse(Araclar.run("ideviceinfo", "-u", udid, "-q", "com.apple.fmip", "-x", timeoutSec = 10).cikti) as? Map<*, *>
         return coz(udid, info, disk, bat, ioreg, fmip)
+    }
+
+    private fun oku2(udid: String): Cihaz {
+        val r = Araclar.run("ideviceinfo", "-u", udid, "-x", timeoutSec = 15)
+        val info = Plist.parse(r.cikti) as? Map<*, *> ?: return Cihaz(Cihaz.Tur.IPHONE, udid, Cihaz.Durum.GUVEN_BEKLIYOR, "Apple")
+        return tam(udid, info)
     }
 
     fun coz(udid: String, info: Map<*, *>, disk: Map<*, *>?, bat: Map<*, *>?, ioreg: Any?, fmip: Map<*, *>?): Cihaz {

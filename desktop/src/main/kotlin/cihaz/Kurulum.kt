@@ -61,7 +61,17 @@ object Kurulum {
         set(v) { runCatching { pref?.put("ekranlar", v.joinToString(",")) } }
 
     enum class Sonuc { TAMAM, ZATEN, KILITLI, HATA }
-    class Cevap(val sonuc: Sonuc, val mesaj: String)
+    /** Apple'ın aktivasyon formundaki alan (Aktivasyon Kilidi: Apple hesabı ve şifre) */
+    data class Alan(val anahtar: String, val etiket: String, val gizli: Boolean)
+    class Cevap(val sonuc: Sonuc, val mesaj: String, val alanlar: List<Alan> = emptyList(), val yanlis: Boolean = false)
+
+    /** Etiketlerin Türkçesi (Apple İngilizce gönderir) */
+    fun etiketTr(a: Alan) = when {
+        a.anahtar.equals("login", true) || a.etiket.contains("Apple ID", true) || a.etiket.contains("Apple Account", true) || a.etiket.contains("email", true) -> "Apple hesabı (e-posta ya da telefon)"
+        a.gizli || a.anahtar.contains("pass", true) || a.etiket.contains("password", true) -> "Şifre"
+        a.etiket.contains("passcode", true) -> "Cihaz parolası"
+        else -> a.etiket
+    }
 
     /** ideviceactivation state çıktısı: Activated, Unactivated, ... */
     fun durumCoz(text: String): String? = Regex("ActivationState:\\s*(\\S+)").find(text)?.groupValues?.get(1)
@@ -73,16 +83,22 @@ object Kurulum {
         return when (r.cikti.trim().lowercase()) { "true" -> true; "false" -> false; else -> if (r.ok && r.cikti.isBlank()) false else null }
     }
 
-    fun aktive(udid: String): Cevap = aktiveCoz(Araclar.run("ideviceactivation", "activate", "-b", "-u", udid, timeoutSec = 150))
+    /** alanlar: Aktivasyon Kilidi formu doldurulacaksa (anahtar → değer); değerler yalnızca araca ortam değişkeniyle verilir, hiçbir yere yazılmaz */
+    fun aktive(udid: String, alanlar: Map<String, String> = emptyMap()): Cevap =
+        aktiveCoz(Araclar.run("ideviceactivation", "activate", "-b", "-u", udid, timeoutSec = 150, env = alanlar.mapKeys { "CIHAZIO_ALAN_${it.key}" }))
     fun aktiveCoz(r: Araclar.Sonuc): Cevap {
         val t = r.cikti + "\n" + r.hata
+        val alanlar = t.lines().filter { it.startsWith("CIHAZIO_ALAN\t") }.mapNotNull { l -> l.split('\t').takeIf { it.size >= 4 }?.let { Alan(it[1], it[2], it[3].trim() == "1") } }.distinctBy { it.anahtar }
+        val yanlis = t.lines().any { it.trim() == "CIHAZIO_YANLIS" }
         fun sunucu() = Regex("Server reports:\\s*\\n(.+)").find(t)?.groupValues?.get(1)?.trim()
             ?: Regex("Activation server reports errors\\.\\s*\\n\\s*(.+)").find(t)?.groupValues?.get(1)?.trim()
         return when {
             t.contains("Successfully activated") -> Cevap(Sonuc.TAMAM, "Telefon aktive edildi")
             t.contains("already activated", true) -> Cevap(Sonuc.ZATEN, "Telefon zaten aktive edilmiş")
             t.contains("requires input", true) -> Cevap(Sonuc.KILITLI,
-                "Aktivasyon Kilidi (iCloud) açık: telefon önceki sahibinin Apple hesabına bağlı. Sahibi telefonda Apple hesabıyla giriş yapmalı ya da iCloud'dan (Aygıtları Bul) bu cihazı kaldırmalı. Kilit açılmadan aktive edilemez.")
+                if (yanlis) "Apple hesabı ya da şifre yanlış. Bilgileri kontrol edip tekrar deneyin."
+                else "Aktivasyon Kilidi (iCloud) açık: telefon bir Apple hesabına bağlı. Telefonun sahibi Apple hesabı ve şifresiyle kilidi açabilir ya da iCloud'dan (Aygıtları Bul) bu cihazı kaldırabilir.",
+                alanlar, yanlis)
             r.kod == -2 -> Cevap(Sonuc.HATA, "Aktivasyon zaman aşımına uğradı (Apple'ın sunucusuna ulaşılamadı olabilir)")
             t.contains("Failed to send request", true) || t.contains("drmHandshake", true) -> Cevap(Sonuc.HATA, "Apple'ın aktivasyon sunucusuna bağlanılamadı. İnternet bağlantısını kontrol edin.")
             sunucu() != null -> Cevap(Sonuc.HATA, "Apple aktivasyon sunucusu reddetti: ${sunucu()}")

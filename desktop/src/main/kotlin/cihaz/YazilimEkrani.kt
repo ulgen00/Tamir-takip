@@ -31,7 +31,11 @@ import java.text.SimpleDateFormat
 import java.util.Date
 
 /** Yazılım yükleme durumu: cihaz yükleme sırasında yeniden başlayıp listeden düşse de kaybolmaz */
+/** Aktivasyon Kilidi: Apple hesabı formu; cevap null ise vazgeçildi */
+class IcloudIstek(val alanlar: List<Kurulum.Alan>, val hata: String?, val cevap: kotlinx.coroutines.CompletableDeferred<Map<String, String>?>)
+
 class YazilimDurum {
+    var icloud by mutableStateOf<IcloudIstek?>(null)
     var kod by mutableStateOf("")
     var surumler by mutableStateOf<List<Yazilim.Surum>>(emptyList())
     var secim by mutableStateOf<Yazilim.Surum?>(null)
@@ -78,6 +82,19 @@ class YazilimDurum {
                     ekle(c.mesaj + " · tekrar deneniyor", Ceviri.Tur.UYARI)
                     withContext(Dispatchers.IO) { Thread.sleep(15_000) }
                     c = withContext(Dispatchers.IO) { Kurulum.aktive(udid) }; deneme++
+                }
+                // Aktivasyon Kilidi: sahibinin Apple hesabı ve şifresi sorulur
+                var icloudDeneme = 0
+                while (c.sonuc == Kurulum.Sonuc.KILITLI && c.alanlar.isNotEmpty() && !iptal && icloudDeneme < 5) {
+                    ekle(c.mesaj, Ceviri.Tur.UYARI)
+                    val istek = IcloudIstek(c.alanlar, if (c.yanlis) c.mesaj else null, kotlinx.coroutines.CompletableDeferred())
+                    icloud = istek; adim = "Apple hesabı bilgisi bekleniyor"
+                    if (icloudDeneme == 0) { if (Kurulum.sesli) Ses.cal(false); Bildirim.windows("Apple hesabı gerekiyor", "Telefonda Aktivasyon Kilidi açık. Programda Apple hesabı ve şifreyi girin.") }
+                    val v = istek.cevap.await(); icloud = null
+                    if (v == null) { ekle("Apple hesabı girişinden vazgeçildi", Ceviri.Tur.UYARI); break }
+                    ekle("Apple hesabıyla aktivasyon deneniyor", Ceviri.Tur.ADIM); adim = "Apple hesabıyla aktive ediliyor"
+                    c = withContext(Dispatchers.IO) { Kurulum.aktive(udid, v) }
+                    icloudDeneme++
                 }
                 aktif = c.sonuc == Kurulum.Sonuc.TAMAM || c.sonuc == Kurulum.Sonuc.ZATEN
                 ekle(c.mesaj, if (aktif) Ceviri.Tur.BASARI else Ceviri.Tur.HATA)
@@ -276,10 +293,11 @@ fun YazilimSol(st: YazilimDurum, cihaz: Cihaz?, okuyucu: (Cihaz) -> Cihaz) {
         Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Button({ onay = false }, Modifier.fillMaxWidth(), enabled = !st.calisiyor && hazir && cihaz?.durum == Cihaz.Durum.HAZIR) { Text("Güncelle (veriler kalır)") }
             Button({ onay = true }, Modifier.fillMaxWidth(), enabled = !st.calisiyor && hazir, colors = ButtonDefaults.buttonColors(containerColor = c.out)) { Text("Geri yükle (her şey silinir)") }
-            if (st.calisiyor) OutlinedButton({ st.iptal = true; st.surec?.destroy(); st.ekle("Kullanıcı işlemi durdurdu", Ceviri.Tur.UYARI) }, Modifier.fillMaxWidth()) { Text("Durdur") }
+            if (st.calisiyor) OutlinedButton({ st.iptal = true; st.surec?.destroy(); st.icloud?.cevap?.complete(null); st.ekle("Kullanıcı işlemi durdurdu", Ceviri.Tur.UYARI) }, Modifier.fillMaxWidth()) { Text("Durdur") }
         }
     }
     if ((cihaz != null && iphone) || st.calisiyor) KurulumKarti(st, cihaz)
+    st.icloud?.let { IcloudPenceresi(it) }
     onay?.let { sil ->
         val v = st.yerel?.surum ?: st.secim?.surum
         AlertDialog({ onay = null },
@@ -375,7 +393,7 @@ fun KurulumKarti(st: YazilimDurum, cihaz: Cihaz?) {
                 }
             }
         }
-        Text("Aktivasyon Apple'ın sunucusuyla yapılır; iCloud (Aktivasyon) kilidi açık telefon aktive edilmez. Dil ve bölge ekranları her zaman sorulabilir.", color = c.mut, fontSize = 12.sp)
+        Text("Aktivasyon Apple'ın sunucusuyla yapılır; iCloud (Aktivasyon) kilidi açıksa sahibinin Apple hesabı ve şifresi sorulur. Dil ve bölge ekranları her zaman sorulabilir.", color = c.mut, fontSize = 12.sp)
         val hazir = cihaz != null && cihaz.tur == Cihaz.Tur.IPHONE && cihaz.durum == Cihaz.Durum.HAZIR && !st.calisiyor
         Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedButton({ cihaz?.let { st.kurulumBaslat(scope, it, aktiveEt = true, atlaEt = false) } }, Modifier.weight(1f), enabled = hazir) { Text("Şimdi aktive et", fontSize = 13.sp) }
@@ -394,4 +412,32 @@ fun BildirimPenceresi() {
         title = { Text(b.second) },
         text = { Text(b.third) },
         confirmButton = { TextButton({ Bildirim.acik = null }) { Text("Tamam") } })
+}
+
+/** Aktivasyon Kilidi açık telefonda Apple hesabı ve şifre girişi (bilgiler yalnızca Apple'a gönderilir, kaydedilmez) */
+@Composable
+fun IcloudPenceresi(istek: IcloudIstek) {
+    val c = LocalColors.current
+    val degerler = remember(istek) { mutableStateMapOf<String, String>() }
+    var goster by remember(istek) { mutableStateOf(false) }
+    val dolu = istek.alanlar.all { degerler[it.anahtar].orEmpty().isNotBlank() }
+    AlertDialog({ },
+        title = { Text("Aktivasyon Kilidi (iCloud)") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Bu telefon bir Apple hesabına bağlı. Kilidi açmak için telefonun sahibinin Apple hesabını ve şifresini girin. Bilgiler yalnızca Apple'ın aktivasyon sunucusuna gönderilir, hiçbir yere kaydedilmez.", color = c.mut, fontSize = 13.sp)
+                istek.hata?.let { Text(it, color = c.out, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+                istek.alanlar.forEach { a ->
+                    OutlinedTextField(degerler[a.anahtar].orEmpty(), { degerler[a.anahtar] = it }, Modifier.fillMaxWidth(), singleLine = true,
+                        label = { Text(Kurulum.etiketTr(a)) },
+                        visualTransformation = if (a.gizli && !goster) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None)
+                }
+                if (istek.alanlar.any { it.gizli }) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(goster, { goster = it }); Text("Şifreyi göster", fontSize = 13.sp)
+                }
+                Text("Sahibi yanınızda değilse: sahibi icloud.com/find adresinden bu cihazı hesabından kaldırırsa, telefon bilgi girmeden aktive olur.", color = c.mut, fontSize = 12.sp)
+            }
+        },
+        confirmButton = { TextButton({ istek.cevap.complete(istek.alanlar.associate { it.anahtar to degerler[it.anahtar].orEmpty() }) }, enabled = dolu) { Text("Kilidi aç ve aktive et") } },
+        dismissButton = { TextButton({ istek.cevap.complete(null) }) { Text("Vazgeç") } })
 }

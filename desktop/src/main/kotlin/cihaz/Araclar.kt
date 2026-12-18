@@ -26,8 +26,8 @@ object Araclar {
     class Sonuc(val kod: Int, val cikti: String, val hata: String) { val ok get() = kod == 0 }
 
     /** Komutu çalıştırır, çıktısını döner (zaman aşımında süreç kapatılır) */
-    fun run(name: String, vararg args: String, timeoutSec: Long = 30): Sonuc = runCatching {
-        val p = ProcessBuilder(listOf(path(name)) + args).apply { dir?.let { directory(it) } }.start()
+    fun run(name: String, vararg args: String, timeoutSec: Long = 30, env: Map<String, String> = emptyMap()): Sonuc = runCatching {
+        val p = ProcessBuilder(listOf(path(name)) + args).apply { dir?.let { directory(it) }; environment().putAll(env) }.start()
         runCatching { p.outputStream.close() }   // araç bir şey sorarsa beklemesin
         val out = StringBuilder(); val err = StringBuilder()
         val t1 = Thread { p.inputStream.bufferedReader().forEachLine { out.appendLine(it) } }.apply { isDaemon = true; start() }

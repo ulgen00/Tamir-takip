@@ -51,5 +51,13 @@ class YazilimEkranTest {
         ImageIO.write(onAllNodes(isRoot()).onLast().captureToImage().toAwtImage(), "png", File("build/ekranlar", "bildirim.png"))
         onNodeWithText("Tamam").performClick(); waitForIdle()
         org.junit.Assert.assertNull(Bildirim.acik)
+        // Aktivasyon Kilidi: Apple hesabı formu
+        val istek = IcloudIstek(listOf(Kurulum.Alan("login", "Apple ID", false), Kurulum.Alan("password", "Password", true)), null, kotlinx.coroutines.CompletableDeferred())
+        st.icloud = istek; waitForIdle()
+        onNodeWithText("Aktivasyon Kilidi (iCloud)").assertExists()
+        ImageIO.write(onAllNodes(isRoot()).onLast().captureToImage().toAwtImage(), "png", File("build/ekranlar", "icloud.png"))
+        onAllNodes(hasSetTextAction())[0].performTextInput("sahip@icloud.com"); onAllNodes(hasSetTextAction())[1].performTextInput("gizli")
+        onNodeWithText("Kilidi aç ve aktive et").performClick(); waitForIdle()
+        org.junit.Assert.assertEquals(mapOf("login" to "sahip@icloud.com", "password" to "gizli"), istek.cevap.getCompleted())
     }
 }

@@ -77,6 +77,18 @@ done_ libxml2 || { mkdir -p src/libxml2/b && cd src/libxml2/b
     -DLIBXML2_WITH_ICONV=OFF -DLIBXML2_WITH_LZMA=OFF -DLIBXML2_WITH_ZLIB=OFF -DLIBXML2_WITH_PYTHON=OFF -DLIBXML2_WITH_TESTS=OFF -DLIBXML2_WITH_PROGRAMS=OFF \
     -DLIBXML2_WITH_HTTP=OFF -DLIBXML2_WITH_FTP=OFF -DLIBXML2_WITH_MODULES=OFF -DLIBXML2_WITH_THREADS=ON >/dev/null
   make -j$J >/dev/null; make install >/dev/null; cd $W; ok libxml2; }
+get libideviceactivation libimobiledevice/libideviceactivation
+# iCloud (Aktivasyon Kilidi) formu: program alanları (Apple hesabı, şifre) kullanıcıya sorar ve ortam değişkeniyle geri verir.
+#  - sunucunun istediği her alan "CIHAZIO_ALAN<TAB>anahtar<TAB>etiket<TAB>gizli" satırıyla bildirilir
+#  - CIHAZIO_ALAN_<anahtar> ortam değişkeni varsa alan onunla doldurulur; form ikinci kez gelirse (yanlış bilgi) CIHAZIO_YANLIS yazılır
+F=src/libideviceactivation/tools/ideviceactivation.c
+if ! grep -q CIHAZIO_ALAN $F; then
+  perl -0pi -e 's/(\nstatic void print_usage)/\nstatic int cihazio_doldu = 0, cihazio_tekrar = 0;\n$1/' $F
+  perl -0pi -e 's/\t+fprintf\(stderr, "Server requires input for \x27%s\x27 but we\x27re not running interactively\.\\n", field_label \? field_label : field_key\);\n\t+strcpy\(input, ""\);\n\t+interactive_count\+\+;\n/\t\t\t\t\t\t\t\t\t{ int cz_secure = idevice_activation_response_field_secure_input(response, field_key);\n\t\t\t\t\t\t\t\t\tfprintf(stderr, "CIHAZIO_ALAN\\t%s\\t%s\\t%d\\n", field_key, field_label ? field_label : field_key, cz_secure);\n\t\t\t\t\t\t\t\t\tchar cz_env[300]; snprintf(cz_env, sizeof cz_env, "CIHAZIO_ALAN_%s", field_key);\n\t\t\t\t\t\t\t\t\tconst char *cz_v = getenv(cz_env);\n\t\t\t\t\t\t\t\t\tif (cz_v \&\& !cihazio_tekrar) { strncpy(input, cz_v, 1023); input[1023] = 0; cihazio_doldu = 1; }\n\t\t\t\t\t\t\t\t\telse { if (cz_v) fprintf(stderr, "CIHAZIO_YANLIS\\n");\n\t\t\t\t\t\t\t\t\t\tfprintf(stderr, "Server requires input for \x27%s\x27 but we\x27re not running interactively.\\n", field_label ? field_label : field_key);\n\t\t\t\t\t\t\t\t\t\tstrcpy(input, ""); interactive_count++; } }\n/' $F
+  perl -0pi -e 's/(\t+\} while\(field_key\);\n)/$1\t\t\t\t\tif (cihazio_doldu) cihazio_tekrar = 1;\n/' $F
+  grep -q "CIHAZIO_ALAN_%s" $F && grep -q "if (cihazio_doldu) cihazio_tekrar = 1;" $F && grep -q "static int cihazio_doldu" $F || { echo "ideviceactivation yaması uygulanamadı"; exit 1; }
+  rm -f $P/.ok-libideviceactivation
+fi
 CFLAGS="$CFLAGS -DLIBXML_STATIC -DCURL_STATICLIB" lib libideviceactivation libimobiledevice/libideviceactivation
 # Kurulum ekranlarını atlama aracı (Apple Configurator'ın da kullandığı MCInstall servisi)
 $H-gcc -O2 -static -I$P/include "$D/cihazio-kurulum.c" -o $P/bin/cihazio-kurulum.exe -L$P/lib \
