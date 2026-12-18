@@ -63,7 +63,8 @@ object Kurulum {
     enum class Sonuc { TAMAM, ZATEN, KILITLI, HATA }
     /** Apple'ın aktivasyon formundaki alan (Aktivasyon Kilidi: Apple hesabı ve şifre) */
     data class Alan(val anahtar: String, val etiket: String, val gizli: Boolean)
-    class Cevap(val sonuc: Sonuc, val mesaj: String, val alanlar: List<Alan> = emptyList(), val yanlis: Boolean = false)
+    /** bekle: telefon henüz hazır değil (lockdownd yok); daha uzun aralıkla tekrar denenmeli */
+    class Cevap(val sonuc: Sonuc, val mesaj: String, val alanlar: List<Alan> = emptyList(), val yanlis: Boolean = false, val bekle: Boolean = false)
 
     /** Etiketlerin Türkçesi (Apple İngilizce gönderir) */
     fun etiketTr(a: Alan) = when {
@@ -103,7 +104,7 @@ object Kurulum {
             t.contains("Failed to send request", true) || t.contains("drmHandshake", true) -> Cevap(Sonuc.HATA, "Apple'ın aktivasyon sunucusuna bağlanılamadı. İnternet bağlantısını kontrol edin.")
             sunucu() != null -> Cevap(Sonuc.HATA, "Apple aktivasyon sunucusu reddetti: ${sunucu()}")
             t.contains("No device found", true) || t.contains("not found", true) -> Cevap(Sonuc.HATA, "Telefon bulunamadı; kabloyu kontrol edin")
-            t.contains("lockdownd", true) -> Cevap(Sonuc.HATA, "Telefonla bağlantı kurulamadı (telefon henüz açılıyor olabilir)")
+            t.contains("lockdownd", true) || t.contains("Could not connect", true) -> Cevap(Sonuc.HATA, "Telefonla bağlantı kurulamadı (telefon henüz hazır değil)", bekle = true)
             else -> Cevap(Sonuc.HATA, "Aktive edilemedi: " + t.trim().lines().lastOrNull { it.isNotBlank() }.orEmpty().take(200))
         }
     }

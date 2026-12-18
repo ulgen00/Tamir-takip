@@ -35,6 +35,8 @@ import java.util.Date
 class IcloudIstek(val alanlar: List<Kurulum.Alan>, val hata: String?, val cevap: kotlinx.coroutines.CompletableDeferred<Map<String, String>?>)
 
 class YazilimDurum {
+    // Kendi yaşam döngüsü olan scope: kullanıcı bölümler arasında geçince (ekran yeniden çizilince) işlem yarıda kesilmez
+    private val isScope = kotlinx.coroutines.CoroutineScope(Dispatchers.Main + kotlinx.coroutines.SupervisorJob())
     var icloud by mutableStateOf<IcloudIstek?>(null)
     var kod by mutableStateOf("")
     var surumler by mutableStateOf<List<Yazilim.Surum>>(emptyList())
@@ -76,13 +78,19 @@ class YazilimDurum {
             else {
                 ekle("Telefon Apple'ın sunucusundan aktive ediliyor", Ceviri.Tur.ADIM)
                 var c = withContext(Dispatchers.IO) { Kurulum.aktive(udid) }
-                // Telefon yeni açıldıysa ilk deneme başarısız olabilir: iki kez daha denenir
+                // Telefon henüz hazır değilse (lockdownd yok) daha uzun ve daha çok denenir; diğer hatalarda 2 kez
                 var deneme = 1
-                while (c.sonuc == Kurulum.Sonuc.HATA && deneme < 3 && !iptal) {
-                    ekle(c.mesaj + " · tekrar deneniyor", Ceviri.Tur.UYARI)
-                    withContext(Dispatchers.IO) { Thread.sleep(15_000) }
+                while (c.sonuc == Kurulum.Sonuc.HATA && !iptal && (if (c.bekle) deneme < 10 else deneme < 3)) {
+                    if (c.bekle && deneme == 1) ekle("Telefon kurulum ekranındayken bağlantı için birkaç ekran ilerletmek gerekebilir: dil ve ülkeyi seçip Wi-Fi'ye bağlanın, 'Etkinleştiriliyor' ekranına kadar gidin. Program beklemeye devam ediyor.", Ceviri.Tur.BILGI)
+                    ekle(c.mesaj + " · tekrar deneniyor (${deneme})", Ceviri.Tur.UYARI)
+                    adim = if (c.bekle) "Telefonun hazır olması bekleniyor" else "Aktivasyon tekrar deneniyor"
+                    withContext(Dispatchers.IO) { Thread.sleep(if (c.bekle) 10_000 else 15_000) }
+                    if (iptal) break
+                    // Telefon henüz "Güven" istemeden eşleşebiliyorsa eşleşmeyi dene (bağlantı için gerekebilir)
+                    if (c.bekle) withContext(Dispatchers.IO) { Araclar.run("idevicepair", "-u", udid, "pair", timeoutSec = 10) }
                     c = withContext(Dispatchers.IO) { Kurulum.aktive(udid) }; deneme++
                 }
+                if (c.bekle) ekle("Telefonla bağlantı kurulamadı. Telefonu 'Etkinleştiriliyor' / Wi-Fi ekranına getirip 'Şimdi aktive et'e tekrar basın.", Ceviri.Tur.HATA)
                 // Aktivasyon Kilidi: sahibinin Apple hesabı ve şifresi sorulur
                 var icloudDeneme = 0
                 while (c.sonuc == Kurulum.Sonuc.KILITLI && c.alanlar.isNotEmpty() && !iptal && icloudDeneme < 5) {
@@ -127,10 +135,11 @@ class YazilimDurum {
     fun kurulumBaslat(scope: CoroutineScope, d: Cihaz, aktiveEt: Boolean, atlaEt: Boolean) {
         calisiyor = true; iptal = false; sonuc = null; hedef = d; yA = 0.0; yB = 1.0; ilerleme = 0f; adimYuzde = null
         ekle(if (aktiveEt && atlaEt) "Aktivasyon ve kurulum atlama başladı: ${d.ad}" else if (aktiveEt) "Aktivasyon başladı: ${d.ad}" else "Kurulum ekranlarını atlama başladı: ${d.ad}", Ceviri.Tur.BILGI)
-        scope.launch {
+        isScope.launch {
             Yazilim.mesgul = true
             var ok = true
             try { ok = kurulumAdimlari(d.id, aktiveEt, atlaEt) }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (e: Exception) { ok = false; ekle(e.message ?: "Hata", Ceviri.Tur.HATA) }
             finally { Yazilim.mesgul = false }
             if (!iptal) bitti(ok, if (ok) "İşlem tamamlandı" else "İşlem tamamlanamadı", "${d.ad}: " + (satirlar.lastOrNull()?.second?.metin ?: ""))
@@ -148,7 +157,7 @@ class YazilimDurum {
         val iSon = if (sonrasi) 0.92 else 1.0
         yA = 0.0; yB = if (indirilecek) 0.30 else 0.0; ilerleme = 0f; adimYuzde = null
         ekle("İşlem başladı: ${d.ad} · " + if (sil) "Geri yükleme (her şey silinecek)" else "Güncelleme (veriler korunacak)", Ceviri.Tur.BILGI)
-        scope.launch {
+        isScope.launch {
             Yazilim.mesgul = true
             var sonrasiHata = false
             try {
@@ -198,6 +207,7 @@ class YazilimDurum {
                         if (!kurulumAdimlari(t.id, akt, atl)) sonrasiHata = true
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e
             } catch (e: Exception) {
                 sonuc = false to (e.message ?: "Hata"); ekle(sonuc!!.second, Ceviri.Tur.HATA)
             } finally {
@@ -293,7 +303,7 @@ fun YazilimSol(st: YazilimDurum, cihaz: Cihaz?, okuyucu: (Cihaz) -> Cihaz) {
         Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Button({ onay = false }, Modifier.fillMaxWidth(), enabled = !st.calisiyor && hazir && cihaz?.durum == Cihaz.Durum.HAZIR) { Text("Güncelle (veriler kalır)") }
             Button({ onay = true }, Modifier.fillMaxWidth(), enabled = !st.calisiyor && hazir, colors = ButtonDefaults.buttonColors(containerColor = c.out)) { Text("Geri yükle (her şey silinir)") }
-            if (st.calisiyor) OutlinedButton({ st.iptal = true; st.surec?.destroy(); st.icloud?.cevap?.complete(null); st.ekle("Kullanıcı işlemi durdurdu", Ceviri.Tur.UYARI) }, Modifier.fillMaxWidth()) { Text("Durdur") }
+            if (st.calisiyor) OutlinedButton({ if (!st.iptal) { st.iptal = true; st.surec?.destroy(); st.icloud?.cevap?.complete(null); st.ekle("Durduruluyor…", Ceviri.Tur.UYARI) } }, Modifier.fillMaxWidth(), enabled = !st.iptal) { Text("Durdur") }
         }
     }
     if ((cihaz != null && iphone) || st.calisiyor) KurulumKarti(st, cihaz)
