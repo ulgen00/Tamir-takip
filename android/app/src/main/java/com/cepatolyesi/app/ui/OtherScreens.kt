@@ -898,7 +898,7 @@ private fun OrphanCard(vm: AppViewModel, n: Int) {
     var ask by remember { mutableStateOf(false) }
     AppCard {
         Text("Silinmiş kayıtlardan kalan $n hareket", fontWeight = FontWeight.Bold)
-        Text("Daha önce silinen tamir ve telefon kayıtlarının kasa ve cari hesap hareketleri duruyor. Temizlenince kasa, cari hesap ve özetten çıkar.", style = mutStyle)
+        Text("Daha önce silinen tamir, telefon ve stok kayıtlarının kasa ve cari hesap hareketleri duruyor. Temizlenince kasa, cari hesap ve özetten çıkar.", style = mutStyle)
         OutlinedButton(onClick = { ask = true }, Modifier.padding(top = 6.dp)) { Text("Temizle", color = c.out) }
     }
     if (ask) AlertDialog(onDismissRequest = { ask = false },

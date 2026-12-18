@@ -115,7 +115,7 @@ fun StockScreen(vm: AppViewModel, padding: PaddingValues, onOpen: (String) -> Un
             }
         }
         if (pick.on) @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class) stickyHeader(key = "secim") {
-            SelectBar(pick, selectable, "kayıt", "Seçilen ürünler stoktan, telefonlar Alım-Satım'dan silinir. Telefonların kasa kayıtları da silinir; ürünlerinki kalır.") { ids ->
+            SelectBar(pick, selectable, "kayıt", "Seçilen ürünler stoktan, telefonlar Alım-Satım'dan silinir. Kasadaki alış ve satış kayıtları da silinir.") { ids ->
                 vm.store.deleteStocks(ids.filterNot { it.startsWith("tel:") })
                 vm.store.deletePhones(ids.filter { it.startsWith("tel:") }.map { it.removePrefix("tel:") })
             }
@@ -338,7 +338,7 @@ fun StockSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                     if (old != null && old.kind == STOCK_SALE && kind == STOCK_SALE && !selling && old.qty > 0 && vm.can(com.cepatolyesi.app.Perm.STOCK_SELL)) OutlinedButton(onClick = { selling = true }) { Text("Sat") }
                     if (old != null && vm.account?.isOwner == true && vm.multiBranch && old.qty > 0) OutlinedButton(onClick = { sending = true }) { Text("Mağazaya gönder") }
                     if (old != null && vm.can(com.cepatolyesi.app.Perm.STOCK_DELETE)) OutlinedButton(onClick = {
-                        ask = Triple("${old.name} stoktan silinsin mi? Kasa kayıtları silinmez.", { ask = null; st.deleteStock(old.id); onClose() }, { ask = null })
+                        ask = Triple("${old.name} stoktan silinsin mi? Kasadaki alış ve satış kayıtları da silinir.", { ask = null; st.deleteStock(old.id); onClose() }, { ask = null })
                     }) { Text("Sil", color = c.out) }
                 }
                 // Stok geçmişi: ne zaman eklendi, satıldı, hangi cihaza takıldı

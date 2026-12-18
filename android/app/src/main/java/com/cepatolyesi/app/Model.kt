@@ -27,7 +27,6 @@ const val CAT_PHONE_BUY = "Telefon alışı"
 const val CAT_ACC_SALE = "Aksesuar satışı"
 const val CAT_ACC_BUY = "Aksesuar alışı"
 const val CAT_PART = "Parça"
-private val STOCK_NOTE = Regex("^\\d+ × ")
 /** Stok kalemi türü: tamir parçası ya da satış ürünü (aksesuar vb.) */
 const val STOCK_PART = "parca"
 const val STOCK_SALE = "satis"
@@ -529,11 +528,9 @@ class Store(var file: File?) {
         tx.removeAll { it.rid == id }; cariLog.removeAll { it.rid == id }
         save()
     }
-    /** Silinmiş tamir/telefon kayıtlarından kalan kasa ve cari hareketleri (bu değişiklikten önce silinenler) */
+    /** Silinmiş tamir, telefon ve stok kayıtlarından kalan kasa ve cari hareketleri (bu değişiklikten önce silinenler) */
     private fun liveIds() = (repairs.map { it.id } + phones.map { it.id } + stock.map { it.id }).toHashSet()
-    // Yalnızca tamir ve telefon hareketleri; silinen stok ürününün alış-satış kayıtları kasada kalır ("Parça" alışı "3 × Ekran" biçiminde)
-    private fun repairOrPhoneTx(t: Tx) = t.cat in setOf("Tamir", CAT_SERVICE, CAT_PHONE_BUY, CAT_PHONE_SALE) || (t.cat == CAT_PART && !STOCK_NOTE.containsMatchIn(t.note))
-    fun orphanTx(): List<Tx> { val ids = liveIds(); return tx.filter { !it.rid.isNullOrEmpty() && it.rid !in ids && repairOrPhoneTx(it) } }
+    fun orphanTx(): List<Tx> { val ids = liveIds(); return tx.filter { !it.rid.isNullOrEmpty() && it.rid !in ids } }
     fun orphanCari(): List<CariMove> { val ids = liveIds(); return cariLog.filter { it.rid.isNotEmpty() && it.rid !in ids } }
     fun cleanOrphans() { val t = orphanTx().map { it.id }.toHashSet(); val m = orphanCari().map { it.id }.toHashSet()
         tx.removeAll { it.id in t }; cariLog.removeAll { it.id in m }; save() }
@@ -632,7 +629,8 @@ class Store(var file: File?) {
         if (unitPrice > 0) tx.add(Tx(uid(), "in", n * unitPrice, CAT_ACC_SALE, date, "$n × ${s.name}", s.id))
         save()
     }
-    fun deleteStock(id: String) { stock.removeAll { it.id == id }; stockLog.removeAll { it.stockId == id }; save() }
+    /** Ürün silinince geçmişi ve kasadaki alış-satış kayıtları da silinir */
+    fun deleteStock(id: String) { stock.removeAll { it.id == id }; stockLog.removeAll { it.stockId == id }; tx.removeAll { it.rid == id }; save() }
 
     /** Teslim: durumu "Teslim edildi" yapar; ücreti gelir, parça maliyetini gider olarak kasaya yazar. */
     /** credit: kalan tutar kasaya gelir yazılmaz, müşterinin cari hesabına borç yazılır (veresiye) */
