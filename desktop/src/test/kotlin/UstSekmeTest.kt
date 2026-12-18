@@ -30,6 +30,8 @@ class UstSekmeTest {
         onNodeWithText("Stok").performClick(); waitForIdle()
         onNodeWithText("Cihaz bağla").performClick(); waitForIdle()
         onNodeWithText("Telefon bulunamadı").assertExists()
+        onNodeWithText("Yazılım yükle").performClick(); waitForIdle()
+        ImageIO.write(onAllNodes(isRoot()).onLast().captureToImage().toAwtImage(), "png", File(File("build/ekranlar").apply { mkdirs() }, "cihaz-tam-ekran.png"))
         onNodeWithText("Tamir").performClick(); waitForIdle()
         ImageIO.write(onAllNodes(isRoot()).onLast().captureToImage().toAwtImage(), "png", File(File("build/ekranlar").apply { mkdirs() }, "ust-sekmeler.png"))
         TopTabs.on = false; DeviceHook.screen = null

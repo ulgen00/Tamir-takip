@@ -2,102 +2,223 @@ package com.cepatolyesi.app.cihaz
 
 /**
  * idevicerestore'un İngilizce çıktısını anlık Türkçe işlem satırlarına çevirir.
- * Yüzde satırları (ilerleme çubuğu) null döner; ekranda yalnızca çubuk güncellenir.
+ * Yüzde satırları (ilerleme çubuğu) null döner; ekranda yalnızca çubuk ve adım adı güncellenir.
  */
 object Ceviri {
     enum class Tur { BILGI, ADIM, BASARI, UYARI, HATA, AYRINTI }
     data class Satir(val metin: String, val tur: Tur)
 
-    private fun g(s: String, re: String) = Regex(re, RegexOption.IGNORE_CASE).find(s)?.groupValues?.getOrNull(1)?.trim()
-
-    /** restored'ın sayısal işlem kodları (idevicerestore "(NN)" olarak yazar) */
-    private val ISLEM = mapOf(
-        11 to "Depolama bölümleri oluşturuluyor", 12 to "Depolama birimi bekleniyor", 13 to "Sistem görüntüsü yazılıyor",
-        14 to "Yazılan sistem doğrulanıyor", 15 to "Dosya sistemi kontrol ediliyor", 16 to "Dosya sistemleri bağlanıyor",
-        17 to "Ön yükleyici yazılıyor", 18 to "Donanım yazılımı (firmware) yazılıyor", 19 to "Modem (baseband) yazılımı güncelleniyor",
-        20 to "Pil bilgisi alınıyor", 25 to "Sistem dosyaları değiştiriliyor", 26 to "Depolama boyutu ayarlanıyor",
-        27 to "Kurulum tamamlanıyor", 28 to "Depolama (NAND) bekleniyor", 29 to "Ön yükleyici dosyaları yazılıyor",
-        31 to "Dosya sistemi güncelleniyor", 35 to "Sistem bölümü hazırlanıyor", 36 to "Kullanıcı verileri taşınıyor",
-        46 to "Depolama verisi değiştiriliyor", 47 to "Pil yazılımı (gas gauge) güncelleniyor", 48 to "Güvenlik işlemcisi yazılımı yükleniyor",
-        49 to "Dokunmatik yazılımı güncelleniyor", 50 to "Güvenlik verileri hazırlanıyor", 51 to "Önyükleme verisi yazılıyor",
-        52 to "Güvenlik ayarları yazılıyor", 53 to "Kayıt verileri temizleniyor", 55 to "Donanım yazılımı belleğe yükleniyor",
-        58 to "Depolama yazılımı güncelleniyor", 59 to "Kişiselleştirilmiş veriler yazılıyor", 60 to "Sistem hazırlanıyor",
-        61 to "Ek parçalar güncelleniyor", 62 to "Kurulum sonrası kontroller yapılıyor",
+    /** Telefon içindeki parçaların (yazılım bileşenleri) Türkçe adları */
+    private val BILESEN = linkedMapOf(
+        "basebanddata" to "Modem (baseband) verisi", "baseband" to "Modem (baseband)", "firmwareupdater" to "Parça yazılımı güncelleyici",
+        "firmwareresponsepreflight" to "Parça yazılımı ön kontrol yanıtı", "firmwareresponse" to "Parça yazılımı yanıtı",
+        "yonkers" to "Yonkers (Face ID/Touch ID güvenlik parçası)", "savage" to "Savage (kamera güvenlik parçası)", "rose" to "Rose (U1 konum çipi)",
+        "veridian" to "Veridian (pil yönetimi)", "baobab" to "Baobab (ekran zamanlayıcı)", "se2" to "Güvenli çip (Apple Pay)", "se" to "Güvenli çip (Apple Pay)",
+        "usbportcontroller" to "USB/şarj denetleyicisi", "ace3binary" to "USB-C/şarj denetleyicisi yazılımı", "ace" to "USB-C/şarj denetleyicisi",
+        "stockholm" to "NFC çipi", "appletcon" to "Ekran denetleyicisi (TCON)", "tcon" to "Ekran denetleyicisi (TCON)", "vinyl" to "eSIM",
+        "fdr trust data" to "Fabrika kalibrasyon verisi (FDR)", "fdr" to "Fabrika kalibrasyon verisi (FDR)", "nordata" to "Ön yükleyici dosyaları (NOR)",
+        "buildidentitydict" to "Sürüm kimlik bilgisi", "buildidentity dict" to "Sürüm kimlik bilgisi", "receiptmanifest" to "Kurulum makbuzu",
+        "recoveryosrootticket" to "Kurtarma sistemi imzası", "recoveryos roottticket" to "Kurtarma sistemi imzası", "recoveryos rootticket" to "Kurtarma sistemi imzası",
+        "rootticket" to "Sistem imzası (RootTicket)", "apticket" to "Kurulum izni (APTicket)", "filesystem" to "Sistem dosyaları",
+        "restoreramdisk" to "Kurulum sistemi (RAM disk)", "ramdisk" to "Kurulum sistemi (RAM disk)", "kernelcache" to "Sistem çekirdeği",
+        "restorekernelcache" to "Kurulum çekirdeği", "devicetree" to "Donanım tanımları", "restoredevicetree" to "Donanım tanımları",
+        "ibss" to "Başlatıcı (iBSS)", "ibec" to "Başlatıcı (iBEC)", "llb" to "İlk başlatıcı (LLB)", "iboot" to "Başlatıcı (iBoot)",
+        "sep" to "Güvenlik işlemcisi (SEP)", "restoresep" to "Güvenlik işlemcisi (SEP)", "applelogo" to "Apple logosu", "batterycharging" to "Şarj görseli",
+        "systemimage" to "Sistem görüntüsü", "cryptex1" to "Sistem eklentisi (Cryptex)", "cryptex" to "Sistem eklentisi (Cryptex)",
+        "personalizeddata" to "Cihaza özel veriler", "ane" to "Yapay zekâ işlemcisi", "gfx" to "Grafik işlemci", "isp" to "Kamera işlemcisi",
+        "ftap" to "Dokunmatik yazılımı", "ftsp" to "Dokunmatik yazılımı", "rtp" to "Dokunmatik yazılımı", "multitouch" to "Dokunmatik yazılımı",
+        "aop" to "Sensör işlemcisi", "avefw" to "Görüntü işlemci yazılımı", "pmp" to "Güç yönetimi", "dcp" to "Ekran işlemcisi", "ans" to "Depolama denetleyicisi",
+        "audiocodec" to "Ses yongası", "wifi" to "Wi-Fi", "bluetooth" to "Bluetooth", "systoppatch" to "sistem yaması", "trustcache" to "Güvenilir dosya listesi",
     )
+    fun bilesen(raw: String): String {
+        val s = raw.trim().trimEnd('.', ':').trim()
+        if (s.isEmpty()) return s
+        // "Yonkers,SysTopPatch1" → ana parça · alt parça
+        val parts = s.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+        if (parts.size > 1) return parts.joinToString(" · ") { bilesen(it) }
+        val k = s.lowercase().replace(Regex("\\d+$"), "")
+        BILESEN[s.lowercase()]?.let { return it }
+        BILESEN[k]?.let { return it + (Regex("(\\d+)$").find(s)?.let { m -> " ${m.groupValues[1]}" } ?: "") }
+        return s
+    }
+
+    /** restored işlem adları ("Waiting for NAND (28)") */
+    private val ISLEM = mapOf(
+        "Booting the baseband" to "Modem başlatılıyor", "Certifying SEP" to "Güvenlik işlemcisi doğrulanıyor", "Certifying Savage" to "Kamera güvenlik parçası doğrulanıyor",
+        "Certifying Yonkers" to "Face ID/Touch ID güvenlik parçası doğrulanıyor", "Checking battery voltage" to "Pil voltajı kontrol ediliyor",
+        "Checking for inappropriate bootable partitions" to "Önyükleme bölümleri kontrol ediliyor", "Checking for uncollected logs" to "Bekleyen kayıtlar kontrol ediliyor",
+        "Clearing NVRAM" to "Ayar belleği (NVRAM) temizleniyor", "Clearing persistent boot-args" to "Önyükleme ayarları temizleniyor", "Closing modem tickets" to "Modem imzaları kapatılıyor",
+        "Collecting updater output" to "Güncelleyici çıktıları toplanıyor", "Creating Protected Volume" to "Korumalı bölüm oluşturuluyor", "Creating Recovery OS Volume" to "Kurtarma sistemi bölümü oluşturuluyor",
+        "Creating factory restore marker" to "Fabrika kurulum işareti yazılıyor", "Creating system key bag" to "Sistem anahtarlığı oluşturuluyor", "Executing iBEC to bootstrap update" to "Başlatıcı (iBEC) çalıştırılıyor",
+        "Finalizing NAND epoch update" to "Depolama güncellemesi tamamlanıyor", "Fixing up /var" to "Sistem klasörleri düzenleniyor", "Flashing firmware" to "Donanım yazılımı yazılıyor",
+        "Installing DeviceTree" to "Donanım tanımları yükleniyor", "Installing Recovery OS Files" to "Kurtarma sistemi dosyaları yükleniyor", "Installing Recovery OS Image" to "Kurtarma sistemi yükleniyor",
+        "Installing kernelcache" to "Sistem çekirdeği yükleniyor", "Installing root" to "Ana sistem yükleniyor", "Loading firmware data to flash" to "Donanım yazılımı belleğe yükleniyor",
+        "Migrating data" to "Veriler taşınıyor", "Modifying persistent boot-args" to "Önyükleme ayarları değiştiriliyor", "Pairing Stockholm" to "NFC çipi eşleştiriliyor",
+        "Preparing for baseband update" to "Modem güncellemesine hazırlanılıyor", "Rebooting device" to "Telefon yeniden başlatılıyor", "Removing activation record" to "Eski etkinleştirme kaydı siliniyor",
+        "Requesting EAN Data" to "EAN verisi isteniyor", "Requesting FUD data" to "Parça yazılımı verisi isteniyor", "Resizing Main Filesystem Partition" to "Ana bölüm boyutu ayarlanıyor",
+        "Resizing system partition" to "Sistem bölümü boyutu ayarlanıyor", "Sealing System Volume" to "Sistem bölümü mühürleniyor", "Sending Apple logo to device" to "Apple logosu telefona gönderiliyor",
+        "Setting boot stage" to "Önyükleme aşaması ayarlanıyor", "Setting date and time on device" to "Tarih ve saat ayarlanıyor", "Shutdown device" to "Telefon kapatılıyor",
+        "Submitting Provinfo" to "Hazırlık bilgisi gönderiliyor", "Turning on accessory power" to "Aksesuar gücü açılıyor", "Unmounting filesystems" to "Dosya sistemleri ayrılıyor",
+        "Updating AppleTCON" to "Ekran denetleyicisi güncelleniyor", "Updating IR MCU firmware" to "Kızılötesi sensör yazılımı güncelleniyor", "Updating NAND Firmware" to "Depolama yazılımı güncelleniyor",
+        "Updating Rose" to "U1 konum çipi güncelleniyor", "Updating SE Firmware" to "Güvenli çip (Apple Pay) yazılımı güncelleniyor", "Updating SWDHID" to "Dahili denetleyici güncelleniyor",
+        "Updating Savage" to "Kamera güvenlik parçası güncelleniyor", "Updating Stockholm" to "NFC çipi güncelleniyor", "Updating Veridian" to "Pil yönetimi yazılımı güncelleniyor",
+        "Updating baseband" to "Modem yazılımı güncelleniyor", "Updating gas gauge software" to "Pil göstergesi yazılımı güncelleniyor", "Waiting for NAND" to "Depolama (NAND) bekleniyor",
+        "Waiting for battery to charge" to "Pilin şarj olması bekleniyor", "Wiping storage device" to "Depolama tamamen siliniyor",
+        "Verifying restore" to "Kurulum doğrulanıyor", "Restoring image" to "Sistem görüntüsü yazılıyor", "Checking filesystems" to "Dosya sistemi kontrol ediliyor",
+        "Mounting filesystems" to "Dosya sistemleri bağlanıyor", "Partitioning NAND device" to "Depolama bölümleri oluşturuluyor", "Waiting for device" to "Depolama birimi bekleniyor",
+        "Creating Protective MBR" to "Bölüm tablosu oluşturuluyor", "Erasing storage device" to "Depolama siliniyor", "Unknown operation" to "Kurulum adımı sürüyor",
+    )
+
+    private val STATUS = mapOf(
+        "Restore Finished" to Satir("Kurulum başarıyla tamamlandı. Telefon yeniden başlıyor.", Tur.BASARI),
+        "Disk Failure" to Satir("HATA: Depolama (NAND) arızası bildirildi", Tur.HATA),
+        "Fail" to Satir("HATA: Telefon kurulumun başarısız olduğunu bildirdi", Tur.HATA),
+        "Failed to load SEP Firmware." to Satir("HATA: Güvenlik işlemcisi (SEP) yazılımı yüklenemedi", Tur.HATA),
+        "Failed to mount filesystems." to Satir("HATA: Dosya sistemleri bağlanamadı (depolama sorunu olabilir)", Tur.HATA),
+        "Failed to recover FDR data." to Satir("HATA: Fabrika kalibrasyon verisi (FDR) kurtarılamadı", Tur.HATA),
+        "Verification Error" to Satir("HATA: Kurulum doğrulaması başarısız", Tur.HATA),
+        "X-Gold Baseband Update Failed. Defective Unit?" to Satir("HATA: Modem güncellenemedi; modem bölümü arızalı olabilir", Tur.HATA),
+    )
+
+    private val MOD = mapOf("Normal" to "normal", "Recovery" to "kurtarma", "DFU" to "DFU", "Restore" to "kurulum", "Port DFU" to "DFU", "WTF" to "DFU")
+    private fun mod(s: String) = MOD[s.trim()] ?: s.trim()
+
+    private class K(val re: Regex, val f: (MatchResult) -> Satir?)
+    private fun k(p: String, f: (MatchResult) -> Satir?) = K(Regex(p, RegexOption.IGNORE_CASE), f)
+    private fun a(t: String) = Satir(t, Tur.ADIM)
+    private fun b(t: String) = Satir(t, Tur.BILGI)
+    private fun ok(t: String) = Satir(t, Tur.BASARI)
+    private fun h(t: String) = Satir(t, Tur.HATA)
+    private fun u(t: String) = Satir(t, Tur.UYARI)
+    private fun g(m: MatchResult, i: Int = 1) = m.groupValues[i].trim()
+
+    /** Sıra önemli: özel kalıplar genel olanlardan önce */
+    private val KURAL = listOf(
+        k("^idevicerestore\\s+(\\S+)") { b("Yükleme aracı başlatıldı (sürüm ${g(it)})") },
+        k("^Found device in (.+) mode") { ok("Telefon ${mod(g(it))} modda bulundu") },
+        k("^Device mode changed from (.+) to (.+)") { b("Telefonun modu değişti: ${mod(g(it))} → ${mod(g(it, 2))}") },
+        k("^ECID:\\s*(.+)") { b("Cihaz kimliği (ECID): ${g(it)}") },
+        k("^Identified device as ([^,]+),\\s*(\\S+)") { ok("Cihaz tanındı: ${IPhone.modelAdi(g(it, 2))} (${g(it, 2)}, kart ${g(it)})") },
+        k("^Device Product Version:\\s*(.+)") { b("Telefondaki iOS sürümü: ${g(it)}") },
+        k("^Device Product Build:\\s*(.+)") { b("Telefondaki yapı numarası: ${g(it)}") },
+        k("^IPSW Product Version:\\s*(.+)") { b("Yüklenecek iOS sürümü: ${g(it)}") },
+        k("^IPSW Product Build:\\s*(\\S+)") { b("Yüklenecek yapı numarası: ${g(it)}") },
+        k("^Device supports Image4:\\s*(\\S+)") { b("Cihaz yeni imza biçimini (Image4) " + if (g(it) == "true") "destekliyor" else "desteklemiyor") },
+        k("^Variant:.*Erase") { b("Kurulum türü: Temiz kurulum (her şey silinir)") },
+        k("^Variant:.*(Upgrade|Update)") { b("Kurulum türü: Güncelleme (veriler korunur)") },
+        k("^Variant:\\s*(.+)") { b("Kurulum türü: ${g(it)}") },
+        k("will erase all device data") { u("Bu işlem telefondaki tüm verileri silecek") },
+        k("without erasing user data") { b("Bu işlem verileri silmeden güncelleyecek") },
+        k("^Extracting BuildManifest") { a("Yazılım dosyasından sürüm bilgileri okunuyor") },
+        k("^Extracting Restore.plist") { a("Yazılım dosyasından kurulum ayarları okunuyor") },
+        k("^Extracting filesystem from IPSW") { a("Sistem dosyası (birkaç GB) yazılım dosyasından çıkarılıyor; birkaç dakika sürebilir") },
+        k("^Extracting (\\S+)") { a("Dosyadan çıkarılıyor: ${bilesen(g(it))}") },
+        k("^Checking IPSW for required components") { a("Yazılım dosyasında gerekli parçalar kontrol ediliyor") },
+        k("^All required components found") { ok("Gerekli bütün parçalar dosyada mevcut") },
+        k("^Getting ApNonce failed") { h("HATA: Telefondan imza anahtarı (ApNonce) alınamadı") },
+        k("^Getting SepNonce failed") { h("HATA: Güvenlik işlemcisinden imza anahtarı (SepNonce) alınamadı") },
+        k("^Getting ApNonce") { a("Telefondan tek kullanımlık imza anahtarı (ApNonce) alındı") },
+        k("^Getting SepNonce") { a("Güvenlik işlemcisinden imza anahtarı (SepNonce) alındı") },
+        k("^Unable to get nonce") { h("HATA: Telefondan imza anahtarı alınamadı") },
+        k("^Trying to fetch new SHSH blob") { a("Apple'ın sunucusundan (gs.apple.com) bu cihaza özel kurulum izni isteniyor") },
+        k("^Using cached SHSH") { b("Daha önce alınmış kurulum izni kullanılıyor") },
+        k("^Unable to send TSS request") { h("HATA: Apple'ın imza sunucusuna (gs.apple.com) istek gönderilemedi") },
+        k("^ERROR: Unable to send TSS request") { h("HATA: Apple'ın imza sunucusuna (gs.apple.com) istek gönderilemedi") },
+        k("Unable to get SHSH blobs") { h("HATA: Apple kurulum iznini vermedi ya da izin alınamadı") },
+        k("isn't eligible|not eligible|status=94") { h("HATA: Apple bu sürümü artık imzalamıyor (bu cihaza yüklenemez)") },
+        k("^Received SHSH blobs") { ok("Apple kurulum iznini verdi") },
+        k("^Received Baseband SHSH blobs") { ok("Modem için Apple kurulum izni alındı") },
+        k("^Received (.+?),?\\s*Ticket$") { ok("İmza alındı: ${bilesen(g(it))}") },
+        k("^Received (.+?) ticket") { ok("İmza alındı: ${bilesen(g(it))}") },
+        k("^Received (.+)") { ok("Alındı: ${bilesen(g(it))}") },
+        k("^Sending (.+?) TSS request") { a("Apple'dan imza isteniyor: ${bilesen(g(it))}") },
+        k("^Sending (.+?) for (.+?)\\.\\.\\.") { a("${bilesen(g(it, 2))} için ${bilesen(g(it))} gönderiliyor") },
+        k("^Sending filesystem now") { a("Sistem dosyaları telefona gönderiliyor (en uzun adım)") },
+        k("^Done sending filesystem") { ok("Sistem dosyaları gönderildi") },
+        k("^Filesystem validated") { ok("Sistem dosyaları doğrulandı") },
+        k("^Validating the filesystem") { a("Sistem dosyaları doğrulanıyor") },
+        k("^Sending APTicket") { a("Apple'ın kurulum izni (APTicket) telefona gönderiliyor") },
+        k("^Sending (.+?) (?:data )?now") { a("Gönderiliyor: ${bilesen(g(it).removeSuffix(" data"))}") },
+        k("^Sending (.+?) image list") { a("${bilesen(g(it))} dosya listesi gönderiliyor") },
+        k("^Sending iBoot additional firmware files") { a("Başlatıcıya ek parça yazılımları gönderiliyor") },
+        k("^Sending RecoveryOS version data") { a("Kurtarma sistemi sürüm bilgisi gönderiliyor") },
+        k("^Sending data \\((\\d+) bytes\\)") { a("Veri gönderiliyor (${g(it).toLong() / 1024} KB)") },
+        k("^Sending (\\S+?)(?: \\((\\d+) bytes\\))?\\.\\.\\.") { a("Telefona gönderiliyor: ${bilesen(g(it))}") },
+        k("^Sending (.+)") { a("Telefona gönderiliyor: ${bilesen(g(it))}") },
+        k("^Done sending (.+)") { ok("Gönderildi: ${bilesen(g(it).removeSuffix(" data").removeSuffix(" Data"))}") },
+        k("^About to send (.+?)\\.*$") { a("Gönderime hazırlanıyor: ${bilesen(g(it))}") },
+        k("^About to restore device") { a("Kurulum başlıyor") },
+        k("^Not sending (.+?)\\.\\.\\.") { b("Gönderilmiyor (gerekli değil): ${bilesen(g(it))}") },
+        k("^Connecting to (.+?) data port (\\d+)") { a("${bilesen(g(it))} için veri bağlantısı kuruluyor") },
+        k("^Connecting now") { a("Telefondaki kurulum servisine bağlanılıyor") },
+        k("^Connected to ASR") { ok("Sistem dosyası aktarım servisine bağlanıldı") },
+        k("^Connected to (\\S+), version (\\d+)") { ok("Telefondaki kurulum servisine bağlanıldı (sürüm ${g(it, 2)})") },
+        k("^connecting to DFU") { a("DFU moduna bağlanılıyor") },
+        k("^Updating Baseband in progress") { a("Modem yazılımı güncelleniyor") },
+        k("^Updating Baseband completed") { ok("Modem yazılımı güncellendi") },
+        k("^Wrote baseband updater output") { b("Modem güncelleme kaydı kaydedildi") },
+        k("^Entering recovery mode") { a("Telefon kurtarma moduna alınıyor (ekran kararıp kablo simgesi çıkacak)") },
+        k("^Waiting for device to enter restore mode") { a("Telefonun kurulum moduna geçmesi bekleniyor") },
+        k("^Device (\\S+) has successfully entered restore mode") { ok("Telefon kurulum moduna geçti") },
+        k("^Device is not responding, waiting for it to reappear") { u("Telefon yanıt vermiyor, yeniden bağlanması bekleniyor") },
+        k("^Device reappeared") { ok("Telefon yeniden bağlandı") },
+        k("^Rebooting restore mode device") { a("Telefon yeniden başlatılıyor") },
+        k("^Personalizing IMG[34] component (\\S+?)\\.*$") { a("Bu cihaza özel imzalanıyor: ${bilesen(g(it))}") },
+        k("^Not personalizing component (\\S+?)\\.*$") { b("İmzalanmıyor (gerekli değil): ${bilesen(g(it))}") },
+        k("^Found (\\S+) component '?([^']+)'?") { b("Parça bulundu: ${bilesen(g(it, 2))}") },
+        k("^Skipping missing optional component (.+)") { b("İsteğe bağlı parça yok, atlanıyor: ${bilesen(g(it))}") },
+        k("^Getting firmware manifest") { a("Parça yazılımı listesi okunuyor") },
+        k("^Hardware Information") { b("Donanım bilgileri alınıyor") },
+        k("^BoardID:\\s*(.+)") { b("Kart kimliği: ${g(it)}") },
+        k("^ChipID:\\s*(.+)") { b("İşlemci kimliği: ${g(it)}") },
+        k("^UniqueChipID:\\s*(.+)") { b("Benzersiz çip kimliği: ${g(it)}") },
+        k("^ProductionMode:\\s*(.+)") { b("Üretim modu: " + if (g(it) == "true") "evet (normal cihaz)" else "hayır") },
+        k("^IMEI:\\s*(.+)") { b("IMEI: ${g(it)}") },
+        k("^INFO: device serial number is (.+)") { b("Seri numarası: ${g(it)}") },
+        k("^Previous restore exit status:\\s*(.+)") { b("Önceki kurulumun sonucu: ${g(it)}") },
+        k("^Got status message") { b("Telefondan durum bilgisi geldi") },
+        k("^Status:\\s*(.+)") { STATUS[g(it)] ?: b("Telefon durumu: ${g(it)}") },
+        k("^RESTORE FAILED") { h("HATA: Kurulum başarısız oldu") },
+        k("^DONE$|^Restored\\s*$|Restore successful|^Restore Finished") { ok("Kurulum başarıyla tamamlandı. Telefon yeniden başlıyor.") },
+        k("^Checking if device requires stashbag") { a("Telefonun veri koruma anahtarı gerekip gerekmediği kontrol ediliyor") },
+        k("^Device (does not require|requires) stashbag") { b(if (g(it).startsWith("does")) "Veri koruma anahtarı gerekmiyor" else "Veri koruma anahtarı gerekiyor") },
+        k("^Committing stashbag|^Stashbag") { a("Veri koruma anahtarı kaydediliyor") },
+        k("^Device will (not )?use nonce slots") { b("İmza anahtarı yuvaları " + if (it.groupValues[1].isNotEmpty()) "kullanılmayacak" else "kullanılacak") },
+        k("^Starting FDR listener") { a("Fabrika kalibrasyon verisi (FDR) servisi başlatılıyor") },
+        k("^Starting Reverse Proxy") { a("Telefonun internete erişimi için aracı bağlantı başlatılıyor") },
+        k("^Checksum matches") { ok("Dosya bütünlüğü doğrulandı") },
+        k("^Checksum does not match") { h("HATA: Dosya bütünlüğü tutmuyor (yazılım dosyası bozuk olabilir)") },
+        k("^Verifying '(.+)'") { a("Doğrulanıyor: ${g(it)}") },
+        k("^Using cached filesystem") { b("Daha önce çıkarılmış sistem dosyası kullanılıyor") },
+        k("^Removing (.+)") { b("Geçici dosya siliniyor") },
+        k("^Panic log is available") { u("Telefonda panic kaydı oluştu") },
+        k("^\\*\\*\\* restored crashed") { h("HATA: Telefondaki kurulum servisi çöktü") },
+        k("^Could not resolve host") { h("HATA: İnternet adresi çözülemedi (internet bağlantısını kontrol edin)") },
+        k("SSL|schannel|certificate") { h("HATA: Güvenli bağlantı kurulamadı: ${it.value}") },
+        k("timed out|Timeout") { h("HATA: Bağlantı zaman aşımına uğradı") },
+        k("^Waiting for device") { a("Telefonun bağlanması bekleniyor") },
+        k("^Cleaning up") { b("Geçici dosyalar temizleniyor") },
+        k("^ERROR:\\s*(.+)") { h("HATA: ${g(it)}") },
+        k("^WARNING:\\s*(.+)") { u("Uyarı: ${g(it)}") },
+    )
+
+    /** "Yonkers,SysTopPatch1: 45.0%" gibi parça ilerleme satırı: o anki adımın adı */
+    fun ilerlemeAdi(line: String): String? {
+        val m = Regex("^(.+?):\\s*\\[?[=#\\- ]*\\]?\\s*\\d{1,3}(?:\\.\\d+)?%$").find(line.trim()) ?: return null
+        return "${bilesen(m.groupValues[1])} gönderiliyor"
+    }
 
     fun cevir(line: String): Satir? {
         val l = line.trim()
         if (l.isEmpty()) return null
-        // Yalnızca ilerleme çubuğu: [====      ]  45.5%
-        if (Regex("^\\[?[=#\\- ]*\\]?\\s*\\d{1,3}(\\.\\d+)?%$").matches(l)) return null
-        val b = Tur.BILGI; val a = Tur.ADIM; val ok = Tur.BASARI; val h = Tur.HATA; val u = Tur.UYARI
-        fun s(t: String, tur: Tur = a) = Satir(t, tur)
-        return when {
-            l.startsWith("idevicerestore", true) -> s("Yükleme aracı başlatıldı (" + l.substringAfter(' ').substringBefore(' ') + ")", b)
-            l.contains("Found device in Normal mode", true) -> s("Telefon normal modda bulundu", ok)
-            l.contains("Found device in Recovery mode", true) -> s("Telefon kurtarma modunda bulundu", ok)
-            l.contains("Found device in DFU mode", true) -> s("Telefon DFU modunda bulundu", ok)
-            l.contains("Found device in Restore mode", true) -> s("Telefon kurulum modunda bulundu", ok)
-            l.contains("Found device in Port DFU mode", true) -> s("Telefon DFU modunda bulundu", ok)
-            l.startsWith("ECID:", true) -> s("Cihaz kimliği (ECID): " + l.substringAfter(':').trim(), b)
-            l.contains("Identified device as", true) -> {
-                val kod = g(l, ",\\s*(\\S+)$").orEmpty()
-                s("Cihaz tanındı: ${IPhone.modelAdi(kod)} (${l.substringAfter("as").trim()})", ok)
-            }
-            l.contains("Device Product Version", true) -> s("Telefondaki iOS sürümü: " + l.substringAfter(':').trim(), b)
-            l.contains("Device Product Build", true) -> s("Telefondaki yapı numarası: " + l.substringAfter(':').trim(), b)
-            l.contains("Extracting BuildManifest", true) -> s("Yazılım dosyasından sürüm bilgileri okunuyor")
-            l.contains("IPSW Product Version", true) -> s("Yüklenecek iOS sürümü: " + l.substringAfter(':').trim(), b)
-            l.contains("IPSW Product Build", true) -> s("Yüklenecek yapı numarası: " + l.substringAfter(':').trim().substringBefore(' '), b)
-            l.contains("Device supports Image4", true) -> s("Cihaz yeni imza biçimini (Image4) " + if (l.contains("true", true)) "destekliyor" else "desteklemiyor", b)
-            l.contains("Variant:", true) && l.contains("Erase", true) -> s("Kurulum türü: Temiz kurulum (her şey silinir)", b)
-            l.contains("Variant:", true) && (l.contains("Upgrade", true) || l.contains("Update", true)) -> s("Kurulum türü: Güncelleme (veriler korunur)", b)
-            l.contains("will erase all device data", true) -> s("Bu işlem telefondaki tüm verileri silecek", u)
-            l.contains("without erasing", true) -> s("Bu işlem verileri silmeden güncelleyecek", b)
-            l.contains("Checking IPSW for required components", true) -> s("Yazılım dosyasında gerekli parçalar kontrol ediliyor")
-            l.contains("All required components found", true) -> s("Gerekli bütün parçalar dosyada mevcut", ok)
-            l.contains("Getting ApNonce", true) -> s("Telefondan tek kullanımlık imza anahtarı (ApNonce) alındı")
-            l.contains("Getting SepNonce", true) -> s("Güvenlik işlemcisinden imza anahtarı (SepNonce) alındı")
-            l.contains("Trying to fetch new SHSH blob", true) || l.contains("Requesting SHSH", true) -> s("Apple'ın sunucusundan (gs.apple.com) bu cihaza özel kurulum izni isteniyor")
-            l.contains("Unable to send TSS request", true) -> s("HATA: Apple'ın imza sunucusuna (gs.apple.com) istek gönderilemedi", h)
-            l.contains("Unable to get SHSH blobs", true) -> s("HATA: Apple kurulum iznini vermedi ya da izin alınamadı", h)
-            l.contains("isn't eligible", true) || l.contains("not eligible", true) || l.contains("status=94", true) -> s("HATA: Apple bu sürümü artık imzalamıyor (bu cihaza yüklenemez)", h)
-            l.contains("Received SHSH blobs", true) || l.contains("response successfully received", true) -> s("Apple kurulum iznini verdi", ok)
-            l.contains("Could not resolve host", true) -> s("HATA: İnternet adresi çözülemedi (internet bağlantısını kontrol edin)", h)
-            l.contains("SSL", false) && (l.contains("error", true) || l.contains("fail", true)) || l.contains("schannel", true) ->
-                s("HATA: Güvenli bağlantı kurulamadı: $l", h)
-            l.contains("timed out", true) || l.contains("Timeout", false) -> s("HATA: Bağlantı zaman aşımına uğradı: $l", h)
-            l.contains("Entering recovery mode", true) -> s("Telefon kurtarma moduna alınıyor (ekran kararıp kablo simgesi çıkacak)")
-            l.contains("Waiting for device to enter", true) || l.contains("Waiting for device to reconnect", true) || l.contains("waiting for device", true) ->
-                s("Telefonun yeniden bağlanması bekleniyor")
-            l.contains("Device entered recovery mode", true) || l.contains("entered Recovery Mode", true) -> s("Telefon kurtarma moduna geçti", ok)
-            l.contains("has successfully entered restore mode", true) -> s("Telefon kurulum moduna geçti", ok)
-            l.contains("Extracting", true) && l.contains("filesystem", true) -> s("Sistem dosyası (birkaç GB) yazılım dosyasından çıkarılıyor; bu birkaç dakika sürebilir")
-            l.contains("Extracting", true) -> s("Dosyadan çıkarılıyor: " + l.substringAfter("Extracting").trim().trimEnd('.'))
-            l.contains("Personalizing", true) -> s("Bu cihaza özel imzalanıyor: " + (g(l, "component\\s+(\\S+)") ?: l.substringAfter("Personalizing").trim().trimEnd('.')))
-            l.contains("Sending iBSS", true) || l.contains("Sending iBEC", true) -> s("Başlatıcı yazılım (${if (l.contains("iBSS")) "iBSS" else "iBEC"}) telefona gönderiliyor")
-            l.contains("Sending APTicket", true) -> s("Apple'ın kurulum izni (APTicket) telefona gönderiliyor")
-            l.contains("RestoreRamDisk", true) || l.contains("ramdisk", true) && l.contains("Send", true) -> s("Kurulum sistemi (RAM disk) telefona gönderiliyor")
-            l.contains("DeviceTree", true) -> s("Donanım tanımları (DeviceTree) gönderiliyor")
-            l.contains("KernelCache", true) -> s("Sistem çekirdeği (kernel) gönderiliyor")
-            l.contains("Sending filesystem", true) || l.contains("Uploading filesystem", true) -> s("Sistem dosyaları telefona gönderiliyor (en uzun adım)")
-            l.contains("About to restore device", true) -> s("Kurulum başlıyor")
-            l.contains("Connecting now", true) -> s("Telefondaki kurulum servisine bağlanılıyor")
-            l.contains("Connected to com.apple.mobile.restored", true) -> s("Telefondaki kurulum servisine bağlanıldı", ok)
-            l.contains("Hardware Information", true) -> s("Donanım bilgileri alınıyor", b)
-            l.contains("Previous restore exit status", true) -> s("Önceki kurulumun sonucu: " + l.substringAfter(':').trim(), b)
-            l.contains("Sending NORData", true) || l.contains("NOR data", true) -> s("Donanım yazılımları (NOR) telefona gönderiliyor")
-            l.contains("baseband", true) && l.contains("Sending", true) -> s("Modem (baseband) yazılımı gönderiliyor")
-            l.contains("Sending", true) && l.contains("firmware", true) -> s("Parça yazılımı gönderiliyor: " + l.substringAfter("Sending").trim().trimEnd('.'))
-            l.contains("Restore Finished", true) || l == "DONE" || l.contains("Restore successful", true) -> s("Kurulum başarıyla tamamlandı. Telefon yeniden başlıyor.", ok)
-            l.contains("Cleaning up", true) -> s("Geçici dosyalar temizleniyor", b)
-            Regex("\\((\\d{1,3})\\)\\s*$").find(l) != null -> {
-                val n = Regex("\\((\\d{1,3})\\)\\s*$").find(l)!!.groupValues[1].toInt()
-                s(ISLEM[n] ?: (l.substringBefore('(').trim() + " ($n)"))
-            }
-            l.startsWith("ERROR", true) -> s("HATA: " + l.substringAfter(':').trim(), h)
-            l.startsWith("WARNING", true) -> s("Uyarı: " + l.substringAfter(':').trim(), u)
-            else -> s(l, Tur.AYRINTI)
+        // Yalnızca ilerleme: "[====    ]  45.5%" ya da "Yonkers,SysTopPatch1: 45.0%"
+        if (Regex("^\\[?[=#\\- ]*\\]?\\s*\\d{1,3}(\\.\\d+)?%$").matches(l) || ilerlemeAdi(l) != null) return null
+        // restored işlemi: "Updating gas gauge software (47)"
+        Regex("^(.+?)\\s*\\((\\d{1,3})\\)$").find(l)?.let { m ->
+            val ad = m.groupValues[1].trim()
+            ISLEM[ad]?.let { return a(if (ad == "Unknown operation") "$it (işlem ${m.groupValues[2]})" else it) }
         }
+        for (r in KURAL) r.re.find(l)?.let { m -> r.f(m)?.let { return it } }
+        return Satir(l, Tur.AYRINTI)
     }
 }

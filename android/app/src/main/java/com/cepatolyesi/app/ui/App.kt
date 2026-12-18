@@ -251,7 +251,7 @@ fun AppRoot(vm: AppViewModel, dark: Boolean) {
         val list = tab in setOf(Tab.REPAIRS, Tab.PHONES, Tab.CUSTOMERS, Tab.STOCK, Tab.CARI)
         val cols = if (list) (w.value / 380).toInt().coerceIn(1, 4) else 1
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            Box(Modifier.widthIn(max = if (list) 1600.dp else 920.dp).fillMaxSize()) {
+            Box(Modifier.widthIn(max = if (tab == Tab.DEVICE) androidx.compose.ui.unit.Dp.Infinity else if (list) 1600.dp else 920.dp).fillMaxSize()) {
                 androidx.compose.runtime.CompositionLocalProvider(LocalGridCols provides cols) {
                     AnimatedContent(tab, label = "sekme", transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(100)) }) { t ->
                         screen(t, androidx.compose.foundation.layout.PaddingValues(top = 10.dp, bottom = 0.dp))

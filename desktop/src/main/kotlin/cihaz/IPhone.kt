@@ -22,9 +22,18 @@ object IPhone {
     fun liste(): List<Cihaz> {
         val out = mutableListOf<Cihaz>()
         Araclar.run("idevice_id", "-l", timeoutSec = 8).cikti.lines().map { it.trim() }.filter { it.length >= 20 }.distinct()
-            .forEach { out += Cihaz(Cihaz.Tur.IPHONE, it, marka = "Apple") }
+            .forEach { u -> val k = kodu(u); out += Cihaz(Cihaz.Tur.IPHONE, u, marka = "Apple", model = if (k.isBlank()) "" else modelAdi(k), kod = k) }
         kurtarmaModu()?.let { out += it }
         return out
+    }
+
+    /** UDID → model kodu (bir kez okunur; güven onayı verilmemişse boş kalır, sonra tekrar denenir) */
+    private val kodlar = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private fun kodu(udid: String): String = kodlar[udid] ?: run {
+        val r = Araclar.run("ideviceinfo", "-u", udid, "-k", "ProductType", timeoutSec = 6)
+        val k = r.cikti.trim().takeIf { r.ok && it.startsWith("iPhone") }.orEmpty()
+        if (k.isNotBlank()) kodlar[udid] = k
+        k
     }
 
     /** irecovery -q: kurtarma ya da DFU modunda bekleyen cihaz */

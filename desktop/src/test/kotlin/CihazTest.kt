@@ -77,9 +77,18 @@ class CihazTest {
         assertEquals(Ceviri.Tur.HATA, t[7]!!.tur)
         assertNull(t[9])
         assertEquals("Depolama (NAND) bekleniyor", t[10]!!.metin)
-        assertEquals("Pil yazılımı (gas gauge) güncelleniyor", t[11]!!.metin)
+        assertEquals("Pil göstergesi yazılımı güncelleniyor", t[11]!!.metin)
         assertEquals(Ceviri.Tur.BASARI, t[12]!!.tur)
         assertEquals(Ceviri.Tur.AYRINTI, Ceviri.cevir("some unknown output")!!.tur)
+        // Telefondaki ekran görüntüsünde İngilizce kalan satırlar
+        val eski = listOf("Done sending Yonkers,SysTopPatch1", "Sending Yonkers TSS request...", "Received Yonkers ticket", "Sending FirmwareResponse data now...",
+            "Done sending FirmwareUpdater data", "Unknown operation (85)", "Updating Baseband in progress...", "About to send BasebandData...", "Connecting to BasebandData data port 49165",
+            "Sending filesystem now...", "Checking for uncollected logs (82)", "Status: Restore Finished", "Device 00008120-001 has successfully entered restore mode")
+        eski.forEach { l -> val t = Ceviri.cevir(l)!!; assertTrue("$l → ${t.metin}", t.tur != Ceviri.Tur.AYRINTI)
+            assertFalse("$l → ${t.metin}", Regex("\\b(Done|Sending|Received|Unknown|Updating|About|Connecting|data|now)\\b").containsMatchIn(t.metin)) }
+        assertNull(Ceviri.cevir("Yonkers,SysTopPatch1: 45.0%"))
+        assertTrue(Ceviri.ilerlemeAdi("Yonkers,SysTopPatch1: 45.0%")!!.startsWith("Yonkers"))
+        assertEquals("Kurulum adımı sürüyor (işlem 85)", Ceviri.cevir("Unknown operation (85)")!!.metin)
     }
 
     @Test fun yazilim() {

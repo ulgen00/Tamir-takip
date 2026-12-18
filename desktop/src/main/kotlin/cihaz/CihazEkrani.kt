@@ -58,7 +58,7 @@ fun CihazEkrani(
         }
     }
     val cihaz = cihazlar.firstOrNull { it.id == secili }
-    Column(Modifier.fillMaxSize().background(c.bg).padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().background(c.bg).padding(padding).padding(horizontal = 4.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Cihaz bağla", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
             listOf("Bilgi ve test", "Panic analizi", "Yazılım yükle").forEachIndexed { i, t ->
@@ -68,7 +68,7 @@ fun CihazEkrani(
         if (eksik.isNotEmpty()) AppCard { Text("Bazı araçlar bulunamadı (${eksik.joinToString()}). Programı Windows paketinden kurduysanız \"araclar\" klasörü silinmiş olabilir.", color = c.out) }
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             // Sol: bağlı cihazlar (Yazılım yükle bölümünde altında sürüm seçimi ve düğmeler)
-            Column(Modifier.width(if (bolum == 2) 430.dp else 280.dp).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.width(if (bolum == 2) 400.dp else 280.dp).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Bağlı cihazlar", color = c.mut, fontSize = 13.sp)
                 if (cihazlar.isEmpty()) AppCard {
                     Text("Telefon bulunamadı", fontWeight = FontWeight.SemiBold)

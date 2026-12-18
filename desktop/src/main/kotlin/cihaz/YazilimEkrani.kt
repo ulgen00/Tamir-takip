@@ -68,7 +68,9 @@ class YazilimDurum {
                 val p = Yazilim.yukle(f, sil, if (normal) d.id else null, if (!normal) d.id.removePrefix("ecid:").takeIf { it.isNotBlank() } else null) { line ->
                     synchronized(ham) { ham += line; if (ham.size > 3000) ham.subList(0, 500).clear() }
                     Yazilim.adimCoz(line)?.yuzde?.let { ilerleme = (it / 100).toFloat() }
-                    Ceviri.cevir(line)?.let { t ->
+                    Ceviri.ilerlemeAdi(line)?.let { adim = it }
+                    // Çevrilemeyen satırlar Türkçe kayda girmez (ham kayıtta durur)
+                    Ceviri.cevir(line)?.takeIf { it.tur != Ceviri.Tur.AYRINTI }?.let { t ->
                         // Aynı satır art arda gelirse tekrar yazılmaz
                         if (satirlar.lastOrNull()?.second?.metin != t.metin) ekle(t.metin, t.tur)
                         if (t.tur == Ceviri.Tur.ADIM || t.tur == Ceviri.Tur.BASARI) { adim = t.metin; if (!line.contains('%')) ilerleme = null }
@@ -112,7 +114,8 @@ fun YazilimSol(st: YazilimDurum, cihaz: Cihaz?, okuyucu: (Cihaz) -> Cihaz) {
     Spacer(Modifier.height(4.dp))
     if (!iphone && !st.calisiyor) { AppCard { Text("Yazılım yükleme yalnızca iPhone için. Telefonu kabloyla bağlayın; açılmıyorsa kurtarma ya da DFU moduna alın.", color = c.mut, fontSize = 13.sp); TextButton({ dfu = !dfu }) { Text("DFU moduna nasıl alınır?") } } }
     if (cihaz != null && iphone) AppCard {
-        Text(cihaz.ad + if (st.kod.isNotBlank() && cihaz.ad != st.kod) "  (${st.kod})" else "", fontWeight = FontWeight.SemiBold)
+        val ad = if (cihaz.model.isBlank() && st.kod.isNotBlank()) IPhone.modelAdi(st.kod) else cihaz.ad
+        Text(ad + if (st.kod.isNotBlank() && ad != st.kod) "  (${st.kod})" else "", fontWeight = FontWeight.SemiBold)
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (cihaz.durum == Cihaz.Durum.HAZIR) OutlinedButton({ scope.launch { val r = withContext(Dispatchers.IO) { IPhone.kurtarmayaAl(cihaz.id) }; mesaj = if (r.ok) "Kurtarma moduna alındı." else "Kurtarma moduna alınamadı: " + (r.hata + r.cikti).trim().take(150) } }, enabled = !st.calisiyor) { Text("Kurtarma moduna al") }
             if (cihaz.durum == Cihaz.Durum.KURTARMA) OutlinedButton({ scope.launch { val r = withContext(Dispatchers.IO) { IPhone.kurtarmadanCik() }; mesaj = if (r.ok) "Normal açılış başlatıldı." else "Çıkılamadı: " + (r.hata + r.cikti).trim().take(150) } }, enabled = !st.calisiyor) { Text("Kurtarmadan çık") }
