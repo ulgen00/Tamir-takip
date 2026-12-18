@@ -119,7 +119,7 @@ fun RepairsScreen(vm: AppViewModel, padding: PaddingValues, onOpen: (String?) ->
             }
         }
         if (pick.on) @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class) stickyHeader(key = "secim") {
-            SelectBar(pick, list.map { it.id }, "cihaz kaydı", "Takılı parçalar stoğa döner.") { st.deleteRepairs(it) }
+            SelectBar(pick, list.map { it.id }, "cihaz kaydı", "Takılı parçalar stoğa döner; kasa ve cari hesaptaki kayıtları da silinir.") { st.deleteRepairs(it) }
         }
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -503,7 +503,7 @@ fun RepairSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                     }
                 }
                 if (old != null && vm.can(com.cepatolyesi.app.Perm.REPAIR_DELETE)) OutlinedButton(onClick = {
-                    ask = Triple("Bu cihaz kaydı silinsin mi?", { ask = null; st.deleteRepair(old.id); onClose() }, { ask = null })
+                    ask = Triple("Bu cihaz kaydı silinsin mi? Kasadaki gelir-giderleri ve cari hesaba yazılan borcu da silinir.", { ask = null; st.deleteRepair(old.id); onClose() }, { ask = null })
                 }) { Text("Sil", color = LocalColors.current.out) }
             }
             Spacer(Modifier.height(8.dp))

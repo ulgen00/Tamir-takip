@@ -51,6 +51,7 @@ import com.cepatolyesi.app.ST_DELIVERED
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -126,6 +127,8 @@ fun CashScreen(vm: AppViewModel, padding: PaddingValues, onOpen: (String?) -> Un
     val exp = list.filter { it.type == "out" }.sumOf { it.amt }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = pad(padding, 96), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item { Text("Kasa", style = MaterialTheme.typography.titleLarge) }
+        val orphans = vm.store.orphanTx().size + vm.store.orphanCari().size
+        if (orphans > 0 && vm.can(com.cepatolyesi.app.Perm.CASH_EDIT)) item { OrphanCard(vm, orphans) }
         item { MonthBar(vm.month) { vm.month = it } }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -886,4 +889,21 @@ private fun TopList(title: String, values: List<String>, unit: String = "kez", g
             }
         }
     }
+}
+
+/** Daha önce silinmiş tamir/telefon kayıtlarından kasada ve cari hesapta kalan hareketler: onayla temizlenir */
+@Composable
+private fun OrphanCard(vm: AppViewModel, n: Int) {
+    val c = LocalColors.current
+    var ask by remember { mutableStateOf(false) }
+    AppCard {
+        Text("Silinmiş kayıtlardan kalan $n hareket", fontWeight = FontWeight.Bold)
+        Text("Daha önce silinen tamir ve telefon kayıtlarının kasa ve cari hesap hareketleri duruyor. Temizlenince kasa, cari hesap ve özetten çıkar.", style = mutStyle)
+        OutlinedButton(onClick = { ask = true }, Modifier.padding(top = 6.dp)) { Text("Temizle", color = c.out) }
+    }
+    if (ask) AlertDialog(onDismissRequest = { ask = false },
+        title = { Text("$n hareket silinsin mi?") },
+        text = { Text("Silinmiş kayıtlara ait kasa ve cari hesap hareketleri silinir. Bu geri alınamaz.") },
+        confirmButton = { TextButton(onClick = { ask = false; vm.store.cleanOrphans() }) { Text("Sil", color = c.out) } },
+        dismissButton = { TextButton(onClick = { ask = false }) { Text("Vazgeç") } })
 }

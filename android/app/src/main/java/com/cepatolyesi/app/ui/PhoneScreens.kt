@@ -111,7 +111,7 @@ fun PhonesScreen(vm: AppViewModel, padding: PaddingValues, onOpen: (String) -> U
             }
         }
         if (pick.on) @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class) stickyHeader(key = "secim") {
-            SelectBar(pick, list.map { it.id }, "telefon kaydı", "Kasa kayıtları silinmez.") { vm.store.deletePhones(it) }
+            SelectBar(pick, list.map { it.id }, "telefon kaydı", "Kasadaki alış ve satış kayıtları da silinir.") { vm.store.deletePhones(it) }
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -396,7 +396,7 @@ fun PhoneSheet(vm: AppViewModel, id: String?, onClose: () -> Unit) {
                         runCatching { ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + callTo.filter { it.isDigit() || it == '+' }))) }
                     }) { Text("Satanı ara") }
                     if (old != null && vm.can(com.cepatolyesi.app.Perm.PHONE_DELETE)) OutlinedButton(onClick = {
-                        ask = Triple("Bu telefon kaydı silinsin mi? Kasa kayıtları silinmez.", { ask = null; st.deletePhone(old.id); onClose() }, { ask = null })
+                        ask = Triple("Bu telefon kaydı silinsin mi? Kasadaki alış ve satış kayıtları da silinir.", { ask = null; st.deletePhone(old.id); onClose() }, { ask = null })
                     }) { Text("Sil", color = c.out) }
                 }
                 Spacer(Modifier.height(8.dp))

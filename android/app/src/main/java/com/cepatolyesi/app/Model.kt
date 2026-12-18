@@ -27,6 +27,7 @@ const val CAT_PHONE_BUY = "Telefon alışı"
 const val CAT_ACC_SALE = "Aksesuar satışı"
 const val CAT_ACC_BUY = "Aksesuar alışı"
 const val CAT_PART = "Parça"
+private val STOCK_NOTE = Regex("^\\d+ × ")
 /** Stok kalemi türü: tamir parçası ya da satış ürünü (aksesuar vb.) */
 const val STOCK_PART = "parca"
 const val STOCK_SALE = "satis"
@@ -521,11 +522,21 @@ class Store(var file: File?) {
         return repairs.filter { it.id != exceptId && it.phone.filter(Char::isDigit).takeLast(10) == d }.sortedByDescending { it.date }
     }
 
-    /** Silinen cihaza takılı parçalar stoğa döner */
+    /** Silinen cihaza takılı parçalar stoğa döner; kasadaki gelir-giderleri ve cari hesaba yazılan borcu da silinir */
     fun deleteRepair(id: String) {
         repairs.firstOrNull { it.id == id }?.let { applyParts(it.parts, it.copy(parts = emptyList()), "Cihaz kaydı silindi, stoğa döndü"); syncDeposit(it.copy(deposit = 0.0)) }
-        repairs.removeAll { it.id == id }; save()
+        repairs.removeAll { it.id == id }
+        tx.removeAll { it.rid == id }; cariLog.removeAll { it.rid == id }
+        save()
     }
+    /** Silinmiş tamir/telefon kayıtlarından kalan kasa ve cari hareketleri (bu değişiklikten önce silinenler) */
+    private fun liveIds() = (repairs.map { it.id } + phones.map { it.id } + stock.map { it.id }).toHashSet()
+    // Yalnızca tamir ve telefon hareketleri; silinen stok ürününün alış-satış kayıtları kasada kalır ("Parça" alışı "3 × Ekran" biçiminde)
+    private fun repairOrPhoneTx(t: Tx) = t.cat in setOf("Tamir", CAT_SERVICE, CAT_PHONE_BUY, CAT_PHONE_SALE) || (t.cat == CAT_PART && !STOCK_NOTE.containsMatchIn(t.note))
+    fun orphanTx(): List<Tx> { val ids = liveIds(); return tx.filter { !it.rid.isNullOrEmpty() && it.rid !in ids && repairOrPhoneTx(it) } }
+    fun orphanCari(): List<CariMove> { val ids = liveIds(); return cariLog.filter { it.rid.isNotEmpty() && it.rid !in ids } }
+    fun cleanOrphans() { val t = orphanTx().map { it.id }.toHashSet(); val m = orphanCari().map { it.id }.toHashSet()
+        tx.removeAll { it.id in t }; cariLog.removeAll { it.id in m }; save() }
 
     /** Cihazdaki parça listesi değişince farkı stoktan düşer / stoğa geri koyar ve geçmişe yazar */
     private fun applyParts(old: List<UsedPart>, r: Repair, returnNote: String = "Cihazdan çıkarıldı, stoğa döndü") {
@@ -573,7 +584,8 @@ class Store(var file: File?) {
         list.forEach { p -> phones.add(p); if (p.imei.length >= 8 && p.model.isNotBlank()) tac[p.imei.take(8)] = p.model }
         save()
     }
-    fun deletePhone(id: String) { phones.removeAll { it.id == id }; save() }
+    /** Telefon silinince alış gideri ve satış geliri de kasadan silinir */
+    fun deletePhone(id: String) { phones.removeAll { it.id == id }; tx.removeAll { it.rid == id }; save() }
     /** Toplu silme (listeden seçilenler); tek tek silmeyle aynı sonuç, tek kayıt */
     fun deleteRepairs(ids: Collection<String>) = batch { ids.forEach(::deleteRepair) }
     fun deletePhones(ids: Collection<String>) = batch { ids.forEach(::deletePhone) }

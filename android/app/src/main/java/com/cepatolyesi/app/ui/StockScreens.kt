@@ -115,7 +115,7 @@ fun StockScreen(vm: AppViewModel, padding: PaddingValues, onOpen: (String) -> Un
             }
         }
         if (pick.on) @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class) stickyHeader(key = "secim") {
-            SelectBar(pick, selectable, "kayıt", "Seçilen ürünler stoktan, telefonlar Alım-Satım'dan silinir. Kasa kayıtları silinmez.") { ids ->
+            SelectBar(pick, selectable, "kayıt", "Seçilen ürünler stoktan, telefonlar Alım-Satım'dan silinir. Telefonların kasa kayıtları da silinir; ürünlerinki kalır.") { ids ->
                 vm.store.deleteStocks(ids.filterNot { it.startsWith("tel:") })
                 vm.store.deletePhones(ids.filter { it.startsWith("tel:") }.map { it.removePrefix("tel:") })
             }
