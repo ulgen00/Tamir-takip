@@ -1,5 +1,6 @@
 package com.cepatolyesi.app.ui
 
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -119,7 +120,12 @@ fun AppTheme(dark: Boolean, colors: AppColors = if (dark) DarkColors else LightC
         titleLarge = t.titleLarge.copy(fontWeight = FontWeight.Bold, fontSize = 22.sp),
         bodyLarge = t.bodyLarge.copy(fontSize = 17.sp),
     )
-    CompositionLocalProvider(LocalColors provides c) { MaterialTheme(colorScheme = scheme, typography = typo, content = content) }
+    CompositionLocalProvider(LocalColors provides c) {
+        MaterialTheme(colorScheme = scheme, typography = typo) {
+            // Yüzey (Surface/Scaffold) dışında kalan yazılar da tema rengini alsın (karanlıkta siyah kalmasın)
+            CompositionLocalProvider(LocalContentColor provides c.ink, content = content)
+        }
+    }
 }
 
 val mutStyle @Composable get() = TextStyle(color = LocalColors.current.mut, fontSize = 14.sp)
