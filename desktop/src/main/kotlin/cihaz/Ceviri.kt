@@ -158,6 +158,7 @@ object Ceviri {
         k("^Updating Baseband completed") { ok("Modem yazılımı güncellendi") },
         k("^Wrote baseband updater output") { b("Modem güncelleme kaydı kaydedildi") },
         k("^Entering recovery mode") { a("Telefon kurtarma moduna alınıyor (ekran kararıp kablo simgesi çıkacak)") },
+        k("^Device entered recovery mode") { b("Telefon kurtarma moduna geçti") },
         k("^Waiting for device to enter restore mode") { a("Telefonun kurulum moduna geçmesi bekleniyor") },
         k("^Device (\\S+) has successfully entered restore mode") { ok("Telefon kurulum moduna geçti") },
         k("^Device is not responding, waiting for it to reappear") { u("Telefon yanıt vermiyor, yeniden bağlanması bekleniyor") },

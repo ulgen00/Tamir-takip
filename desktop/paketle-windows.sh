@@ -21,16 +21,16 @@ python3 simge-kucult.py "$P/app" ../android/app/src/main/java src/main/kotlin
 # Java
 T=$(mktemp -d); unzip -q "$DL/$JF" -d "$T"; cp -r "$T"/*/* "$P/runtime/"; rm -rf "$T"
 # Araçlar (Windows sistem kütüphaneleri dışında bağımlılığı yok)
-for t in idevice_id ideviceinfo idevicepair idevicediagnostics idevicecrashreport ideviceenterrecovery irecovery idevicerestore; do
+for t in idevice_id ideviceinfo idevicepair idevicediagnostics idevicecrashreport ideviceenterrecovery irecovery idevicerestore ideviceactivation cihazio-kurulum; do
   x86_64-w64-mingw32-strip -o "$P/araclar/$t.exe" "$ARAC/out/bin/$t.exe"; done
 unzip -q "$DL/platform-tools-windows.zip" 'platform-tools/adb.exe' 'platform-tools/AdbWinApi.dll' 'platform-tools/AdbWinUsbApi.dll' 'platform-tools/NOTICE.txt' -d "$P/araclar"
 # Lisanslar: araçların kaynakları ve lisans metinleri
 mkdir -p "$P/araclar/lisanslar"
-for d in libplist glue libusbmuxd libtatsu libimobiledevice libirecovery idevicerestore curl openssl libzip zlib; do
+for d in libplist glue libusbmuxd libtatsu libimobiledevice libirecovery idevicerestore libideviceactivation libxml2 curl openssl libzip zlib; do
   f=$( (ls "$ARAC/src/$d"/COPYING* "$ARAC/src/$d"/LICENSE* 2>/dev/null || true) | head -1); [ -n "$f" ] && cp "$f" "$P/araclar/lisanslar/$d-$(basename "$f").txt"; done
 cat > "$P/araclar/lisanslar/KAYNAKLAR.txt" <<TXT
 Bu klasördeki iPhone araçları aşağıdaki açık kaynak projelerden, değiştirilmeden (yalnızca Windows için derlenerek) alınmıştır.
-Kaynak kodları: https://github.com/libimobiledevice (libplist, libimobiledevice-glue, libusbmuxd, libtatsu, libimobiledevice, libirecovery, idevicerestore)
+Kaynak kodları: https://github.com/libimobiledevice (libplist, libimobiledevice-glue, libusbmuxd, libtatsu, libimobiledevice, libirecovery, idevicerestore, libideviceactivation), https://github.com/GNOME/libxml2
 Bağımlılıklar: OpenSSL 3.0, curl 8.11, libzip 1.11, zlib 1.3. Derleme betiği: tools/windows-arac/derle.sh
 Android adb: Google Android SDK Platform-Tools (platform-tools/NOTICE.txt).
 TXT

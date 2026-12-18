@@ -4,6 +4,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -103,9 +104,10 @@ class DesktopTest {
         val text = String(got.toByteArray(), Charsets.ISO_8859_1)
         assertTrue(text, text.startsWith("SIZE 60 mm,30 mm") && text.contains("BITMAP 0,0,") && text.contains("PRINT 1,1"))
 
-        // Sekmeler
-        for ((t, n) in listOf("Alım-Satım" to "06-alim-satim", "Stok" to "07-stok", "Kasa" to "08-kasa", "Özet" to "09-ozet", "IMEI Sorgula" to "10-imei", "Ayarlar" to "11-ayarlar")) {
-            onNodeWithContentDescription("Seçenekler").performClick(); waitForIdle()
+        // Sekmeler (dar pencerede alt çubuk)
+        for ((t, n) in listOf("Al-Sat" to "06-alim-satim", "Stok" to "07-stok", "Kasa" to "08-kasa", "Özet" to "09-ozet", "IMEI" to "10-imei", "Ayarlar" to "11-ayarlar")) {
+            // Üst sekmeli düzende menü düğmesi yok; sekme doğrudan tıklanır
+            if (onAllNodes(hasContentDescription("Seçenekler")).fetchSemanticsNodes().isNotEmpty()) { onNodeWithContentDescription("Seçenekler").performClick(); waitForIdle() }
             onAllNodes(hasText(t)).fetchSemanticsNodes().let { onAllNodes(hasText(t))[it.size - 1].performClick() }
             waitForIdle(); shot(n)
         }

@@ -116,4 +116,18 @@ class CihazTest {
         f.delete(); bos.delete()
         assertTrue(Yazilim.hataAciklama("ERROR: This device isn't eligible for the requested build.").contains("imzalamıyor"))
     }
+
+    @Test fun kurulum() {
+        assertEquals("Activated", Kurulum.durumCoz("ActivationState: Activated\n"))
+        assertEquals(Kurulum.Sonuc.TAMAM, Kurulum.aktiveCoz(Araclar.Sonuc(0, "Successfully activated device.\n", "")).sonuc)
+        assertEquals(Kurulum.Sonuc.ZATEN, Kurulum.aktiveCoz(Araclar.Sonuc(0, "Activation server reports that device is already activated.\n", "")).sonuc)
+        val kilit = Kurulum.aktiveCoz(Araclar.Sonuc(255, "", "Server requires input for 'Apple ID' but we're not running interactively.\nFailed to activate device.\n"))
+        assertEquals(Kurulum.Sonuc.KILITLI, kilit.sonuc); assertTrue(kilit.mesaj.contains("iCloud"))
+        val sv = Kurulum.aktiveCoz(Araclar.Sonuc(255, "", "Server reports:\nThe SIM card inserted in this iPhone does not appear to be supported.\n"))
+        assertEquals(Kurulum.Sonuc.HATA, sv.sonuc); assertTrue(sv.mesaj.contains("SIM card"))
+        assertTrue(Kurulum.aktiveCoz(Araclar.Sonuc(255, "", "Failed to send request or retrieve response.\n")).mesaj.contains("İnternet"))
+        assertEquals(Kurulum.Sonuc.TAMAM, Kurulum.atlaCoz(Araclar.Sonuc(0, "TAMAM\n", "")).sonuc)
+        assertTrue(Kurulum.atlaCoz(Araclar.Sonuc(1, "HATA: telefon reddetti: <dict><key>ErrorType</key></dict> (0)\n", "")).mesaj.contains("tamamlanmış"))
+        assertTrue(Kurulum.EKRANLAR.keys.containsAll(listOf("Location", "AppleID", "Passcode", "Siri")))
+    }
 }

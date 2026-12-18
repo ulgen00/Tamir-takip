@@ -3,6 +3,7 @@
 # Linux'ta mingw-w64 ile çapraz derleme; bağımlılıklar statik bağlanır, sonuçta tek başına çalışan .exe dosyaları çıkar.
 # Kullanım: tools/windows-arac/derle.sh <çalışma klasörü>   (çıktı: <klasör>/out/bin/*.exe)
 set -euo pipefail
+D=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 W=${1:?çalışma klasörü}; mkdir -p "$W/src"; cd "$W"
 P=$W/out; H=x86_64-w64-mingw32; J=$(nproc)
 export PKG_CONFIG_LIBDIR=$P/lib/pkgconfig PKG_CONFIG_PATH= CFLAGS="-O2 -I$P/include" LDFLAGS="-L$P/lib -static-libgcc" CPPFLAGS="-I$P/include"
@@ -68,4 +69,16 @@ lib libirecovery libimobiledevice/libirecovery
 # libtatsu değişince yeniden bağlansın
 done_ idevicerestore || [ ! -f src/idevicerestore/Makefile ] || (cd src/idevicerestore && make clean >/dev/null 2>&1 || true)
 lib idevicerestore libimobiledevice/idevicerestore LIBS="-lcrypt32 -lws2_32 -liphlpapi -lbcrypt -lsetupapi -lsecur32"
+
+# Aktivasyon (Apple'ın aktivasyon sunucusu) için libxml2 + libideviceactivation
+get libxml2 GNOME/libxml2 v2.13.5
+done_ libxml2 || { mkdir -p src/libxml2/b && cd src/libxml2/b
+  cmake .. -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_C_COMPILER=$H-gcc -DCMAKE_RC_COMPILER=$H-windres -DCMAKE_INSTALL_PREFIX=$P -DBUILD_SHARED_LIBS=OFF \
+    -DLIBXML2_WITH_ICONV=OFF -DLIBXML2_WITH_LZMA=OFF -DLIBXML2_WITH_ZLIB=OFF -DLIBXML2_WITH_PYTHON=OFF -DLIBXML2_WITH_TESTS=OFF -DLIBXML2_WITH_PROGRAMS=OFF \
+    -DLIBXML2_WITH_HTTP=OFF -DLIBXML2_WITH_FTP=OFF -DLIBXML2_WITH_MODULES=OFF -DLIBXML2_WITH_THREADS=ON >/dev/null
+  make -j$J >/dev/null; make install >/dev/null; cd $W; ok libxml2; }
+CFLAGS="$CFLAGS -DLIBXML_STATIC -DCURL_STATICLIB" lib libideviceactivation libimobiledevice/libideviceactivation
+# Kurulum ekranlarını atlama aracı (Apple Configurator'ın da kullandığı MCInstall servisi)
+$H-gcc -O2 -static -I$P/include "$D/cihazio-kurulum.c" -o $P/bin/cihazio-kurulum.exe -L$P/lib \
+  -limobiledevice-1.0 -lusbmuxd-2.0 -limobiledevice-glue-1.0 -lplist-2.0 -lssl -lcrypto $LIBS -lole32 -lshell32
 ls -la $P/bin/*.exe

@@ -37,7 +37,7 @@ object DesktopApp : android.app.Application()
 object BuildConfigInfo {
     fun versionName(ctx: android.content.Context): String = DESKTOP_VERSION + " (Mac/PC)"
 }
-const val DESKTOP_VERSION = "9.0"
+const val DESKTOP_VERSION = "9.1"
 
 fun main() = application {
     // Kablolu cihaz ekranı yalnızca masaüstünde

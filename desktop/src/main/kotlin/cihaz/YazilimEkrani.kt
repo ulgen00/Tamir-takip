@@ -46,6 +46,59 @@ class YazilimDurum {
     private val saat = SimpleDateFormat("HH:mm:ss")
     fun ekle(metin: String, tur: Ceviri.Tur) { satirlar += saat.format(Date()) to Ceviri.Satir(metin, tur); if (satirlar.size > 1500) satirlar.removeRange(0, 300) }
 
+    /** Aktivasyon ve kurulum ekranlarını atlama (yükleme sonrası ya da elle) */
+    suspend fun kurulumAdimlari(udid: String, aktiveEt: Boolean, atlaEt: Boolean) {
+        var aktif = false
+        if (aktiveEt) {
+            adim = "Aktivasyon"; ilerleme = null
+            val durum = withContext(Dispatchers.IO) { Kurulum.aktifMi(udid) }
+            if (durum == true) { ekle("Telefon zaten aktive edilmiş", Ceviri.Tur.BASARI); aktif = true }
+            else {
+                ekle("Telefon Apple'ın sunucusundan aktive ediliyor", Ceviri.Tur.ADIM)
+                var c = withContext(Dispatchers.IO) { Kurulum.aktive(udid) }
+                // Telefon yeni açıldıysa ilk deneme başarısız olabilir: iki kez daha denenir
+                var deneme = 1
+                while (c.sonuc == Kurulum.Sonuc.HATA && deneme < 3 && !iptal) {
+                    ekle(c.mesaj + " · tekrar deneniyor", Ceviri.Tur.UYARI)
+                    withContext(Dispatchers.IO) { Thread.sleep(15_000) }
+                    c = withContext(Dispatchers.IO) { Kurulum.aktive(udid) }; deneme++
+                }
+                aktif = c.sonuc == Kurulum.Sonuc.TAMAM || c.sonuc == Kurulum.Sonuc.ZATEN
+                ekle(c.mesaj, if (aktif) Ceviri.Tur.BASARI else Ceviri.Tur.HATA)
+                if (c.sonuc == Kurulum.Sonuc.KILITLI) { if (atlaEt) ekle("Kilit açılmadan kurulum ekranları atlanamaz", Ceviri.Tur.UYARI); return }
+            }
+        } else aktif = withContext(Dispatchers.IO) { Kurulum.aktifMi(udid) } != false
+        if (atlaEt && !iptal) {
+            adim = "Kurulum ekranları"
+            if (!aktif) { ekle("Telefon aktive edilmeden kurulum ekranları atlanamaz", Ceviri.Tur.UYARI); return }
+            if (withContext(Dispatchers.IO) { Kurulum.kurulumBittiMi(udid) } == true) {
+                ekle("Telefonun kurulumu zaten tamamlanmış; ekranları atlamak için telefon sıfırlanmış (Merhaba ekranında) olmalı", Ceviri.Tur.UYARI); return
+            }
+            val ekranlar = Kurulum.secili
+            ekle("${ekranlar.size} kurulum ekranı atlanacak şekilde ayarlanıyor", Ceviri.Tur.ADIM)
+            val c = withContext(Dispatchers.IO) { Kurulum.atla(udid, ekranlar) }
+            ekle(c.mesaj, if (c.sonuc == Kurulum.Sonuc.TAMAM) Ceviri.Tur.BASARI else Ceviri.Tur.HATA)
+            if (c.sonuc == Kurulum.Sonuc.TAMAM) {
+                val r = withContext(Dispatchers.IO) { Kurulum.yenidenBaslat(udid) }
+                if (r.ok) ekle("Ayarın uygulanması için telefon yeniden başlatılıyor. Açılınca yalnızca dil ve bölge gibi birkaç ekran sorulacak.", Ceviri.Tur.BILGI)
+                else ekle("Telefonu bir kez kapatıp açın; açılınca seçilen ekranlar atlanacak.", Ceviri.Tur.BILGI)
+            }
+        }
+    }
+
+    /** Bağlı telefonda elle: aktive et ve/veya kurulumu atla */
+    fun kurulumBaslat(scope: CoroutineScope, d: Cihaz, aktiveEt: Boolean, atlaEt: Boolean) {
+        calisiyor = true; iptal = false; sonuc = null; hedef = d
+        ekle(if (aktiveEt && atlaEt) "Aktivasyon ve kurulum atlama başladı: ${d.ad}" else if (aktiveEt) "Aktivasyon başladı: ${d.ad}" else "Kurulum ekranlarını atlama başladı: ${d.ad}", Ceviri.Tur.BILGI)
+        scope.launch {
+            Yazilim.mesgul = true
+            try { kurulumAdimlari(d.id, aktiveEt, atlaEt) }
+            catch (e: Exception) { ekle(e.message ?: "Hata", Ceviri.Tur.HATA) }
+            finally { Yazilim.mesgul = false }
+            calisiyor = false; ilerleme = null; adim = ""
+        }
+    }
+
     fun baslat(scope: CoroutineScope, d: Cihaz, sil: Boolean) {
         val y = yerel; val s = secim
         if (y == null && s == null) return
@@ -81,6 +134,19 @@ class YazilimDurum {
                 sonuc = if (kodu == 0) true to "Yükleme tamamlandı. Telefon yeniden başlıyor; kurulum ekranı gelene kadar kabloyu çıkarmayın."
                 else false to Yazilim.hataAciklama(synchronized(ham) { ham.joinToString("\n") }) + " (kod $kodu)"
                 ekle(sonuc!!.second, if (kodu == 0) Ceviri.Tur.BASARI else Ceviri.Tur.HATA)
+                // Yükleme başarılıysa: telefon açılınca aktivasyon ve kurulum ekranlarını atlama
+                val akt = Kurulum.otoAktive; val atl = sil && Kurulum.otoAtla
+                if (kodu == 0 && !iptal && (akt || atl)) {
+                    ekle("Telefonun açılması bekleniyor (birkaç dakika sürebilir)", Ceviri.Tur.ADIM)
+                    adim = "Telefonun açılması bekleniyor"
+                    val t = withContext(Dispatchers.IO) { Kurulum.bekle { iptal } }
+                    if (t == null) ekle("Telefon normal modda görünmedi. Açıldıktan sonra soldaki 'Şimdi aktive et' / 'Kurulumu atla' düğmelerini kullanabilirsiniz.", Ceviri.Tur.UYARI)
+                    else {
+                        ekle("Telefon açıldı", Ceviri.Tur.BASARI)
+                        withContext(Dispatchers.IO) { Thread.sleep(15_000) }   // servislerin hazır olması için
+                        kurulumAdimlari(t.id, akt, atl)
+                    }
+                }
             } catch (e: Exception) {
                 sonuc = false to (e.message ?: "Hata"); ekle(sonuc!!.second, Ceviri.Tur.HATA)
             } finally {
@@ -164,6 +230,7 @@ fun YazilimSol(st: YazilimDurum, cihaz: Cihaz?, okuyucu: (Cihaz) -> Cihaz) {
             if (st.calisiyor) OutlinedButton({ st.iptal = true; st.surec?.destroy(); st.ekle("Kullanıcı işlemi durdurdu", Ceviri.Tur.UYARI) }, Modifier.fillMaxWidth()) { Text("Durdur") }
         }
     }
+    if ((cihaz != null && iphone) || st.calisiyor) KurulumKarti(st, cihaz)
     onay?.let { sil ->
         val v = st.yerel?.surum ?: st.secim?.surum
         AlertDialog({ onay = null },
@@ -216,6 +283,47 @@ fun YazilimSag(st: YazilimDurum) {
                     }
                 }
             }
+        }
+    }
+}
+
+/** Yükleme sonrası otomatik aktivasyon / kurulum ekranlarını atlama seçenekleri ve elle çalıştırma */
+@Composable
+fun KurulumKarti(st: YazilimDurum, cihaz: Cihaz?) {
+    val c = LocalColors.current
+    val scope = rememberCoroutineScope()
+    var akt by remember { mutableStateOf(Kurulum.otoAktive) }
+    var atl by remember { mutableStateOf(Kurulum.otoAtla) }
+    var secili by remember { mutableStateOf(Kurulum.secili) }
+    var liste by remember { mutableStateOf(false) }
+    AppCard {
+        Text("Yüklemeden sonra", fontWeight = FontWeight.SemiBold)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(akt, { akt = it; Kurulum.otoAktive = it })
+            Text("Otomatik aktive et", fontSize = 14.sp)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(atl, { atl = it; Kurulum.otoAtla = it })
+            Text("Kurulum ekranlarını atla (geri yüklemede)", fontSize = 14.sp)
+        }
+        TextButton({ liste = !liste }) { Text("Atlanacak ekranlar (${secili.size}/${Kurulum.EKRANLAR.size})") }
+        if (liste) {
+            Row {
+                TextButton({ secili = Kurulum.EKRANLAR.keys.toSet(); Kurulum.secili = secili }) { Text("Hepsi") }
+                TextButton({ secili = emptySet(); Kurulum.secili = secili }) { Text("Hiçbiri") }
+            }
+            Kurulum.EKRANLAR.forEach { (k, ad) ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(k in secili, { secili = if (it) secili + k else secili - k; Kurulum.secili = secili }, Modifier.size(34.dp))
+                    Text(ad, fontSize = 13.sp)
+                }
+            }
+        }
+        Text("Aktivasyon Apple'ın sunucusuyla yapılır; iCloud (Aktivasyon) kilidi açık telefon aktive edilmez. Dil ve bölge ekranları her zaman sorulabilir.", color = c.mut, fontSize = 12.sp)
+        val hazir = cihaz != null && cihaz.tur == Cihaz.Tur.IPHONE && cihaz.durum == Cihaz.Durum.HAZIR && !st.calisiyor
+        Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            OutlinedButton({ cihaz?.let { st.kurulumBaslat(scope, it, aktiveEt = true, atlaEt = false) } }, Modifier.weight(1f), enabled = hazir) { Text("Şimdi aktive et", fontSize = 13.sp) }
+            OutlinedButton({ cihaz?.let { st.kurulumBaslat(scope, it, aktiveEt = true, atlaEt = secili.isNotEmpty()) } }, Modifier.weight(1f), enabled = hazir && secili.isNotEmpty()) { Text("Kurulumu atla", fontSize = 13.sp) }
         }
     }
 }

@@ -28,6 +28,7 @@ object Araclar {
     /** Komutu çalıştırır, çıktısını döner (zaman aşımında süreç kapatılır) */
     fun run(name: String, vararg args: String, timeoutSec: Long = 30): Sonuc = runCatching {
         val p = ProcessBuilder(listOf(path(name)) + args).apply { dir?.let { directory(it) } }.start()
+        runCatching { p.outputStream.close() }   // araç bir şey sorarsa beklemesin
         val out = StringBuilder(); val err = StringBuilder()
         val t1 = Thread { p.inputStream.bufferedReader().forEachLine { out.appendLine(it) } }.apply { isDaemon = true; start() }
         val t2 = Thread { p.errorStream.bufferedReader().forEachLine { err.appendLine(it) } }.apply { isDaemon = true; start() }
