@@ -12,6 +12,8 @@ import java.security.MessageDigest
  * dosya Apple'ın sunucusundan indirilir, idevicerestore ile yüklenir.
  */
 object Yazilim {
+    /** Yükleme sürerken true: cihaz listesi yoklaması durur */
+    @Volatile var mesgul = false
     data class Surum(val kod: String, val surum: String, val yapi: String, val url: String, val boyut: Long, val sha1: String, val tarih: String) {
         val dosyaAdi get() = url.substringAfterLast('/')
     }

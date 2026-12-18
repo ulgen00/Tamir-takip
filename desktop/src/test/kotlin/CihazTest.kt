@@ -67,6 +67,21 @@ class CihazTest {
         assertEquals(2, oz.first().second)
     }
 
+    @Test fun ceviri() {
+        val log = listOf("idevicerestore 1.0.0-git-1e04e19 (libirecovery 1.4.0, libtatsu 1.1.1)", "Found device in Normal mode", "Identified device as d73ap, iPhone15,2",
+            "Device Product Version: 27.3", "Variant: Customer Erase Install (IPSW)", "This restore will erase all device data.", "Trying to fetch new SHSH blob",
+            "ERROR: Unable to send TSS request", "Unable to get SHSH blobs for this device", "[=========          ]  45.5%", "Waiting for NAND (28)", "Updating gas gauge software (47)", "Restore Finished")
+        val t = log.map { Ceviri.cevir(it) }
+        assertEquals("Telefon normal modda bulundu", t[1]!!.metin)
+        assertTrue(t[2]!!.metin.contains("iPhone 14 Pro"))
+        assertEquals(Ceviri.Tur.HATA, t[7]!!.tur)
+        assertNull(t[9])
+        assertEquals("Depolama (NAND) bekleniyor", t[10]!!.metin)
+        assertEquals("Pil yazılımı (gas gauge) güncelleniyor", t[11]!!.metin)
+        assertEquals(Ceviri.Tur.BASARI, t[12]!!.tur)
+        assertEquals(Ceviri.Tur.AYRINTI, Ceviri.cevir("some unknown output")!!.tur)
+    }
+
     @Test fun yazilim() {
         val json = """{"name":"iPhone 13","identifier":"iPhone14,5","firmwares":[
             {"identifier":"iPhone14,5","version":"18.2","buildid":"22C152","sha1sum":"abc","filesize":7000000000,"url":"https://updates.cdn-apple.com/x/iPhone14,5_18.2_22C152_Restore.ipsw","releasedate":"2024-12-11T18:00:00Z","signed":true},

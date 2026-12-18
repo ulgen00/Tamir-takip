@@ -45,8 +45,11 @@ fun CihazEkrani(
     var bolum by remember { mutableStateOf(0) }
     val eksik = remember { if (araclarVar) listOf("idevice_id", "adb").filterNot { Araclar.has(it) } else emptyList() }
     // Bağlı cihazlar 3 saniyede bir yenilenir
+    val yaz = remember { YazilimDurum() }
     LaunchedEffect(Unit) {
         while (true) {
+            // Yükleme sürerken cihaz yoklanmaz (araçlar aynı anda USB'ye erişince yükleme bozulabilir)
+            if (Yazilim.mesgul) { delay(1000); continue }
             val l = withContext(Dispatchers.IO) { runCatching { liste() }.getOrDefault(emptyList()) }
             cihazlar = l
             if (secili == null || l.none { it.id == secili }) secili = l.firstOrNull()?.id
@@ -64,8 +67,8 @@ fun CihazEkrani(
         }
         if (eksik.isNotEmpty()) AppCard { Text("Bazı araçlar bulunamadı (${eksik.joinToString()}). Programı Windows paketinden kurduysanız \"araclar\" klasörü silinmiş olabilir.", color = c.out) }
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            // Sol: bağlı cihazlar
-            Column(Modifier.width(280.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Sol: bağlı cihazlar (Yazılım yükle bölümünde altında sürüm seçimi ve düğmeler)
+            Column(Modifier.width(if (bolum == 2) 430.dp else 280.dp).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Bağlı cihazlar", color = c.mut, fontSize = 13.sp)
                 if (cihazlar.isEmpty()) AppCard {
                     Text("Telefon bulunamadı", fontWeight = FontWeight.SemiBold)
@@ -77,19 +80,20 @@ fun CihazEkrani(
                         Text(durumYazi(d), color = if (d.durum == Cihaz.Durum.HAZIR) c.inc else c.out, fontSize = 13.sp)
                     }
                 }
+                if (bolum == 2) YazilimSol(yaz, cihaz, okuyucu)
             }
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 when (bolum) {
                     0 -> BilgiBolumu(vm, cihaz, open, okuyucu)
                     1 -> PanicBolumu(cihaz)
-                    else -> YazilimBolumu(cihaz, okuyucu)
+                    else -> YazilimSag(yaz)
                 }
             }
         }
     }
 }
 
-private fun durumYazi(d: Cihaz) = when (d.durum) {
+internal fun durumYazi(d: Cihaz) = when (d.durum) {
     Cihaz.Durum.HAZIR -> if (d.tur == Cihaz.Tur.IPHONE) "iPhone · bağlı" else "Android · bağlı"
     Cihaz.Durum.GUVEN_BEKLIYOR -> "Telefonda \"Güven\" deyin"
     Cihaz.Durum.YETKISIZ -> "Telefonda USB hata ayıklamaya izin verin"
@@ -246,124 +250,6 @@ private fun PanicBolumu(cihaz: Cihaz?) {
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun YazilimBolumu(cihaz: Cihaz?, okuyucu: (Cihaz) -> Cihaz) {
-    val c = LocalColors.current
-    val scope = rememberCoroutineScope()
-    var kod by remember(cihaz?.id) { mutableStateOf(cihaz?.kod.orEmpty()) }
-    // Normal moddaki iPhone'un model kodu bilgi okunarak bulunur
-    LaunchedEffect(cihaz?.id) {
-        if (cihaz?.tur == Cihaz.Tur.IPHONE && kod.isBlank() && cihaz.durum == Cihaz.Durum.HAZIR)
-            kod = withContext(Dispatchers.IO) { runCatching { okuyucu(cihaz).kod }.getOrDefault("") }
-    }
-    var surumler by remember(kod) { mutableStateOf<List<Yazilim.Surum>>(emptyList()) }
-    var secim by remember(kod) { mutableStateOf<Yazilim.Surum?>(null) }
-    /** Bilgisayardan seçilen .ipsw (seçiliyse internetteki sürüm yerine bu yüklenir) */
-    var yerel by remember(cihaz?.id) { mutableStateOf<Yazilim.Yerel?>(null) }
-    var mesaj by remember { mutableStateOf("") }
-    var ilerleme by remember { mutableStateOf<Float?>(null) }
-    var adim by remember { mutableStateOf("") }
-    var log by remember { mutableStateOf(listOf<String>()) }
-    var calisiyor by remember { mutableStateOf(false) }
-    var iptal by remember { mutableStateOf(false) }
-    var onay by remember { mutableStateOf<Boolean?>(null) }   // true: sil (geri yükle), false: güncelle
-    var surec by remember { mutableStateOf<Process?>(null) }
-    var dfu by remember { mutableStateOf(false) }
-    LaunchedEffect(kod) {
-        if (kod.isNotBlank()) {
-            surumler = withContext(Dispatchers.IO) { runCatching { Yazilim.imzali(kod) }.onFailure { mesaj = it.message ?: "Sürüm listesi alınamadı" }.getOrDefault(emptyList()) }
-            secim = surumler.firstOrNull()
-        }
-    }
-    val iphone = cihaz?.tur == Cihaz.Tur.IPHONE
-    fun baslat(sil: Boolean) {
-        val d = cihaz ?: return; val y = yerel; val s = secim
-        if (y == null && s == null) return
-        calisiyor = true; iptal = false; log = emptyList(); mesaj = ""
-        scope.launch {
-            try {
-                adim = if (y != null) "Yükleme hazırlanıyor" else "Yazılım indiriliyor"
-                val f = y?.dosya ?: withContext(Dispatchers.IO) { Yazilim.indir(s!!, { a, b -> ilerleme = if (b > 0) a.toFloat() / b else null; adim = "İndiriliyor: %.1f / %.1f GB".format(a / 1e9, b / 1e9) }) { iptal } }
-                adim = "Yükleme başlıyor"; ilerleme = null
-                val normal = d.durum == Cihaz.Durum.HAZIR
-                val p = Yazilim.yukle(f, sil, if (normal) d.id else null, if (!normal) d.id.removePrefix("ecid:").takeIf { it.isNotBlank() } else null) { line ->
-                    log = (log + line).takeLast(400)
-                    Yazilim.adimCoz(line)?.let { a -> if (a.metin.isNotBlank() && a.metin.length < 60) adim = a.metin; a.yuzde?.let { ilerleme = (it / 100).toFloat() } }
-                }
-                surec = p
-                val kodu = withContext(Dispatchers.IO) { p.waitFor() }
-                mesaj = if (kodu == 0) "Yükleme tamamlandı. Telefon yeniden başlıyor." else "Hata: " + Yazilim.hataAciklama(log.joinToString("\n")) + " (kod $kodu)"
-            } catch (e: Exception) { mesaj = e.message ?: "Hata" }
-            calisiyor = false; surec = null; ilerleme = null; adim = ""
-        }
-    }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (cihaz == null || !iphone) { AppCard { Text("Yazılım yükleme yalnızca iPhone için. Telefonu kabloyla bağlayın; açılmıyorsa kurtarma ya da DFU moduna alın (talimat aşağıda).", color = c.mut) } }
-        if (cihaz != null && iphone) AppCard {
-            Text(cihaz.ad + if (kod.isNotBlank() && cihaz.ad != kod) "  ($kod)" else "", fontWeight = FontWeight.SemiBold)
-            Text(durumYazi(cihaz), color = c.mut)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-                if (cihaz.durum == Cihaz.Durum.HAZIR) OutlinedButton({ scope.launch { val r = withContext(Dispatchers.IO) { IPhone.kurtarmayaAl(cihaz.id) }; mesaj = if (r.ok) "Kurtarma moduna alındı." else "Kurtarma moduna alınamadı: " + (r.hata + r.cikti).trim().take(150) } }, enabled = !calisiyor) { Text("Kurtarma moduna al") }
-                if (cihaz.durum == Cihaz.Durum.KURTARMA) OutlinedButton({ scope.launch { val r = withContext(Dispatchers.IO) { IPhone.kurtarmadanCik() }; mesaj = if (r.ok) "Normal açılış başlatıldı." else "Çıkılamadı: " + (r.hata + r.cikti).trim().take(150) } }, enabled = !calisiyor) { Text("Kurtarma modundan çık") }
-                TextButton({ dfu = !dfu }) { Text("DFU moduna nasıl alınır?") }
-            }
-            if (dfu) Text(Yazilim.dfuTalimati(kod), color = c.mut, modifier = Modifier.padding(top = 6.dp))
-        }
-        if (cihaz != null && iphone) AppCard {
-            Text("Apple'ın imzaladığı sürümler", fontWeight = FontWeight.SemiBold)
-            if (surumler.isEmpty()) Text(if (kod.isBlank()) "Model okunamadı; sürüm listesi gösterilemiyor. Bilgisayardaki bir yazılım dosyasını seçebilirsiniz." else "Sürüm listesi alınamadı. Bilgisayardaki bir yazılım dosyasını seçebilirsiniz.", color = c.mut, fontSize = 13.sp)
-            if (surumler.isNotEmpty()) Text("Yalnızca Apple'ın hâlâ onayladığı sürümler yüklenebilir. İnen dosya ${Yazilim.klasor.path} klasöründe saklanır, aynı model için tekrar inmez.", color = c.mut, fontSize = 13.sp)
-            surumler.forEach { s ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(yerel == null && secim == s, { secim = s; yerel = null }, enabled = !calisiyor)
-                    Text("iOS ${s.surum} (${s.yapi}) · %.1f GB".format(s.boyut / 1e9) + if (Yazilim.hazir(s)) " · indirildi" else "")
-                }
-            }
-            HorizontalDivider(Modifier.padding(vertical = 8.dp), color = c.line)
-            Text("Bilgisayardaki dosya", fontWeight = FontWeight.SemiBold)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(yerel != null, null, enabled = yerel != null && !calisiyor)
-                Text(yerel?.let { "iOS ${it.surum} (${it.yapi}) · ${it.dosya.name}" } ?: "Seçilmedi", Modifier.weight(1f))
-                OutlinedButton({
-                    val f = dosyaSec("iPhone yazılımı seçin (.ipsw)", coklu = false, uzanti = "ipsw").firstOrNull() ?: return@OutlinedButton
-                    scope.launch {
-                        val r = withContext(Dispatchers.IO) { runCatching { Yazilim.yerelOku(f) } }
-                        r.onSuccess { y ->
-                            if (!y.uyar(kod)) { mesaj = "Hata: Bu dosya ${IPhone.modelAdi(kod)} için değil (${y.modeller.joinToString { IPhone.modelAdi(it) }})."; return@onSuccess }
-                            yerel = y; mesaj = ""
-                        }.onFailure { mesaj = "Hata: " + (it.message ?: "Dosya okunamadı") }
-                    }
-                }, enabled = !calisiyor) { Text("Dosya seç (.ipsw)") }
-                if (yerel != null) TextButton({ yerel = null }, enabled = !calisiyor) { Text("Kaldır") }
-            }
-            Text("Apple'ın imzalamadığı (eski) bir sürüm seçerseniz yükleme \"imzalanmıyor\" hatasıyla durur; telefona bir şey olmaz.", color = c.mut, fontSize = 13.sp)
-            val hazir = yerel != null || secim != null
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-                Button({ onay = false }, enabled = !calisiyor && hazir && cihaz.durum == Cihaz.Durum.HAZIR) { Text("Güncelle (veriler kalır)") }
-                Button({ onay = true }, enabled = !calisiyor && hazir, colors = ButtonDefaults.buttonColors(containerColor = c.out)) { Text("Geri yükle (her şey silinir)") }
-                if (calisiyor) OutlinedButton({ iptal = true; surec?.destroy() }) { Text("Durdur") }
-            }
-        }
-        if (calisiyor || adim.isNotBlank()) AppCard {
-            Text(adim.ifBlank { "Çalışıyor…" })
-            ilerleme?.let { LinearProgressIndicator({ it }, Modifier.fillMaxWidth().padding(top = 6.dp)) } ?: LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 6.dp))
-            Text("Bitene kadar kabloyu çıkarmayın ve bilgisayarı uyku moduna almayın.", color = c.out, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
-        }
-        if (mesaj.isNotBlank()) AppCard { Text(mesaj, color = if (mesaj.startsWith("Hata")) c.out else c.ink) }
-        if (log.isNotEmpty()) AppCard {
-            Text("Kayıt", color = c.mut)
-            SelectionContainer { Text(log.takeLast(60).joinToString("\n"), fontFamily = FontFamily.Monospace, fontSize = 11.sp) }
-        }
-    }
-    onay?.let { sil ->
-        AlertDialog({ onay = null },
-            title = { Text(if (sil) "Telefondaki her şey silinsin mi?" else "Yazılım güncellensin mi?") },
-            text = { Text(if (sil) "iOS ${yerel?.surum ?: secim?.surum} temiz olarak yüklenecek. Telefondaki bütün fotoğraflar, uygulamalar ve veriler kalıcı olarak silinir. Bul (Find My) açıksa telefon kurulumda iCloud şifresi ister." else "iOS ${yerel?.surum ?: secim?.surum} veriler silinmeden yüklenecek. Yine de önemli veriler için müşteriden yedek almasını isteyin.") },
-            confirmButton = { TextButton({ onay = null; baslat(sil) }) { Text(if (sil) "Sil ve yükle" else "Güncelle", color = if (sil) c.out else c.acc) } },
-            dismissButton = { TextButton({ onay = null }) { Text("Vazgeç") } })
     }
 }
 

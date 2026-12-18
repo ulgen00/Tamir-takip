@@ -47,11 +47,25 @@ export LIBS="-lcrypt32 -lws2_32 -liphlpapi -lbcrypt -lsetupapi -lsecur32 -luser3
 lib libplist libimobiledevice/libplist --without-cython
 lib glue libimobiledevice/libimobiledevice-glue
 lib libusbmuxd libimobiledevice/libusbmuxd
+get libtatsu libimobiledevice/libtatsu
+# Apple imza sunucusu (TSS) bağlantısı Windows'ta:
+#  - schannel sertifika iptal (CRL/OCSP) kontrolüne ulaşamayınca bağlantıyı reddediyor: "best effort" yapılır
+#  - bağlantı hataları yalnızca hata ayıklama modunda yazılıyordu: her zaman yazılsın (sebebi kullanıcı görsün)
+#  - https adresleri olmazsa Apple'ın http adresleri de denensin (iTunes'un da kullandığı adresler)
+if ! grep -q CURLSSLOPT_REVOKE_BEST_EFFORT src/libtatsu/src/tss.c; then
+  perl -0pi -e 's/(static void error\(const char\* fmt, \.\.\.\)\n\{\n\tva_list args;\n)\s*if \(debug_level < 1\)\n\s*return;\n/$1/' src/libtatsu/src/tss.c
+  perl -0pi -e 's/(\t\tcurl_easy_setopt\(handle, CURLOPT_ERRORBUFFER, curl_error_message\);\n)/$1\t\tcurl_easy_setopt(handle, CURLOPT_SSL_OPTIONS, (long)(CURLSSLOPT_REVOKE_BEST_EFFORT | CURLSSLOPT_NATIVE_CA));\n\t\tcurl_easy_setopt(handle, CURLOPT_CONNECTTIMEOUT, 20L);\n/' src/libtatsu/src/tss.c
+  perl -0pi -e 's/\} while \(ssl_verify && strncmp\(url, "http:", 5\) == 0\);/} while (0);/' src/libtatsu/src/tss.c
+  grep -q CURLSSLOPT_REVOKE_BEST_EFFORT src/libtatsu/src/tss.c && grep -q "} while (0);" src/libtatsu/src/tss.c || { echo "libtatsu yaması uygulanamadı"; exit 1; }
+  rm -f $P/.ok-libtatsu $P/.ok-idevicerestore
+fi
 lib libtatsu libimobiledevice/libtatsu
 get libimobiledevice libimobiledevice/libimobiledevice
 # common/debug.c Windows'ta GetLocalTime için windows.h'yi eklemiyor
 grep -q "include <windows.h>" src/libimobiledevice/common/debug.c || sed -i 's|#include <time.h>|#include <time.h>\n#ifdef _WIN32\n#include <windows.h>\n#endif|' src/libimobiledevice/common/debug.c
 lib libimobiledevice libimobiledevice/libimobiledevice --without-cython --enable-debug
 lib libirecovery libimobiledevice/libirecovery
+# libtatsu değişince yeniden bağlansın
+done_ idevicerestore || [ ! -f src/idevicerestore/Makefile ] || (cd src/idevicerestore && make clean >/dev/null 2>&1 || true)
 lib idevicerestore libimobiledevice/idevicerestore LIBS="-lcrypt32 -lws2_32 -liphlpapi -lbcrypt -lsetupapi -lsecur32"
 ls -la $P/bin/*.exe
