@@ -37,10 +37,11 @@ object DesktopApp : android.app.Application()
 object BuildConfigInfo {
     fun versionName(ctx: android.content.Context): String = DESKTOP_VERSION + " (Mac/PC)"
 }
-const val DESKTOP_VERSION = "8.7"
+const val DESKTOP_VERSION = "8.8"
 
 fun main() = application {
     // Kablolu cihaz ekranı yalnızca masaüstünde
+    com.cepatolyesi.app.ui.TopTabs.on = true
     com.cepatolyesi.app.ui.DeviceHook.screen = { vm, padding, open -> com.cepatolyesi.app.cihaz.CihazEkrani(vm, padding, open) }
     val vm = remember { AppViewModel(DesktopApp) }
     val state = rememberWindowState(size = DpSize(1280.dp, 820.dp), position = WindowPosition(Alignment.Center))

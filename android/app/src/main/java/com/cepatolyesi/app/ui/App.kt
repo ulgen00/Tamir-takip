@@ -275,6 +275,7 @@ fun AppRoot(vm: AppViewModel, dark: Boolean) {
 private fun DesktopShell(vm: AppViewModel, dark: Boolean, tabs: List<Tab>, tab: Tab, onTab: (Tab) -> Unit, addLabel: String?, onAdd: () -> Unit,
                          body: @Composable (androidx.compose.ui.unit.Dp) -> Unit) {
     val c = LocalColors.current
+    if (TopTabs.on) { TopTabShell(vm, dark, tabs, tab, onTab, addLabel, onAdd, body); return }
     Row(Modifier.fillMaxSize().background(c.bg)) {
         // Yan menü
         Column(Modifier.width(248.dp).fillMaxSize().background(c.surf).border(androidx.compose.foundation.BorderStroke(1.dp, c.line)).padding(horizontal = 14.dp, vertical = 18.dp)) {
@@ -319,6 +320,52 @@ private fun DesktopShell(vm: AppViewModel, dark: Boolean, tabs: List<Tab>, tab: 
             androidx.compose.material3.HorizontalDivider(color = c.line)
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp)) { body(maxWidth) }
         }
+    }
+}
+
+/** Masaüstü programı (Windows/Mac): sekmeler soldaki menü yerine üstte yan yana baloncuklar. Web panelinde kapalı. */
+object TopTabs { var on = false }
+
+@Composable
+private fun TopTabShell(vm: AppViewModel, dark: Boolean, tabs: List<Tab>, tab: Tab, onTab: (Tab) -> Unit, addLabel: String?, onAdd: () -> Unit,
+                        body: @Composable (androidx.compose.ui.unit.Dp) -> Unit) {
+    val c = LocalColors.current
+    Column(Modifier.fillMaxSize().background(c.bg)) {
+        Row(Modifier.fillMaxWidth().height(68.dp).padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(38.dp).background(c.acc, RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.Build, null, tint = c.onAcc, modifier = Modifier.size(20.dp))
+            }
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text(vm.shopTitle, color = c.acc, fontWeight = FontWeight.Bold, fontSize = 21.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                if (vm.multiBranch) BranchPicker(vm)
+            }
+            ThemeSwitch(dark) { vm.updateTheme(it) }
+            if (vm.account != null) SyncButton(vm)
+            KurButton(vm)
+            if (addLabel != null) androidx.compose.material3.Button(onClick = onAdd, modifier = Modifier.padding(start = 12.dp),
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = c.acc, contentColor = c.onAcc), shape = RoundedCornerShape(12.dp)) {
+                Icon(Icons.Filled.Add, null, modifier = Modifier.size(18.dp))
+                Text(addLabel, modifier = Modifier.padding(start = 6.dp))
+            }
+        }
+        // Sekmeler: yan yana baloncuklar (pencere darsa alt satıra geçer)
+        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+        androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 12.dp),
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+            tabs.forEach { t ->
+                val on = tab == t
+                Row(Modifier.clip(RoundedCornerShape(99.dp)).background(if (on) c.acc else c.surf)
+                    .border(1.dp, if (on) c.acc else c.line, RoundedCornerShape(99.dp))
+                    .clickable(role = androidx.compose.ui.semantics.Role.Tab) { onTab(t) }.padding(horizontal = 13.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Icon(t.icon, null, tint = if (on) c.onAcc else c.mut, modifier = Modifier.size(17.dp))
+                    Text(t.title, color = if (on) c.onAcc else c.ink, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, fontSize = 14.sp,
+                        modifier = Modifier.padding(start = 7.dp))
+                }
+            }
+        }
+        androidx.compose.material3.HorizontalDivider(color = c.line)
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp)) { body(maxWidth) }
     }
 }
 
