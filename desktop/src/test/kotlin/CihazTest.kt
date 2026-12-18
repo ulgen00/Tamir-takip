@@ -150,5 +150,7 @@ class CihazTest {
     @Test fun ses() {
         // Ses kartı olmayan ortamda da hata fırlatmamalı (arka planda çalar)
         Ses.cal(true); Ses.cal(false); Thread.sleep(300)
+        Bildirim.goster(true, "Yazılım yükleme tamamlandı", "iPhone 13: bitti")
+        assertEquals("Yazılım yükleme tamamlandı", Bildirim.acik?.second)
     }
 }

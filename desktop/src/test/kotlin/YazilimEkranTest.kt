@@ -36,6 +36,7 @@ class YazilimEkranTest {
                     Row(Modifier.fillMaxSize().background(LocalColors.current.bg).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         Column(Modifier.width(430.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { YazilimSol(st, d) { it } }
                         Box(Modifier.weight(1f)) { YazilimSag(st) }
+                        BildirimPenceresi()
                     }
                 }
             }
@@ -43,5 +44,12 @@ class YazilimEkranTest {
         waitForIdle()
         onNodeWithText("Apple kurulum iznini verdi").assertExists()
         ImageIO.write(onAllNodes(isRoot()).onLast().captureToImage().toAwtImage(), "png", File(File("build/ekranlar").apply { mkdirs() }, "yazilim-kayit.png"))
+        // Bitince program içi bildirim penceresi
+        Bildirim.goster(true, "Yazılım yükleme tamamlandı", "iPhone 14 Pro: Telefon aktive edildi")
+        waitForIdle()
+        onNodeWithText("Yazılım yükleme tamamlandı").assertExists()
+        ImageIO.write(onAllNodes(isRoot()).onLast().captureToImage().toAwtImage(), "png", File("build/ekranlar", "bildirim.png"))
+        onNodeWithText("Tamam").performClick(); waitForIdle()
+        org.junit.Assert.assertNull(Bildirim.acik)
     }
 }

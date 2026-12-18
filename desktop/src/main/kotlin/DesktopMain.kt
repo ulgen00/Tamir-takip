@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
+import androidx.compose.ui.window.Tray
 import androidx.compose.ui.window.rememberWindowState
 import com.cepatolyesi.app.ui.AppRoot
 import com.cepatolyesi.app.ui.AppTheme
@@ -37,7 +38,7 @@ object DesktopApp : android.app.Application()
 object BuildConfigInfo {
     fun versionName(ctx: android.content.Context): String = DESKTOP_VERSION + " (Mac/PC)"
 }
-const val DESKTOP_VERSION = "9.4"
+const val DESKTOP_VERSION = "9.5"
 
 fun main() = application {
     // Kablolu cihaz ekranı yalnızca masaüstünde
@@ -46,8 +47,11 @@ fun main() = application {
     val vm = remember { AppViewModel(DesktopApp) }
     val state = rememberWindowState(size = DpSize(1280.dp, 820.dp), position = WindowPosition(Alignment.Center))
     val icon = remember { runCatching { BitmapPainter(DesktopApp::class.java.getResourceAsStream("/simge.png")!!.use { loadImageBitmap(it) }) }.getOrNull() }
+    // Görev çubuğu bildirim alanı simgesi: iş bitince Windows bildirimi buradan gösterilir
+    if (icon != null) Tray(icon, state = com.cepatolyesi.app.cihaz.Bildirim.tray, tooltip = "Cihazio")
     Window(onCloseRequest = ::exitApplication, state = state, title = "Cihazio", icon = icon) {
         window.minimumSize = java.awt.Dimension(380, 600)
+        com.cepatolyesi.app.cihaz.Bildirim.pencere = window
         // Pencere açıkken düzenli eşitleme (telefondaki "uygulama önde" gibi)
         DisposableEffect(Unit) { vm.foreground(true); onDispose { vm.foreground(false) } }
         val dark = when (vm.theme) { ThemeMode.AUTO -> isSystemInDarkTheme(); ThemeMode.DARK -> true; ThemeMode.LIGHT -> false }
@@ -56,6 +60,7 @@ fun main() = application {
                 Box(Modifier.fillMaxSize()) {
                     if (vm.loginRequired && vm.account == null) LoginScreen(vm) else AppRoot(vm, dark)
                     ToastHost(Modifier.align(Alignment.BottomCenter))
+                    com.cepatolyesi.app.cihaz.BildirimPenceresi()
                 }
             }
         }

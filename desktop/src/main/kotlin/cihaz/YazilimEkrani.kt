@@ -56,6 +56,12 @@ class YazilimDurum {
     fun ekle(metin: String, tur: Ceviri.Tur) { satirlar += saat.format(Date()) to Ceviri.Satir(metin, tur); if (satirlar.size > 1500) satirlar.removeRange(0, 300) }
 
     /** Aktivasyon ve kurulum ekranlarını atlama (yükleme sonrası ya da elle) */
+    /** İş bitince: ses ve ekranda bildirim */
+    private fun bitti(ok: Boolean, baslik: String, metin: String) {
+        if (Kurulum.sesli) Ses.cal(ok)
+        Bildirim.goster(ok, baslik, metin.take(240))
+    }
+
     /** Başarılıysa true */
     suspend fun kurulumAdimlari(udid: String, aktiveEt: Boolean, atlaEt: Boolean): Boolean {
         var aktif = false
@@ -110,7 +116,7 @@ class YazilimDurum {
             try { ok = kurulumAdimlari(d.id, aktiveEt, atlaEt) }
             catch (e: Exception) { ok = false; ekle(e.message ?: "Hata", Ceviri.Tur.HATA) }
             finally { Yazilim.mesgul = false }
-            if (Kurulum.sesli && !iptal) Ses.cal(ok)
+            if (!iptal) bitti(ok, if (ok) "İşlem tamamlandı" else "İşlem tamamlanamadı", "${d.ad}: " + (satirlar.lastOrNull()?.second?.metin ?: ""))
             calisiyor = false; ilerleme = null; adimYuzde = null; adim = ""
         }
     }
@@ -182,7 +188,11 @@ class YazilimDurum {
             }
             calisiyor = false; surec = null; ilerleme = null; adimYuzde = null; adim = ""
             // Bitti sesi (kullanıcı durdurduysa çalmaz)
-            if (Kurulum.sesli && !iptal) Ses.cal(sonuc?.first == true && !sonrasiHata)
+            if (!iptal) {
+                val ok = sonuc?.first == true && !sonrasiHata
+                bitti(ok, when { ok -> "Yazılım yükleme tamamlandı"; sonuc?.first == true -> "Yükleme tamamlandı, sonraki adımda sorun var"; else -> "Yazılım yüklenemedi" },
+                    "${d.ad}: " + (satirlar.lastOrNull()?.second?.metin ?: sonuc?.second.orEmpty()))
+            }
         }
     }
 }
@@ -350,7 +360,7 @@ fun KurulumKarti(st: YazilimDurum, cihaz: Cihaz?) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Checkbox(ses, { ses = it; Kurulum.sesli = it })
             Text("Bitince sesli uyar", fontSize = 14.sp, modifier = Modifier.weight(1f))
-            TextButton({ Ses.cal(true) }) { Text("Dene", fontSize = 13.sp) }
+            TextButton({ if (ses) Ses.cal(true); Bildirim.goster(true, "Deneme bildirimi", "Yükleme bitince bu bildirim ve ses gelecek.") }) { Text("Dene", fontSize = 13.sp) }
         }
         TextButton({ liste = !liste }) { Text("Atlanacak ekranlar (${secili.size}/${Kurulum.EKRANLAR.size})") }
         if (liste) {
@@ -372,4 +382,16 @@ fun KurulumKarti(st: YazilimDurum, cihaz: Cihaz?) {
             OutlinedButton({ cihaz?.let { st.kurulumBaslat(scope, it, aktiveEt = true, atlaEt = secili.isNotEmpty()) } }, Modifier.weight(1f), enabled = hazir && secili.isNotEmpty()) { Text("Kurulumu atla", fontSize = 13.sp) }
         }
     }
+}
+
+/** İş bitince program içinde açılan bildirim penceresi */
+@Composable
+fun BildirimPenceresi() {
+    val b = Bildirim.acik ?: return
+    val c = LocalColors.current
+    AlertDialog({ Bildirim.acik = null },
+        icon = { Text(if (b.first) "✓" else "✗", color = if (b.first) c.inc else c.out, fontSize = 30.sp, fontWeight = FontWeight.Bold) },
+        title = { Text(b.second) },
+        text = { Text(b.third) },
+        confirmButton = { TextButton({ Bildirim.acik = null }) { Text("Tamam") } })
 }
