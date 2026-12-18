@@ -27,7 +27,7 @@ unzip -q "$DL/platform-tools-windows.zip" 'platform-tools/adb.exe' 'platform-too
 # Lisanslar: araçların kaynakları ve lisans metinleri
 mkdir -p "$P/araclar/lisanslar"
 for d in libplist glue libusbmuxd libtatsu libimobiledevice libirecovery idevicerestore libideviceactivation libxml2 curl openssl libzip zlib; do
-  f=$( (ls "$ARAC/src/$d"/COPYING* "$ARAC/src/$d"/LICENSE* 2>/dev/null || true) | head -1); [ -n "$f" ] && cp "$f" "$P/araclar/lisanslar/$d-$(basename "$f").txt"; done
+  f=$( (ls "$ARAC/src/$d"/COPYING* "$ARAC/src/$d"/LICENSE* "$ARAC/src/$d"/Copyright 2>/dev/null || true) | head -1); [ -n "$f" ] && cp "$f" "$P/araclar/lisanslar/$d-$(basename "$f").txt"; done
 cat > "$P/araclar/lisanslar/KAYNAKLAR.txt" <<TXT
 Bu klasördeki iPhone araçları aşağıdaki açık kaynak projelerden, değiştirilmeden (yalnızca Windows için derlenerek) alınmıştır.
 Kaynak kodları: https://github.com/libimobiledevice (libplist, libimobiledevice-glue, libusbmuxd, libtatsu, libimobiledevice, libirecovery, idevicerestore, libideviceactivation), https://github.com/GNOME/libxml2
