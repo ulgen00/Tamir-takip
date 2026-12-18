@@ -13,7 +13,7 @@ mkdir -p "$DL"
 (cd "$DL" && curl -sSL "https://github.com/adoptium/temurin21-binaries/releases/download/$JT/$JF.sha256.txt" | sha256sum -c - >/dev/null)
 # Android: Google'ın resmi platform-tools paketi (adb)
 [ -f "$DL/platform-tools-windows.zip" ] || curl -sSL -o "$DL/platform-tools-windows.zip" https://dl.google.com/android/repository/platform-tools-latest-windows.zip
-gradle -q winJars
+gradle -q winJars -Pkotlin.compiler.execution.strategy=in-process
 
 OUT=build/windows; P=$OUT/Cihazio; rm -rf "$OUT"; mkdir -p "$P/app" "$P/runtime" "$P/araclar"
 cp build/win-jars/*.jar "$P/app/"

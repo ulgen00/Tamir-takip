@@ -77,6 +77,19 @@ class CihazTest {
         assertEquals("Sistem dosyaları gönderiliyor", Yazilim.adimCoz("Sending filesystem now...")!!.metin)
         assertTrue(Yazilim.dfuTalimati("iPhone9,3").contains("Sesi Kısma"))
         assertTrue(Yazilim.dfuTalimati("iPhone8,1").contains("Home"))
+        // Bilgisayardaki .ipsw: BuildManifest'ten sürüm ve modeller
+        val f = java.io.File.createTempFile("deneme", ".ipsw")
+        java.util.zip.ZipOutputStream(f.outputStream()).use { z ->
+            z.putNextEntry(java.util.zip.ZipEntry("BuildManifest.plist"))
+            z.write("<?xml version=\"1.0\"?><plist version=\"1.0\"><dict><key>ProductVersion</key><string>17.6.1</string><key>ProductBuildVersion</key><string>21G93</string><key>SupportedProductTypes</key><array><string>iPhone14,5</string><string>iPhone14,4</string></array></dict></plist>".toByteArray())
+            z.closeEntry()
+        }
+        val y = Yazilim.yerelOku(f)
+        assertEquals("17.6.1", y.surum); assertEquals("21G93", y.yapi)
+        assertTrue(y.uyar("iPhone14,5")); assertFalse(y.uyar("iPhone12,1"))
+        val bos = java.io.File.createTempFile("bos", ".ipsw"); java.util.zip.ZipOutputStream(bos.outputStream()).use { it.putNextEntry(java.util.zip.ZipEntry("x.txt")); it.closeEntry() }
+        assertTrue(runCatching { Yazilim.yerelOku(bos) }.exceptionOrNull()!!.message!!.contains(".ipsw"))
+        f.delete(); bos.delete()
         assertTrue(Yazilim.hataAciklama("ERROR: This device isn't eligible for the requested build.").contains("imzalamıyor"))
     }
 }

@@ -71,6 +71,22 @@ object Yazilim {
         return md.digest().joinToString("") { "%02x".format(it) }
     }
 
+    /** Bilgisayardaki .ipsw dosyası: içindeki BuildManifest.plist'ten sürüm ve desteklenen modeller okunur */
+    data class Yerel(val dosya: File, val surum: String, val yapi: String, val modeller: List<String>) {
+        fun uyar(kod: String) = kod.isBlank() || modeller.isEmpty() || kod in modeller
+    }
+    fun yerelOku(f: File): Yerel {
+        if (!f.isFile) error("Dosya bulunamadı")
+        java.util.zip.ZipFile(f).use { z ->
+            val e = z.getEntry("BuildManifest.plist") ?: error("Bu dosya bir iPhone yazılımı (.ipsw) değil")
+            val text = z.getInputStream(e).use { it.readBytes() }.toString(Charsets.UTF_8)
+            if (!text.trimStart().startsWith("<")) error("Yazılım bilgisi okunamadı (ikili plist)")
+            val m = Plist.parse(text) as? Map<*, *> ?: error("Yazılım bilgisi okunamadı")
+            val types = (m["SupportedProductTypes"] as? List<*>)?.map { it.toString() }.orEmpty()
+            return Yerel(f, m["ProductVersion"]?.toString().orEmpty(), m["ProductBuildVersion"]?.toString().orEmpty(), types)
+        }
+    }
+
     /** idevicerestore çıktısındaki adım ve yüzde */
     data class Adim(val metin: String, val yuzde: Double?)
     fun adimCoz(line: String): Adim? {

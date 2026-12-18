@@ -30,5 +30,6 @@ Testten sonra USB hata ayıklamayı tekrar kapatabilirsiniz.
   - **Güncelle:** veriler kalır.
   - **Geri yükle:** telefondaki her şey silinir. Bul (Find My) açıksa kurulumda iCloud şifresi istenir.
   - Açılmayan telefon için **Kurtarma moduna al** ya da DFU talimatını kullanın.
+  - İnternetten indirmek yerine **Dosya seç (.ipsw)** ile bilgisayardaki bir yazılım dosyasını da yükleyebilirsiniz; dosyanın o modele ait olduğu kontrol edilir.
   - İnen iOS dosyaları `Kullanıcı klasörü\Cihazio\yazilim` içinde saklanır (her biri 6–9 GB). Yer açmak için silebilirsiniz.
   - Yükleme sırasında kabloyu çıkarmayın, bilgisayarı uyku moduna almayın. Arka USB girişleri ve orijinal kablo daha sorunsuzdur.

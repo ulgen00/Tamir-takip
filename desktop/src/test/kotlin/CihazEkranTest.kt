@@ -49,5 +49,7 @@ class CihazEkranTest {
         shot("cihaz-panic")
         onNodeWithText("Yazılım yükle").performClick(); waitForIdle()
         onNodeWithText("Kurtarma moduna al").assertExists()
+        onNodeWithText("Dosya seç (.ipsw)").assertExists()
+        shot("cihaz-yazilim")
     }
 }

@@ -55,7 +55,7 @@ fun CihazEkrani(
         }
     }
     val cihaz = cihazlar.firstOrNull { it.id == secili }
-    Column(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().background(c.bg).padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Cihaz bağla", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
             listOf("Bilgi ve test", "Panic analizi", "Yazılım yükle").forEachIndexed { i, t ->
@@ -82,7 +82,7 @@ fun CihazEkrani(
                 when (bolum) {
                     0 -> BilgiBolumu(vm, cihaz, open, okuyucu)
                     1 -> PanicBolumu(cihaz)
-                    else -> YazilimBolumu(cihaz)
+                    else -> YazilimBolumu(cihaz, okuyucu)
                 }
             }
         }
@@ -250,17 +250,19 @@ private fun PanicBolumu(cihaz: Cihaz?) {
 }
 
 @Composable
-private fun YazilimBolumu(cihaz: Cihaz?) {
+private fun YazilimBolumu(cihaz: Cihaz?, okuyucu: (Cihaz) -> Cihaz) {
     val c = LocalColors.current
     val scope = rememberCoroutineScope()
     var kod by remember(cihaz?.id) { mutableStateOf(cihaz?.kod.orEmpty()) }
     // Normal moddaki iPhone'un model kodu bilgi okunarak bulunur
     LaunchedEffect(cihaz?.id) {
         if (cihaz?.tur == Cihaz.Tur.IPHONE && kod.isBlank() && cihaz.durum == Cihaz.Durum.HAZIR)
-            kod = withContext(Dispatchers.IO) { runCatching { IPhone.oku(cihaz.id).kod }.getOrDefault("") }
+            kod = withContext(Dispatchers.IO) { runCatching { okuyucu(cihaz).kod }.getOrDefault("") }
     }
     var surumler by remember(kod) { mutableStateOf<List<Yazilim.Surum>>(emptyList()) }
     var secim by remember(kod) { mutableStateOf<Yazilim.Surum?>(null) }
+    /** Bilgisayardan seçilen .ipsw (seçiliyse internetteki sürüm yerine bu yüklenir) */
+    var yerel by remember(cihaz?.id) { mutableStateOf<Yazilim.Yerel?>(null) }
     var mesaj by remember { mutableStateOf("") }
     var ilerleme by remember { mutableStateOf<Float?>(null) }
     var adim by remember { mutableStateOf("") }
@@ -278,12 +280,13 @@ private fun YazilimBolumu(cihaz: Cihaz?) {
     }
     val iphone = cihaz?.tur == Cihaz.Tur.IPHONE
     fun baslat(sil: Boolean) {
-        val d = cihaz ?: return; val s = secim ?: return
+        val d = cihaz ?: return; val y = yerel; val s = secim
+        if (y == null && s == null) return
         calisiyor = true; iptal = false; log = emptyList(); mesaj = ""
         scope.launch {
             try {
-                adim = "Yazılım indiriliyor"
-                val f = withContext(Dispatchers.IO) { Yazilim.indir(s, { a, b -> ilerleme = if (b > 0) a.toFloat() / b else null; adim = "İndiriliyor: %.1f / %.1f GB".format(a / 1e9, b / 1e9) }) { iptal } }
+                adim = if (y != null) "Yükleme hazırlanıyor" else "Yazılım indiriliyor"
+                val f = y?.dosya ?: withContext(Dispatchers.IO) { Yazilim.indir(s!!, { a, b -> ilerleme = if (b > 0) a.toFloat() / b else null; adim = "İndiriliyor: %.1f / %.1f GB".format(a / 1e9, b / 1e9) }) { iptal } }
                 adim = "Yükleme başlıyor"; ilerleme = null
                 val normal = d.durum == Cihaz.Durum.HAZIR
                 val p = Yazilim.yukle(f, sil, if (normal) d.id else null, if (!normal) d.id.removePrefix("ecid:").takeIf { it.isNotBlank() } else null) { line ->
@@ -309,18 +312,38 @@ private fun YazilimBolumu(cihaz: Cihaz?) {
             }
             if (dfu) Text(Yazilim.dfuTalimati(kod), color = c.mut, modifier = Modifier.padding(top = 6.dp))
         }
-        if (cihaz != null && iphone && surumler.isNotEmpty()) AppCard {
+        if (cihaz != null && iphone) AppCard {
             Text("Apple'ın imzaladığı sürümler", fontWeight = FontWeight.SemiBold)
-            Text("Yalnızca Apple'ın hâlâ onayladığı sürümler yüklenebilir. İnen dosya ${Yazilim.klasor.path} klasöründe saklanır, aynı model için tekrar inmez.", color = c.mut, fontSize = 13.sp)
+            if (surumler.isEmpty()) Text(if (kod.isBlank()) "Model okunamadı; sürüm listesi gösterilemiyor. Bilgisayardaki bir yazılım dosyasını seçebilirsiniz." else "Sürüm listesi alınamadı. Bilgisayardaki bir yazılım dosyasını seçebilirsiniz.", color = c.mut, fontSize = 13.sp)
+            if (surumler.isNotEmpty()) Text("Yalnızca Apple'ın hâlâ onayladığı sürümler yüklenebilir. İnen dosya ${Yazilim.klasor.path} klasöründe saklanır, aynı model için tekrar inmez.", color = c.mut, fontSize = 13.sp)
             surumler.forEach { s ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(secim == s, { secim = s }, enabled = !calisiyor)
+                    RadioButton(yerel == null && secim == s, { secim = s; yerel = null }, enabled = !calisiyor)
                     Text("iOS ${s.surum} (${s.yapi}) · %.1f GB".format(s.boyut / 1e9) + if (Yazilim.hazir(s)) " · indirildi" else "")
                 }
             }
+            HorizontalDivider(Modifier.padding(vertical = 8.dp), color = c.line)
+            Text("Bilgisayardaki dosya", fontWeight = FontWeight.SemiBold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(yerel != null, null, enabled = yerel != null && !calisiyor)
+                Text(yerel?.let { "iOS ${it.surum} (${it.yapi}) · ${it.dosya.name}" } ?: "Seçilmedi", Modifier.weight(1f))
+                OutlinedButton({
+                    val f = dosyaSec("iPhone yazılımı seçin (.ipsw)", coklu = false, uzanti = "ipsw").firstOrNull() ?: return@OutlinedButton
+                    scope.launch {
+                        val r = withContext(Dispatchers.IO) { runCatching { Yazilim.yerelOku(f) } }
+                        r.onSuccess { y ->
+                            if (!y.uyar(kod)) { mesaj = "Hata: Bu dosya ${IPhone.modelAdi(kod)} için değil (${y.modeller.joinToString { IPhone.modelAdi(it) }})."; return@onSuccess }
+                            yerel = y; mesaj = ""
+                        }.onFailure { mesaj = "Hata: " + (it.message ?: "Dosya okunamadı") }
+                    }
+                }, enabled = !calisiyor) { Text("Dosya seç (.ipsw)") }
+                if (yerel != null) TextButton({ yerel = null }, enabled = !calisiyor) { Text("Kaldır") }
+            }
+            Text("Apple'ın imzalamadığı (eski) bir sürüm seçerseniz yükleme \"imzalanmıyor\" hatasıyla durur; telefona bir şey olmaz.", color = c.mut, fontSize = 13.sp)
+            val hazir = yerel != null || secim != null
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-                Button({ onay = false }, enabled = !calisiyor && secim != null && cihaz.durum == Cihaz.Durum.HAZIR) { Text("Güncelle (veriler kalır)") }
-                Button({ onay = true }, enabled = !calisiyor && secim != null, colors = ButtonDefaults.buttonColors(containerColor = c.out)) { Text("Geri yükle (her şey silinir)") }
+                Button({ onay = false }, enabled = !calisiyor && hazir && cihaz.durum == Cihaz.Durum.HAZIR) { Text("Güncelle (veriler kalır)") }
+                Button({ onay = true }, enabled = !calisiyor && hazir, colors = ButtonDefaults.buttonColors(containerColor = c.out)) { Text("Geri yükle (her şey silinir)") }
                 if (calisiyor) OutlinedButton({ iptal = true; surec?.destroy() }) { Text("Durdur") }
             }
         }
@@ -338,15 +361,18 @@ private fun YazilimBolumu(cihaz: Cihaz?) {
     onay?.let { sil ->
         AlertDialog({ onay = null },
             title = { Text(if (sil) "Telefondaki her şey silinsin mi?" else "Yazılım güncellensin mi?") },
-            text = { Text(if (sil) "iOS ${secim?.surum} temiz olarak yüklenecek. Telefondaki bütün fotoğraflar, uygulamalar ve veriler kalıcı olarak silinir. Bul (Find My) açıksa telefon kurulumda iCloud şifresi ister." else "iOS ${secim?.surum} veriler silinmeden yüklenecek. Yine de önemli veriler için müşteriden yedek almasını isteyin.") },
+            text = { Text(if (sil) "iOS ${yerel?.surum ?: secim?.surum} temiz olarak yüklenecek. Telefondaki bütün fotoğraflar, uygulamalar ve veriler kalıcı olarak silinir. Bul (Find My) açıksa telefon kurulumda iCloud şifresi ister." else "iOS ${yerel?.surum ?: secim?.surum} veriler silinmeden yüklenecek. Yine de önemli veriler için müşteriden yedek almasını isteyin.") },
             confirmButton = { TextButton({ onay = null; baslat(sil) }) { Text(if (sil) "Sil ve yükle" else "Güncelle", color = if (sil) c.out else c.acc) } },
             dismissButton = { TextButton({ onay = null }) { Text("Vazgeç") } })
     }
 }
 
 /** Dosya seçme penceresi (birden çok dosya) */
-fun dosyaSec(baslik: String): List<File> {
+fun dosyaSec(baslik: String, coklu: Boolean = true, uzanti: String? = null): List<File> {
     val d = java.awt.FileDialog(null as java.awt.Frame?, baslik, java.awt.FileDialog.LOAD)
-    d.isMultipleMode = true; d.isVisible = true
+    d.isMultipleMode = coklu
+    // Windows dosya penceresi süzgeci "file" kalıbıyla, diğerleri FilenameFilter ile çalışır
+    if (uzanti != null) { d.file = "*.$uzanti"; d.setFilenameFilter { _, n -> n.endsWith(".$uzanti", true) } }
+    d.isVisible = true
     return d.files?.toList().orEmpty()
 }
