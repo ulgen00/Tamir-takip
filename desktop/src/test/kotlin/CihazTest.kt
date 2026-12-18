@@ -130,4 +130,20 @@ class CihazTest {
         assertTrue(Kurulum.atlaCoz(Araclar.Sonuc(1, "HATA: telefon reddetti: <dict><key>ErrorType</key></dict> (0)\n", "")).mesaj.contains("tamamlanmış"))
         assertTrue(Kurulum.EKRANLAR.keys.containsAll(listOf("Location", "AppleID", "Passcode", "Siri")))
     }
+
+    @Test fun genelIlerleme() {
+        val g = GenelIlerleme()
+        val satirlar = listOf("Extracting BuildManifest from IPSW", "Getting ApNonce in normal mode... 01 02", "Sending TSS request attempt 1... response successfully received",
+            "Entering recovery mode...", "Device entered recovery mode", "Sending iBEC (1234 bytes)...", "[==========          ]  50.0%", "Waiting for device to enter restore mode...",
+            "Connected to com.apple.mobile.restored", "Waiting for NAND (28)", "Creating partition map (11)", "About to send filesystem...", "Sending filesystem now...",
+            "[====                ]  20.0%", "[==========          ]  50.0%", "[====================] 100.0%", "Done sending filesystem", "Verifying restore (14)", "[==========          ]  50.0%",
+            "Flashing firmware (18)", "Yonkers,SysTopPatch1: 45.0%", "Updating Baseband in progress...", "Unknown operation (85)", "Status: Restore Finished", "DONE")
+        var onceki = 0.0; val degerler = mutableListOf<Double>()
+        for (l in satirlar) { val v = g.satir(l); assertTrue("$l: $v < $onceki", v >= onceki); onceki = v; degerler += v }
+        // Bileşen yüzdesi ve iBEC çubuğu genel çubuğu fırlatmaz; dosya sistemi %50 iken genel yaklaşık %40
+        assertTrue(degerler[6] < 0.15)
+        assertEquals(0.395, degerler[14], 0.01)
+        assertTrue(degerler[20] < 0.8)
+        assertEquals(1.0, degerler.last(), 0.0001)
+    }
 }

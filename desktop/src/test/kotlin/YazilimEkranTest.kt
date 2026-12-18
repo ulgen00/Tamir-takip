@@ -22,7 +22,7 @@ class YazilimEkranTest {
     @Test fun ekran() = runDesktopComposeUiTest(width = 1280, height = 820) {
         val vm = AppViewModel(DesktopApp)
         val st = YazilimDurum().apply {
-            kod = "iPhone15,2"; listeHata = "örnek"; calisiyor = true; adim = "Sistem dosyaları telefona gönderiliyor (en uzun adım)"; ilerleme = 0.42f
+            kod = "iPhone15,2"; listeHata = "örnek"; calisiyor = true; adim = "Sistem dosyaları telefona gönderiliyor (en uzun adım)"; ilerleme = 0.38f; adimYuzde = 0.47f
             listOf("idevicerestore 1.0.0", "Found device in Normal mode", "ECID: 6786452103610398", "Identified device as d73ap, iPhone15,2", "Device Product Version: 27.3",
                 "IPSW Product Version: 27.3", "Variant: Customer Erase Install (IPSW)", "This restore will erase all device data.", "Checking IPSW for required components...",
                 "All required components found in IPSW", "Getting ApNonce in normal mode... f6 b3", "Trying to fetch new SHSH blob", "Received SHSH blobs",

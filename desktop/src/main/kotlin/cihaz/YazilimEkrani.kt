@@ -35,7 +35,11 @@ class YazilimDurum {
     var calisiyor by mutableStateOf(false)
     var iptal = false
     var surec: Process? = null
-    var ilerleme by mutableStateOf<Float?>(null)
+    var ilerleme by mutableStateOf<Float?>(null)        // genel ilerleme (üstteki çubuk)
+    var adimYuzde by mutableStateOf<Float?>(null)       // o anki adımın kendi yüzdesi (bilgi olarak)
+    // Genel çubukta paylar: indirme (gerekirse), yükleme, yükleme sonrası (aktivasyon/atlama)
+    private var yA = 0.0; private var yB = 1.0
+    private fun genel(x: Double) { ilerleme = (yA + (yB - yA) * x).toFloat().coerceIn(0f, 1f) }
     var adim by mutableStateOf("")
     var sonuc by mutableStateOf<Pair<Boolean, String>?>(null)   // (başarılı mı, açıklama)
     val satirlar = mutableStateListOf<Pair<String, Ceviri.Satir>>()
@@ -50,7 +54,7 @@ class YazilimDurum {
     suspend fun kurulumAdimlari(udid: String, aktiveEt: Boolean, atlaEt: Boolean) {
         var aktif = false
         if (aktiveEt) {
-            adim = "Aktivasyon"; ilerleme = null
+            adim = "Aktivasyon"; genel(0.45)
             val durum = withContext(Dispatchers.IO) { Kurulum.aktifMi(udid) }
             if (durum == true) { ekle("Telefon zaten aktive edilmiş", Ceviri.Tur.BASARI); aktif = true }
             else {
@@ -68,8 +72,9 @@ class YazilimDurum {
                 if (c.sonuc == Kurulum.Sonuc.KILITLI) { if (atlaEt) ekle("Kilit açılmadan kurulum ekranları atlanamaz", Ceviri.Tur.UYARI); return }
             }
         } else aktif = withContext(Dispatchers.IO) { Kurulum.aktifMi(udid) } != false
+        genel(if (atlaEt) 0.7 else 1.0)
         if (atlaEt && !iptal) {
-            adim = "Kurulum ekranları"
+            adim = "Kurulum ekranları"; genel(0.75)
             if (!aktif) { ekle("Telefon aktive edilmeden kurulum ekranları atlanamaz", Ceviri.Tur.UYARI); return }
             if (withContext(Dispatchers.IO) { Kurulum.kurulumBittiMi(udid) } == true) {
                 ekle("Telefonun kurulumu zaten tamamlanmış; ekranları atlamak için telefon sıfırlanmış (Merhaba ekranında) olmalı", Ceviri.Tur.UYARI); return
@@ -79,6 +84,7 @@ class YazilimDurum {
             val c = withContext(Dispatchers.IO) { Kurulum.atla(udid, ekranlar) }
             ekle(c.mesaj, if (c.sonuc == Kurulum.Sonuc.TAMAM) Ceviri.Tur.BASARI else Ceviri.Tur.HATA)
             if (c.sonuc == Kurulum.Sonuc.TAMAM) {
+                genel(1.0)
                 val r = withContext(Dispatchers.IO) { Kurulum.yenidenBaslat(udid) }
                 if (r.ok) ekle("Ayarın uygulanması için telefon yeniden başlatılıyor. Açılınca yalnızca dil ve bölge gibi birkaç ekran sorulacak.", Ceviri.Tur.BILGI)
                 else ekle("Telefonu bir kez kapatıp açın; açılınca seçilen ekranlar atlanacak.", Ceviri.Tur.BILGI)
@@ -88,14 +94,14 @@ class YazilimDurum {
 
     /** Bağlı telefonda elle: aktive et ve/veya kurulumu atla */
     fun kurulumBaslat(scope: CoroutineScope, d: Cihaz, aktiveEt: Boolean, atlaEt: Boolean) {
-        calisiyor = true; iptal = false; sonuc = null; hedef = d
+        calisiyor = true; iptal = false; sonuc = null; hedef = d; yA = 0.0; yB = 1.0; ilerleme = 0f; adimYuzde = null
         ekle(if (aktiveEt && atlaEt) "Aktivasyon ve kurulum atlama başladı: ${d.ad}" else if (aktiveEt) "Aktivasyon başladı: ${d.ad}" else "Kurulum ekranlarını atlama başladı: ${d.ad}", Ceviri.Tur.BILGI)
         scope.launch {
             Yazilim.mesgul = true
             try { kurulumAdimlari(d.id, aktiveEt, atlaEt) }
             catch (e: Exception) { ekle(e.message ?: "Hata", Ceviri.Tur.HATA) }
             finally { Yazilim.mesgul = false }
-            calisiyor = false; ilerleme = null; adim = ""
+            calisiyor = false; ilerleme = null; adimYuzde = null; adim = ""
         }
     }
 
@@ -103,6 +109,11 @@ class YazilimDurum {
         val y = yerel; val s = secim
         if (y == null && s == null) return
         calisiyor = true; iptal = false; sonuc = null; satirlar.clear(); ham.clear(); hedef = d
+        val indirilecek = y == null && s != null && !Yazilim.hazir(s)
+        val sonrasi = Kurulum.otoAktive || (sil && Kurulum.otoAtla)
+        // Pay: indirme %30, yükleme kalan, yükleme sonrası %8
+        val iSon = if (sonrasi) 0.92 else 1.0
+        yA = 0.0; yB = if (indirilecek) 0.30 else 0.0; ilerleme = 0f; adimYuzde = null
         ekle("İşlem başladı: ${d.ad} · " + if (sil) "Geri yükleme (her şey silinecek)" else "Güncelleme (veriler korunacak)", Ceviri.Tur.BILGI)
         scope.launch {
             Yazilim.mesgul = true
@@ -112,25 +123,29 @@ class YazilimDurum {
                     if (Yazilim.hazir(s!!)) ekle("iOS ${s.surum} daha önce indirilmiş, tekrar indirilmeyecek", Ceviri.Tur.BILGI)
                     else ekle("iOS ${s.surum} Apple'ın sunucusundan indiriliyor (%.1f GB)".format(s.boyut / 1e9), Ceviri.Tur.ADIM)
                     adim = "Yazılım indiriliyor"
-                    val file = withContext(Dispatchers.IO) { Yazilim.indir(s, { a, b -> ilerleme = if (b > 0) a.toFloat() / b else null; adim = "İndiriliyor: %.1f / %.1f GB".format(a / 1e9, b / 1e9) }) { iptal } }
+                    val file = withContext(Dispatchers.IO) { Yazilim.indir(s, { a, b -> if (b > 0) { adimYuzde = a.toFloat() / b; genel(a.toDouble() / b) }; adim = "İndiriliyor: %.1f / %.1f GB".format(a / 1e9, b / 1e9) }) { iptal } }
                     ekle("İndirme tamamlandı ve dosya doğrulandı (SHA-1)", Ceviri.Tur.BASARI)
                     file
                 }
-                adim = "Yükleme başlıyor"; ilerleme = null
+                adim = "Yükleme başlıyor"; adimYuzde = null
+                yA = if (indirilecek) 0.30 else 0.0; yB = iSon; genel(0.0)
+                val gi = GenelIlerleme()
                 val normal = d.durum == Cihaz.Durum.HAZIR
                 val p = Yazilim.yukle(f, sil, if (normal) d.id else null, if (!normal) d.id.removePrefix("ecid:").takeIf { it.isNotBlank() } else null) { line ->
                     synchronized(ham) { ham += line; if (ham.size > 3000) ham.subList(0, 500).clear() }
-                    Yazilim.adimCoz(line)?.yuzde?.let { ilerleme = (it / 100).toFloat() }
+                    Yazilim.adimCoz(line)?.yuzde?.let { adimYuzde = (it / 100).toFloat() }
+                    genel(gi.satir(line))
                     Ceviri.ilerlemeAdi(line)?.let { adim = it }
                     // Çevrilemeyen satırlar Türkçe kayda girmez (ham kayıtta durur)
                     Ceviri.cevir(line)?.takeIf { it.tur != Ceviri.Tur.AYRINTI }?.let { t ->
                         // Aynı satır art arda gelirse tekrar yazılmaz
                         if (satirlar.lastOrNull()?.second?.metin != t.metin) ekle(t.metin, t.tur)
-                        if (t.tur == Ceviri.Tur.ADIM || t.tur == Ceviri.Tur.BASARI) { adim = t.metin; if (!line.contains('%')) ilerleme = null }
+                        if (t.tur == Ceviri.Tur.ADIM || t.tur == Ceviri.Tur.BASARI) { adim = t.metin; if (!line.contains('%')) adimYuzde = null }
                     }
                 }
                 surec = p
                 val kodu = withContext(Dispatchers.IO) { p.waitFor() }
+                if (kodu == 0) { yA = 0.0; yB = 1.0; genel(iSon); adimYuzde = null }
                 sonuc = if (kodu == 0) true to "Yükleme tamamlandı. Telefon yeniden başlıyor; kurulum ekranı gelene kadar kabloyu çıkarmayın."
                 else false to Yazilim.hataAciklama(synchronized(ham) { ham.joinToString("\n") }) + " (kod $kodu)"
                 ekle(sonuc!!.second, if (kodu == 0) Ceviri.Tur.BASARI else Ceviri.Tur.HATA)
@@ -138,11 +153,12 @@ class YazilimDurum {
                 val akt = Kurulum.otoAktive; val atl = sil && Kurulum.otoAtla
                 if (kodu == 0 && !iptal && (akt || atl)) {
                     ekle("Telefonun açılması bekleniyor (birkaç dakika sürebilir)", Ceviri.Tur.ADIM)
+                    yA = iSon; yB = 1.0; genel(0.0)
                     adim = "Telefonun açılması bekleniyor"
                     val t = withContext(Dispatchers.IO) { Kurulum.bekle { iptal } }
                     if (t == null) ekle("Telefon normal modda görünmedi. Açıldıktan sonra soldaki 'Şimdi aktive et' / 'Kurulumu atla' düğmelerini kullanabilirsiniz.", Ceviri.Tur.UYARI)
                     else {
-                        ekle("Telefon açıldı", Ceviri.Tur.BASARI)
+                        ekle("Telefon açıldı", Ceviri.Tur.BASARI); genel(0.35)
                         withContext(Dispatchers.IO) { Thread.sleep(15_000) }   // servislerin hazır olması için
                         kurulumAdimlari(t.id, akt, atl)
                     }
@@ -152,7 +168,7 @@ class YazilimDurum {
             } finally {
                 Yazilim.mesgul = false
             }
-            calisiyor = false; surec = null; ilerleme = null; adim = ""
+            calisiyor = false; surec = null; ilerleme = null; adimYuzde = null; adim = ""
         }
     }
 }
@@ -252,11 +268,12 @@ fun YazilimSag(st: YazilimDurum) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(when { st.calisiyor -> st.adim.ifBlank { "Çalışıyor…" }; st.sonuc?.first == true -> "Tamamlandı"; st.sonuc != null -> "İşlem başarısız"; else -> "Yapılan işlemler burada anlık olarak görünecek" },
                     Modifier.weight(1f), fontWeight = FontWeight.SemiBold, color = when { st.sonuc?.first == false && !st.calisiyor -> c.out; st.sonuc?.first == true -> c.inc; else -> c.ink })
-                st.ilerleme?.let { Text("%%%.0f".format(it * 100), color = c.mut) }
+                if (st.calisiyor) st.ilerleme?.let { Text("Genel %%%.0f".format(it * 100), color = c.acc, fontWeight = FontWeight.SemiBold) }
             }
             if (st.calisiyor) {
                 val p = st.ilerleme
-                if (p != null) LinearProgressIndicator({ p }, Modifier.fillMaxWidth().padding(top = 8.dp)) else LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
+                if (p != null) LinearProgressIndicator({ p }, Modifier.fillMaxWidth().padding(top = 8.dp).height(8.dp)) else LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp).height(8.dp))
+                st.adimYuzde?.let { Text("Bu adım: %%%.0f".format(it * 100), color = c.mut, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)) }
                 Text("Bitene kadar kabloyu çıkarmayın ve bilgisayarı uyku moduna almayın. Telefon birkaç kez yeniden başlayabilir.", color = c.out, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
             }
             st.sonuc?.let { (ok, t) -> if (!st.calisiyor) Text(t, color = if (ok) c.inc else c.out, modifier = Modifier.padding(top = 6.dp)) }
