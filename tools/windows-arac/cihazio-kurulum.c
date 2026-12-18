@@ -7,6 +7,8 @@
  * Kullanım:
  *   cihazio-kurulum [-u UDID] atla ANAHTAR...   SkipSetup listesini yazar (ör. Location Siri Passcode ...)
  *   cihazio-kurulum [-u UDID] durum              Telefondaki yapılandırmayı yazdırır
+ *   cihazio-kurulum [-u UDID] esles              Eşleşmeyi dener; eski (geçersiz) kayıt varsa silip yeniden eşleşir
+ *                                                Çıktı: "ESLESME <adım> <kod>" satırları, son satır TAMAM ya da HATA
  * Çıktı: son satır "TAMAM" ya da "HATA: ..." (çıkış kodu 0 / 1)
  */
 #include <stdio.h>
@@ -15,6 +17,7 @@
 #include <libimobiledevice/libimobiledevice.h>
 #include <libimobiledevice/lockdown.h>
 #include <libimobiledevice/property_list_service.h>
+#include <usbmuxd.h>
 #include <plist/plist.h>
 
 static property_list_service_client_t svc = NULL;
@@ -53,6 +56,33 @@ static plist_t tip(const char *t) {
 	return d;
 }
 
+/* Eşleşme: önce mevcut kayıtla oturum açmayı dener; olmazsa (telefon silinince eski kayıt geçersiz kalır)
+   bilgisayardaki kaydı siler, yeniden eşleşir ve oturumu tekrar dener. */
+static int esles(idevice_t dev) {
+	char *u = NULL; idevice_get_udid(dev, &u);
+	lockdownd_client_t l = NULL;
+	lockdownd_error_t e = lockdownd_client_new_with_handshake(dev, &l, "cihazio");
+	printf("ESLESME oturum %d\n", e);
+	if (e == LOCKDOWN_E_SUCCESS) { lockdownd_client_free(l); free(u); printf("TAMAM\n"); return 0; }
+	int d = u ? usbmuxd_delete_pair_record(u) : -1;
+	printf("ESLESME kayit_sil %d\n", d);
+	free(u);
+	l = NULL;
+	e = lockdownd_client_new(dev, &l, "cihazio");
+	printf("ESLESME baglanti %d\n", e);
+	if (e != LOCKDOWN_E_SUCCESS) { printf("HATA: telefona bağlanılamadı (%d)\n", e); return 1; }
+	e = lockdownd_pair(l, NULL);
+	printf("ESLESME esles %d\n", e);
+	lockdownd_client_free(l); l = NULL;
+	if (e != LOCKDOWN_E_SUCCESS) { printf("HATA: eşleşilemedi (%d)\n", e); return 1; }
+	e = lockdownd_client_new_with_handshake(dev, &l, "cihazio");
+	printf("ESLESME oturum2 %d\n", e);
+	if (l) lockdownd_client_free(l);
+	if (e != LOCKDOWN_E_SUCCESS) { printf("HATA: eşleşme sonrası oturum açılamadı (%d)\n", e); return 1; }
+	printf("TAMAM\n");
+	return 0;
+}
+
 int main(int argc, char **argv) {
 	const char *udid = NULL;
 	int i = 1;
@@ -63,6 +93,7 @@ int main(int argc, char **argv) {
 	idevice_t dev = NULL;
 	if (idevice_new_with_options(&dev, udid, IDEVICE_LOOKUP_USBMUX) != IDEVICE_E_SUCCESS)
 		return fail("telefon bulunamadı", 0);
+	if (strcmp(komut, "esles") == 0) { int r = esles(dev); idevice_free(dev); fflush(stdout); return r; }
 	lockdownd_client_t ld = NULL;
 	lockdownd_error_t le = lockdownd_client_new_with_handshake(dev, &ld, "cihazio");
 	if (le != LOCKDOWN_E_SUCCESS) { idevice_free(dev); return fail("telefonla eşleşilemedi (telefonda 'Bu bilgisayara güven' onayı gerekebilir)", le); }

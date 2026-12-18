@@ -76,21 +76,27 @@ class YazilimDurum {
             val durum = withContext(Dispatchers.IO) { Kurulum.aktifMi(udid) }
             if (durum == true) { ekle("Telefon zaten aktive edilmiş", Ceviri.Tur.BASARI); aktif = true }
             else {
-                ekle("Telefon Apple'ın sunucusundan aktive ediliyor", Ceviri.Tur.ADIM)
+                // Önce eşleşme: telefon silindiyse bilgisayardaki eski kayıt geçersizdir, silinip yeniden eşleşilir
+                adim = "Telefonla eşleşiliyor"
+                val e0 = withContext(Dispatchers.IO) { Kurulum.esles(udid) }
+                ekle(e0.mesaj, if (e0.ok) Ceviri.Tur.BASARI else Ceviri.Tur.UYARI)
+                ekle("Telefon Apple'ın sunucusundan aktive ediliyor", Ceviri.Tur.ADIM); adim = "Aktive ediliyor"
                 var c = withContext(Dispatchers.IO) { Kurulum.aktive(udid) }
                 // Telefon henüz hazır değilse (lockdownd yok) daha uzun ve daha çok denenir; diğer hatalarda 2 kez
                 var deneme = 1
                 while (c.sonuc == Kurulum.Sonuc.HATA && !iptal && (if (c.bekle) deneme < 10 else deneme < 3)) {
-                    if (c.bekle && deneme == 1) ekle("Telefon kurulum ekranındayken bağlantı için birkaç ekran ilerletmek gerekebilir: dil ve ülkeyi seçip Wi-Fi'ye bağlanın, 'Etkinleştiriliyor' ekranına kadar gidin. Program beklemeye devam ediyor.", Ceviri.Tur.BILGI)
                     ekle(c.mesaj + " · tekrar deneniyor (${deneme})", Ceviri.Tur.UYARI)
                     adim = if (c.bekle) "Telefonun hazır olması bekleniyor" else "Aktivasyon tekrar deneniyor"
-                    withContext(Dispatchers.IO) { Thread.sleep(if (c.bekle) 10_000 else 15_000) }
+                    kotlinx.coroutines.delay(if (c.bekle) 8_000L else 15_000L)
                     if (iptal) break
-                    // Telefon henüz "Güven" istemeden eşleşebiliyorsa eşleşmeyi dene (bağlantı için gerekebilir)
-                    if (c.bekle) withContext(Dispatchers.IO) { Araclar.run("idevicepair", "-u", udid, "pair", timeoutSec = 10) }
+                    // Bağlantı yoksa eşleşme yenilenir; sonucu (değiştiyse) kayda yazılır
+                    if (c.bekle) {
+                        val e = withContext(Dispatchers.IO) { Kurulum.esles(udid) }
+                        if (satirlar.lastOrNull()?.second?.metin != e.mesaj) ekle(e.mesaj, if (e.ok) Ceviri.Tur.BASARI else Ceviri.Tur.UYARI)
+                    }
                     c = withContext(Dispatchers.IO) { Kurulum.aktive(udid) }; deneme++
                 }
-                if (c.bekle) ekle("Telefonla bağlantı kurulamadı. Telefonu 'Etkinleştiriliyor' / Wi-Fi ekranına getirip 'Şimdi aktive et'e tekrar basın.", Ceviri.Tur.HATA)
+                if (c.bekle) ekle("Telefonla bağlantı kurulamadı. Kabloyu çıkarıp takın, 'Bu bilgisayara güven' sorusu çıkarsa Güven'e basın ve 'Şimdi aktive et'e tekrar basın. Sorun sürerse Ham kayıttaki hata kodunu gönderin.", Ceviri.Tur.HATA)
                 // Aktivasyon Kilidi: sahibinin Apple hesabı ve şifresi sorulur
                 var icloudDeneme = 0
                 while (c.sonuc == Kurulum.Sonuc.KILITLI && c.alanlar.isNotEmpty() && !iptal && icloudDeneme < 5) {

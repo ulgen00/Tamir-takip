@@ -158,4 +158,14 @@ class CihazTest {
         Bildirim.goster(true, "Yazılım yükleme tamamlandı", "iPhone 13: bitti")
         assertEquals("Yazılım yükleme tamamlandı", Bildirim.acik?.second)
     }
+
+    @Test fun esles() {
+        val ok = Kurulum.eslesCoz(Araclar.Sonuc(0, "ESLESME oturum -21\nESLESME kayit_sil 0\nESLESME baglanti 0\nESLESME esles 0\nESLESME oturum2 0\nTAMAM\n", ""))
+        assertTrue(ok.ok); assertTrue(ok.kayitYenilendi); assertTrue(ok.mesaj.contains("yeniden eşleşildi"))
+        assertTrue(Kurulum.eslesCoz(Araclar.Sonuc(0, "ESLESME oturum 0\nTAMAM\n", "")).let { it.ok && !it.kayitYenilendi })
+        val k = Kurulum.eslesCoz(Araclar.Sonuc(1, "ESLESME oturum -5\nESLESME kayit_sil 0\nESLESME baglanti 0\nESLESME esles -19\nHATA: eşleşilemedi (-19)\n", ""))
+        assertFalse(k.ok); assertTrue(k.mesaj, k.mesaj.contains("güven", ignoreCase = true))
+        val a = Kurulum.aktiveCoz(Araclar.Sonuc(1, "", "Failed to connect to lockdownd (-21)\n"))
+        assertTrue(a.bekle); assertTrue(a.mesaj, a.mesaj.contains("geçersiz"))
+    }
 }

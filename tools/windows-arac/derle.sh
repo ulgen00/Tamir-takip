@@ -89,6 +89,12 @@ if ! grep -q CIHAZIO_ALAN $F; then
   grep -q "CIHAZIO_ALAN_%s" $F && grep -q "if (cihazio_doldu) cihazio_tekrar = 1;" $F && grep -q "static int cihazio_doldu" $F || { echo "ideviceactivation yaması uygulanamadı"; exit 1; }
   rm -f $P/.ok-libideviceactivation
 fi
+# lockdownd bağlantı hatasının kodu da yazılsın (sebebi görmek için)
+if ! grep -q "Failed to connect to lockdownd (%d)" $F; then
+  perl -0pi -e 's/if \(LOCKDOWN_E_SUCCESS != lockdownd_client_new_with_handshake\(device, &lockdown, "ideviceactivation"\)\) \{\n\t\tfprintf\(stderr, "Failed to connect to lockdownd\\n"\);/lockdownd_error_t cz_le;\n\tif (LOCKDOWN_E_SUCCESS != (cz_le = lockdownd_client_new_with_handshake(device, &lockdown, "ideviceactivation"))) {\n\t\tfprintf(stderr, "Failed to connect to lockdownd (%d)\\n", cz_le);/' $F
+  grep -q "Failed to connect to lockdownd (%d)" $F || { echo "ideviceactivation hata kodu yaması uygulanamadı"; exit 1; }
+  rm -f $P/.ok-libideviceactivation
+fi
 CFLAGS="$CFLAGS -DLIBXML_STATIC -DCURL_STATICLIB" lib libideviceactivation libimobiledevice/libideviceactivation
 # Kurulum ekranlarını atlama aracı (Apple Configurator'ın da kullandığı MCInstall servisi)
 $H-gcc -O2 -static -I$P/include "$D/cihazio-kurulum.c" -o $P/bin/cihazio-kurulum.exe -L$P/lib \

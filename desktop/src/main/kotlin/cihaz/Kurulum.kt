@@ -104,9 +104,40 @@ object Kurulum {
             t.contains("Failed to send request", true) || t.contains("drmHandshake", true) -> Cevap(Sonuc.HATA, "Apple'ın aktivasyon sunucusuna bağlanılamadı. İnternet bağlantısını kontrol edin.")
             sunucu() != null -> Cevap(Sonuc.HATA, "Apple aktivasyon sunucusu reddetti: ${sunucu()}")
             t.contains("No device found", true) || t.contains("not found", true) -> Cevap(Sonuc.HATA, "Telefon bulunamadı; kabloyu kontrol edin")
-            t.contains("lockdownd", true) || t.contains("Could not connect", true) -> Cevap(Sonuc.HATA, "Telefonla bağlantı kurulamadı (telefon henüz hazır değil)", bekle = true)
+            t.contains("lockdownd", true) || t.contains("Could not connect", true) -> Cevap(Sonuc.HATA,
+                "Telefonla bağlantı kurulamadı" + (Regex("lockdownd \\((-?\\d+)\\)").find(t)?.groupValues?.get(1)?.toIntOrNull()?.let { " (${lockdownTr(it)})" } ?: ""), bekle = true)
             else -> Cevap(Sonuc.HATA, "Aktive edilemedi: " + t.trim().lines().lastOrNull { it.isNotBlank() }.orEmpty().take(200))
         }
+    }
+
+    /** lockdownd hata kodu → Türkçe sebep */
+    fun lockdownTr(kod: Int): String = when (kod) {
+        -5 -> "şifreli bağlantı kurulamadı (eski eşleşme kaydı)"
+        -21, -20 -> "eşleşme kaydı geçersiz (telefon silindiği için eski kayıt kullanılamıyor)"
+        -29, -31, -2 -> "eşleşme kaydı yok ya da bozuk"
+        -30 -> "eşleşme kaydı bilgisayara yazılamadı (Apple Mobile Device Service çalışıyor mu?)"
+        -7 -> "eşleşme kaydı okunamadı (Apple Mobile Device Service yanıt vermiyor)"
+        -8 -> "USB bağlantı hatası"
+        -17 -> "telefonda ekran parolası var; kilidi açın"
+        -18 -> "telefonda 'Güvenme' seçildi"
+        -19 -> "telefonda 'Bu bilgisayara güven' onayı bekleniyor"
+        -36 -> "bu bağlantı üzerinden eşleşmeye izin verilmiyor"
+        -4 -> "eşleşme başarısız"
+        else -> "hata kodu $kod"
+    }
+
+    class Esles(val ok: Boolean, val mesaj: String, val kayitYenilendi: Boolean)
+    /** Eşleşmeyi kontrol eder; eski (geçersiz) kayıt varsa silip yeniden eşleşir */
+    fun esles(udid: String): Esles = eslesCoz(Araclar.run("cihazio-kurulum", "-u", udid, "esles", timeoutSec = 40))
+    fun eslesCoz(r: Araclar.Sonuc): Esles {
+        val t = r.cikti + "\n" + r.hata
+        val adim = Regex("ESLESME (\\w+) (-?\\d+)").findAll(t).associate { it.groupValues[1] to it.groupValues[2].toInt() }
+        val yenilendi = "esles" in adim
+        if (t.lines().any { it.trim() == "TAMAM" }) return Esles(true, if (yenilendi) "Eski eşleşme kaydı silindi, telefonla yeniden eşleşildi" else "Telefonla eşleşme geçerli", yenilendi)
+        val kod = adim["oturum2"] ?: adim["esles"] ?: adim["baglanti"] ?: adim["oturum"]
+        val neden = kod?.let { lockdownTr(it) } ?: t.lines().lastOrNull { it.isNotBlank() }?.removePrefix("HATA: ")?.take(160).orEmpty()
+        val asama = when { "oturum2" in adim -> "Yeniden eşleşildi ama oturum açılamadı"; "esles" in adim -> "Yeniden eşleşme başarısız"; "baglanti" in adim -> "Telefona bağlanılamadı"; else -> "Eşleşme başarısız" }
+        return Esles(false, "$asama: $neden", yenilendi)
     }
 
     fun atla(udid: String, ekranlar: Collection<String>): Cevap = atlaCoz(Araclar.run("cihazio-kurulum", "-u", udid, "atla", *ekranlar.toTypedArray(), timeoutSec = 30))
