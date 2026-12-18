@@ -53,6 +53,9 @@ object Kurulum {
     var otoAtla: Boolean
         get() = pref?.getBoolean("otoAtla", true) ?: true
         set(v) { runCatching { pref?.putBoolean("otoAtla", v) } }
+    var sesli: Boolean
+        get() = pref?.getBoolean("sesli", true) ?: true
+        set(v) { runCatching { pref?.putBoolean("sesli", v) } }
     var secili: Set<String>
         get() = pref?.get("ekranlar", null)?.split(',')?.filter { it in EKRANLAR }?.toSet() ?: EKRANLAR.keys
         set(v) { runCatching { pref?.put("ekranlar", v.joinToString(",")) } }

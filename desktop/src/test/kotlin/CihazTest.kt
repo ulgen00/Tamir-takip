@@ -146,4 +146,9 @@ class CihazTest {
         assertTrue(degerler[20] < 0.8)
         assertEquals(1.0, degerler.last(), 0.0001)
     }
+
+    @Test fun ses() {
+        // Ses kartı olmayan ortamda da hata fırlatmamalı (arka planda çalar)
+        Ses.cal(true); Ses.cal(false); Thread.sleep(300)
+    }
 }

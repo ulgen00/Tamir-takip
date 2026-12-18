@@ -56,7 +56,8 @@ class YazilimDurum {
     fun ekle(metin: String, tur: Ceviri.Tur) { satirlar += saat.format(Date()) to Ceviri.Satir(metin, tur); if (satirlar.size > 1500) satirlar.removeRange(0, 300) }
 
     /** Aktivasyon ve kurulum ekranlarını atlama (yükleme sonrası ya da elle) */
-    suspend fun kurulumAdimlari(udid: String, aktiveEt: Boolean, atlaEt: Boolean) {
+    /** Başarılıysa true */
+    suspend fun kurulumAdimlari(udid: String, aktiveEt: Boolean, atlaEt: Boolean): Boolean {
         var aktif = false
         if (aktiveEt) {
             adim = "Aktivasyon"; genel(0.45)
@@ -74,15 +75,16 @@ class YazilimDurum {
                 }
                 aktif = c.sonuc == Kurulum.Sonuc.TAMAM || c.sonuc == Kurulum.Sonuc.ZATEN
                 ekle(c.mesaj, if (aktif) Ceviri.Tur.BASARI else Ceviri.Tur.HATA)
-                if (c.sonuc == Kurulum.Sonuc.KILITLI) { if (atlaEt) ekle("Kilit açılmadan kurulum ekranları atlanamaz", Ceviri.Tur.UYARI); return }
+                if (!aktif && !atlaEt) return false
+                if (c.sonuc == Kurulum.Sonuc.KILITLI) { if (atlaEt) ekle("Kilit açılmadan kurulum ekranları atlanamaz", Ceviri.Tur.UYARI); return false }
             }
         } else aktif = withContext(Dispatchers.IO) { Kurulum.aktifMi(udid) } != false
         genel(if (atlaEt) 0.7 else 1.0)
         if (atlaEt && !iptal) {
             adim = "Kurulum ekranları"; genel(0.75)
-            if (!aktif) { ekle("Telefon aktive edilmeden kurulum ekranları atlanamaz", Ceviri.Tur.UYARI); return }
+            if (!aktif) { ekle("Telefon aktive edilmeden kurulum ekranları atlanamaz", Ceviri.Tur.UYARI); return false }
             if (withContext(Dispatchers.IO) { Kurulum.kurulumBittiMi(udid) } == true) {
-                ekle("Telefonun kurulumu zaten tamamlanmış; ekranları atlamak için telefon sıfırlanmış (Merhaba ekranında) olmalı", Ceviri.Tur.UYARI); return
+                ekle("Telefonun kurulumu zaten tamamlanmış; ekranları atlamak için telefon sıfırlanmış (Merhaba ekranında) olmalı", Ceviri.Tur.UYARI); return false
             }
             val ekranlar = Kurulum.secili
             ekle("${ekranlar.size} kurulum ekranı atlanacak şekilde ayarlanıyor", Ceviri.Tur.ADIM)
@@ -93,8 +95,9 @@ class YazilimDurum {
                 val r = withContext(Dispatchers.IO) { Kurulum.yenidenBaslat(udid) }
                 if (r.ok) ekle("Ayarın uygulanması için telefon yeniden başlatılıyor. Açılınca yalnızca dil ve bölge gibi birkaç ekran sorulacak.", Ceviri.Tur.BILGI)
                 else ekle("Telefonu bir kez kapatıp açın; açılınca seçilen ekranlar atlanacak.", Ceviri.Tur.BILGI)
-            }
+            } else return false
         }
+        return !iptal
     }
 
     /** Bağlı telefonda elle: aktive et ve/veya kurulumu atla */
@@ -103,9 +106,11 @@ class YazilimDurum {
         ekle(if (aktiveEt && atlaEt) "Aktivasyon ve kurulum atlama başladı: ${d.ad}" else if (aktiveEt) "Aktivasyon başladı: ${d.ad}" else "Kurulum ekranlarını atlama başladı: ${d.ad}", Ceviri.Tur.BILGI)
         scope.launch {
             Yazilim.mesgul = true
-            try { kurulumAdimlari(d.id, aktiveEt, atlaEt) }
-            catch (e: Exception) { ekle(e.message ?: "Hata", Ceviri.Tur.HATA) }
+            var ok = true
+            try { ok = kurulumAdimlari(d.id, aktiveEt, atlaEt) }
+            catch (e: Exception) { ok = false; ekle(e.message ?: "Hata", Ceviri.Tur.HATA) }
             finally { Yazilim.mesgul = false }
+            if (Kurulum.sesli && !iptal) Ses.cal(ok)
             calisiyor = false; ilerleme = null; adimYuzde = null; adim = ""
         }
     }
@@ -122,6 +127,7 @@ class YazilimDurum {
         ekle("İşlem başladı: ${d.ad} · " + if (sil) "Geri yükleme (her şey silinecek)" else "Güncelleme (veriler korunacak)", Ceviri.Tur.BILGI)
         scope.launch {
             Yazilim.mesgul = true
+            var sonrasiHata = false
             try {
                 val f = if (y != null) { ekle("Bilgisayardaki dosya kullanılıyor: ${y.dosya.name} (iOS ${y.surum})", Ceviri.Tur.BILGI); y.dosya }
                 else {
@@ -161,11 +167,12 @@ class YazilimDurum {
                     yA = iSon; yB = 1.0; genel(0.0)
                     adim = "Telefonun açılması bekleniyor"
                     val t = withContext(Dispatchers.IO) { Kurulum.bekle { iptal } }
+                    if (t == null) sonrasiHata = true
                     if (t == null) ekle("Telefon normal modda görünmedi. Açıldıktan sonra soldaki 'Şimdi aktive et' / 'Kurulumu atla' düğmelerini kullanabilirsiniz.", Ceviri.Tur.UYARI)
                     else {
                         ekle("Telefon açıldı", Ceviri.Tur.BASARI); genel(0.35)
                         withContext(Dispatchers.IO) { Thread.sleep(15_000) }   // servislerin hazır olması için
-                        kurulumAdimlari(t.id, akt, atl)
+                        if (!kurulumAdimlari(t.id, akt, atl)) sonrasiHata = true
                     }
                 }
             } catch (e: Exception) {
@@ -174,6 +181,8 @@ class YazilimDurum {
                 Yazilim.mesgul = false
             }
             calisiyor = false; surec = null; ilerleme = null; adimYuzde = null; adim = ""
+            // Bitti sesi (kullanıcı durdurduysa çalmaz)
+            if (Kurulum.sesli && !iptal) Ses.cal(sonuc?.first == true && !sonrasiHata)
         }
     }
 }
@@ -336,6 +345,12 @@ fun KurulumKarti(st: YazilimDurum, cihaz: Cihaz?) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Checkbox(atl, { atl = it; Kurulum.otoAtla = it })
             Text("Kurulum ekranlarını atla (geri yüklemede)", fontSize = 14.sp)
+        }
+        var ses by remember { mutableStateOf(Kurulum.sesli) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(ses, { ses = it; Kurulum.sesli = it })
+            Text("Bitince sesli uyar", fontSize = 14.sp, modifier = Modifier.weight(1f))
+            TextButton({ Ses.cal(true) }) { Text("Dene", fontSize = 13.sp) }
         }
         TextButton({ liste = !liste }) { Text("Atlanacak ekranlar (${secili.size}/${Kurulum.EKRANLAR.size})") }
         if (liste) {
