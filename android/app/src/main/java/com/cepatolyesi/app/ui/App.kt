@@ -47,6 +47,7 @@ import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.PersonSearch
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Usb
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
@@ -101,6 +102,7 @@ enum class Tab(val title: String, val short: String, val icon: ImageVector) {
     CARI("Cari hesap", "Cari", Icons.Filled.People),
     SUM("Özet", "Özet", Icons.Filled.BarChart),
     IMEI("IMEI Sorgula", "IMEI", Icons.Filled.QrCodeScanner),
+    DEVICE("Cihaz bağla", "Cihaz", Icons.Filled.Usb),
     SETTINGS("Ayarlar", "Ayarlar", Icons.Filled.Settings),
 }
 
@@ -113,7 +115,7 @@ fun orderTabs(tabs: List<Tab>, order: List<String>): List<Tab> {
     return known
 }
 
-fun visibleTabs(m: ShopMode) = Tab.entries.filter { when (it) { Tab.REPAIRS -> m != ShopMode.SALES; Tab.PHONES -> m != ShopMode.TECH; else -> true } }
+fun visibleTabs(m: ShopMode) = Tab.entries.filter { when (it) { Tab.REPAIRS -> m != ShopMode.SALES; Tab.PHONES -> m != ShopMode.TECH; Tab.DEVICE -> DeviceHook.screen != null; else -> true } }
 
 /** Açık olan alttan form: kind 0 cihaz (tamir), 1 kasa kaydı, 2 alım-satım telefonu, 3 stok kalemi; id null = yeni */
 private data class SheetReq(val kind: Int, val id: String?)
@@ -152,6 +154,7 @@ fun AppRoot(vm: AppViewModel, dark: Boolean) {
             Tab.CUSTOMERS -> CustomersScreen(vm, padding, { k, id -> sheet = SheetReq(k, id) }) { vm.cariKind = com.cepatolyesi.app.CARI_CUSTOMER; tab = Tab.CARI; sheet = SheetReq(4, it) }
             Tab.SUM -> SummaryScreen(vm, padding)
             Tab.IMEI -> ImeiScreen(vm, padding)
+            Tab.DEVICE -> DeviceHook.screen?.invoke(vm, padding) { k, id -> sheet = SheetReq(k, id) }
             Tab.SETTINGS -> SettingsScreen(vm, padding)
         }
     }

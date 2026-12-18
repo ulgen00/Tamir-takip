@@ -64,15 +64,29 @@ object Color {
     fun green(c: Int) = (c shr 8) and 0xFF
     fun blue(c: Int) = c and 0xFF
     fun alpha(c: Int) = (c ushr 24) and 0xFF
+    fun rgb(r: Int, g: Int, b: Int) = (0xFF shl 24) or ((r and 0xFF) shl 16) or ((g and 0xFF) shl 8) or (b and 0xFF)
+}
+
+/** Çizgi yolu (imzalar) */
+class Path {
+    internal val p = java.awt.geom.Path2D.Float()
+    fun moveTo(x: Float, y: Float) { p.moveTo(x, y) }
+    fun lineTo(x: Float, y: Float) { if (p.currentPoint == null) p.moveTo(x, y) else p.lineTo(x, y) }
 }
 
 class Typeface private constructor(val bold: Boolean) {
     companion object { val DEFAULT = Typeface(false); val DEFAULT_BOLD = Typeface(true) }
 }
 
-class Paint() {
+open class Paint() {
+    companion object { const val ANTI_ALIAS_FLAG = 1 }
     enum class Cap { BUTT, ROUND, SQUARE }
+    enum class Join { MITER, ROUND, BEVEL }
+    enum class Align { LEFT, CENTER, RIGHT }
     enum class Style { FILL, STROKE, FILL_AND_STROKE }
+    var textAlign = Align.LEFT
+    var strokeJoin = Join.MITER
+    constructor(flags: Int) : this() { isAntiAlias = flags and ANTI_ALIAS_FLAG != 0 }
     var color: Int = Color.BLACK
     var textSize: Float = 12f
     var isAntiAlias = false
@@ -80,7 +94,7 @@ class Paint() {
     var strokeWidth = 0f
     var strokeCap = Cap.BUTT
     var style = Style.FILL
-    constructor(o: Paint) : this() { color = o.color; textSize = o.textSize; isAntiAlias = o.isAntiAlias; typeface = o.typeface; strokeWidth = o.strokeWidth; strokeCap = o.strokeCap; style = o.style }
+    constructor(o: Paint) : this() { color = o.color; textSize = o.textSize; isAntiAlias = o.isAntiAlias; typeface = o.typeface; strokeWidth = o.strokeWidth; strokeCap = o.strokeCap; style = o.style; textAlign = o.textAlign; strokeJoin = o.strokeJoin }
 
     internal fun font(): Font = Font(Font.SANS_SERIF, if (typeface?.bold == true) Font.BOLD else Font.PLAIN, 12).deriveFont(textSize)
     private fun frc() = FontRenderContext(null, isAntiAlias, true)
@@ -105,7 +119,7 @@ class Canvas(private val bmp: Bitmap) {
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, aa)
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, if (p.isAntiAlias) RenderingHints.VALUE_TEXT_ANTIALIAS_ON else RenderingHints.VALUE_TEXT_ANTIALIAS_OFF)
         g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON)
-        g.stroke = BasicStroke(p.strokeWidth.coerceAtLeast(1f), when (p.strokeCap) { Paint.Cap.ROUND -> BasicStroke.CAP_ROUND; Paint.Cap.SQUARE -> BasicStroke.CAP_SQUARE; else -> BasicStroke.CAP_BUTT }, BasicStroke.JOIN_ROUND)
+        g.stroke = BasicStroke(p.strokeWidth.coerceAtLeast(1f), when (p.strokeCap) { Paint.Cap.ROUND -> BasicStroke.CAP_ROUND; Paint.Cap.SQUARE -> BasicStroke.CAP_SQUARE; else -> BasicStroke.CAP_BUTT }, when (p.strokeJoin) { Paint.Join.ROUND -> BasicStroke.JOIN_ROUND; Paint.Join.BEVEL -> BasicStroke.JOIN_BEVEL; else -> BasicStroke.JOIN_MITER })
         g.font = p.font()
     }
     private fun paint(p: Paint, s: java.awt.Shape) { use(p); if (p.style == Paint.Style.STROKE) g.draw(s) else g.fill(s); if (p.style == Paint.Style.FILL_AND_STROKE) g.draw(s) }
@@ -113,7 +127,17 @@ class Canvas(private val bmp: Bitmap) {
     fun drawRect(l: Float, t: Float, r: Float, b: Float, p: Paint) = paint(p, Rectangle2D.Float(l, t, r - l, b - t))
     fun drawCircle(cx: Float, cy: Float, r: Float, p: Paint) = paint(p, Ellipse2D.Float(cx - r, cy - r, r * 2, r * 2))
     fun drawLine(x1: Float, y1: Float, x2: Float, y2: Float, p: Paint) { use(p); g.draw(Line2D.Float(x1, y1, x2, y2)) }
-    fun drawText(s: String, x: Float, y: Float, p: Paint) { use(p); g.drawString(s, x, y) }
+    fun drawText(s: String, x: Float, y: Float, p: Paint) {
+        use(p)
+        val dx = when (p.textAlign) { Paint.Align.CENTER -> p.measureText(s) / 2; Paint.Align.RIGHT -> p.measureText(s); else -> 0f }
+        g.drawString(s, x - dx, y)
+    }
+    fun drawPath(path: Path, p: Paint) = paint(p, path.p)
+    private val saved = ArrayDeque<java.awt.geom.AffineTransform>()
+    fun save(): Int { saved.addLast(g.transform); return saved.size }
+    fun restore() { saved.removeLastOrNull()?.let { g.transform = it } }
+    fun translate(x: Float, y: Float) = g.translate(x.toDouble(), y.toDouble())
+    fun scale(x: Float, y: Float) = g.scale(x.toDouble(), y.toDouble())
     fun drawBitmap(b: Bitmap, x: Float, y: Float, p: Paint?) { g.drawImage(b.image, x.toInt(), y.toInt(), null) }
 }
 

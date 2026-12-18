@@ -19,6 +19,7 @@ kotlin {
             "com/cepatolyesi/app/AppIcons.kt",
             "com/cepatolyesi/app/ui/PhotoStrip.kt",
             "com/cepatolyesi/app/ui/PlatformDialog.kt",
+            "com/cepatolyesi/app/ReceiptPrint.kt",
         )
     }
 }
@@ -63,6 +64,19 @@ val macJars by tasks.registering(Sync::class) {
     from(tasks.jar)
     from(macRuntime) { exclude("*linux*", "*windows*") }
     into(layout.buildDirectory.dir("mac-jars"))
+}
+
+// Windows paketi (x64): paketle-windows.sh
+val winRuntime by configurations.creating {
+    extendsFrom(configurations.runtimeClasspath.get())
+    isCanBeResolved = true; isCanBeConsumed = false
+    attributes { configurations.runtimeClasspath.get().attributes.let { src -> src.keySet().forEach { @Suppress("UNCHECKED_CAST") attribute(it as Attribute<Any>, src.getAttribute(it)!!) } } }
+}
+dependencies { winRuntime(compose.desktop.windows_x64) }
+val winJars by tasks.registering(Sync::class) {
+    from(tasks.jar)
+    from(winRuntime) { exclude("*linux*", "*macos*") }
+    into(layout.buildDirectory.dir("win-jars"))
 }
 
 compose.desktop {

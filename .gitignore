@@ -16,3 +16,4 @@ web/build/
 web/.gradle/
 web/.kotlin/
 __pycache__/
+desktop/windows/cihazio.ico

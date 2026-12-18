@@ -1,0 +1,57 @@
+#!/bin/bash
+# iPhone araçlarını (libimobiledevice, irecovery, idevicerestore) resmi kaynaklardan Windows (x64) için derler.
+# Linux'ta mingw-w64 ile çapraz derleme; bağımlılıklar statik bağlanır, sonuçta tek başına çalışan .exe dosyaları çıkar.
+# Kullanım: tools/windows-arac/derle.sh <çalışma klasörü>   (çıktı: <klasör>/out/bin/*.exe)
+set -euo pipefail
+W=${1:?çalışma klasörü}; mkdir -p "$W/src"; cd "$W"
+P=$W/out; H=x86_64-w64-mingw32; J=$(nproc)
+export PKG_CONFIG_LIBDIR=$P/lib/pkgconfig PKG_CONFIG_PATH= CFLAGS="-O2 -I$P/include" LDFLAGS="-L$P/lib -static-libgcc" CPPFLAGS="-I$P/include"
+get() { [ -d src/$1 ] || git -c advice.detachedHead=false clone -q --depth 1 ${3:+-b $3} https://github.com/$2 src/$1; }
+done_() { [ -f $P/.ok-$1 ]; }; ok() { touch $P/.ok-$1; }
+mkdir -p $P/lib
+# Kaynaklar Windows'taki büyük harfli kütüphane adlarını kullanıyor (Iphlpapi, Ws2_32...); Linux'taki mingw küçük harfli
+for l in Iphlpapi:iphlpapi Ws2_32:ws2_32 Setupapi:setupapi Crypt32:crypt32 Bcrypt:bcrypt; do
+  ln -sf /usr/$H/lib/lib${l#*:}.a $P/lib/lib${l%%:*}.a; done
+
+get zlib madler/zlib v1.3.1
+done_ zlib || { cd src/zlib; make -f win32/Makefile.gcc PREFIX=$H- -j$J libz.a >/dev/null
+  install -D libz.a $P/lib/libz.a; mkdir -p $P/include; install -m644 zlib.h zconf.h $P/include/
+  mkdir -p $P/lib/pkgconfig; printf 'prefix=%s\nlibdir=${prefix}/lib\nincludedir=${prefix}/include\nName: zlib\nDescription: zlib\nVersion: 1.3.1\nLibs: -L${libdir} -lz\nCflags: -I${includedir}\n' $P > $P/lib/pkgconfig/zlib.pc
+  cd $W; ok zlib; }
+
+get openssl openssl/openssl openssl-3.0.15
+done_ openssl || { cd src/openssl; ./Configure mingw64 --cross-compile-prefix=$H- no-shared no-tests --prefix=$P --libdir=lib >/dev/null
+  make -j$J >/dev/null; make install_sw >/dev/null; cd $W; ok openssl; }
+
+get libzip nih-at/libzip v1.11.2
+done_ libzip || { mkdir -p src/libzip/b && cd src/libzip/b
+  cmake .. -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_C_COMPILER=$H-gcc -DCMAKE_RC_COMPILER=$H-windres -DCMAKE_INSTALL_PREFIX=$P -DCMAKE_PREFIX_PATH=$P \
+    -DBUILD_SHARED_LIBS=OFF -DENABLE_BZIP2=OFF -DENABLE_LZMA=OFF -DENABLE_ZSTD=OFF -DENABLE_GNUTLS=OFF -DENABLE_MBEDTLS=OFF -DENABLE_OPENSSL=OFF \
+    -DBUILD_TOOLS=OFF -DBUILD_REGRESS=OFF -DBUILD_EXAMPLES=OFF -DBUILD_DOC=OFF -DBUILD_OSSFUZZ=OFF >/dev/null
+  make -j$J >/dev/null; make install >/dev/null; cd $W; ok libzip; }
+
+get curl curl/curl curl-8_11_1
+done_ curl || { cd src/curl; autoreconf -fi >/dev/null 2>&1
+  ./configure --host=$H --prefix=$P --disable-shared --enable-static --with-schannel --without-libpsl --without-brotli --without-zstd --without-libidn2 --without-nghttp2 \
+    --disable-ldap --disable-manual --disable-docs >/dev/null
+  make -j$J >/dev/null; make install >/dev/null; cd $W; ok curl; }
+
+lib() {  # name repo [extra configure args]
+  local n=$1 r=$2; shift 2; get $n $r
+  done_ $n || { cd src/$n; NOCONFIGURE=1 ./autogen.sh >/dev/null 2>&1
+    ./configure --host=$H --prefix=$P --disable-shared --enable-static "$@" >/dev/null
+    make -j$J >/dev/null; make install >/dev/null; cd $W; ok $n; }
+}
+# Statik OpenSSL ve curl Windows sistem kütüphanelerini ister
+export LIBS="-lcrypt32 -lws2_32 -liphlpapi -lbcrypt -lsetupapi -lsecur32 -luser32 -lgdi32 -ladvapi32"
+lib libplist libimobiledevice/libplist --without-cython
+lib glue libimobiledevice/libimobiledevice-glue
+lib libusbmuxd libimobiledevice/libusbmuxd
+lib libtatsu libimobiledevice/libtatsu
+get libimobiledevice libimobiledevice/libimobiledevice
+# common/debug.c Windows'ta GetLocalTime için windows.h'yi eklemiyor
+grep -q "include <windows.h>" src/libimobiledevice/common/debug.c || sed -i 's|#include <time.h>|#include <time.h>\n#ifdef _WIN32\n#include <windows.h>\n#endif|' src/libimobiledevice/common/debug.c
+lib libimobiledevice libimobiledevice/libimobiledevice --without-cython --enable-debug
+lib libirecovery libimobiledevice/libirecovery
+lib idevicerestore libimobiledevice/idevicerestore LIBS="-lcrypt32 -lws2_32 -liphlpapi -lbcrypt -lsetupapi -lsecur32"
+ls -la $P/bin/*.exe

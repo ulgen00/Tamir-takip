@@ -1,0 +1,82 @@
+package com.cepatolyesi.app
+
+import com.cepatolyesi.app.cihaz.*
+import org.junit.Assert.*
+import org.junit.Test
+
+class CihazTest {
+    private val info = """<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>ProductType</key><string>iPhone14,5</string><key>ProductVersion</key><string>17.5.1</string><key>BuildVersion</key><string>21F90</string>
+<key>SerialNumber</key><string>F2LXK0ABCD12</string><key>InternationalMobileEquipmentIdentity</key><string>356789123456789</string>
+<key>ActivationState</key><string>Activated</string><key>PasswordProtected</key><true/><key>ModelNumber</key><string>MLPF3</string><key>RegionInfo</key><string>TU/A</string>
+</dict></plist>"""
+    private val disk = """<plist version="1.0"><dict><key>TotalDiskCapacity</key><integer>128000000000</integer><key>TotalDataAvailable</key><integer>40500000000</integer></dict></plist>"""
+    private val ioreg = """<plist version="1.0"><dict><key>IORegistry</key><dict><key>CycleCount</key><integer>412</integer><key>DesignCapacity</key><integer>3227</integer><key>AppleRawMaxCapacity</key><integer>2750</integer><key>Temperature</key><integer>3050</integer></dict></dict></plist>"""
+    private val fmip = """<plist version="1.0"><dict><key>IsAssociated</key><true/></dict></plist>"""
+
+    @Test fun iphoneBilgi() {
+        val d = IPhone.coz("00008110-001", Plist.parse(info) as Map<*, *>, Plist.parse(disk) as Map<*, *>, null, Plist.parse(ioreg), Plist.parse(fmip) as Map<*, *>)
+        assertEquals("iPhone 13", d.model)
+        assertEquals("iOS 17.5.1 (21F90)", d.surum)
+        assertEquals("128 GB", d.depolama)
+        assertEquals(85, d.pilSaglik)        // 2750 / 3227
+        assertEquals(412, d.pilDongu)
+        assertEquals(true, d.kilit)
+        val t = d.test()
+        assertEquals("iPhone 13", t.device.removePrefix("Apple "))
+        assertTrue(t.items.any { it.k == "kilit" && it.r == "fail" })
+        assertTrue(t.items.any { it.k == "pil" && it.r == "ok" && it.n.contains("412") })
+        assertTrue(t.note.contains("356789123456789"))
+    }
+
+    @Test fun kurtarmaModu() {
+        val d = IPhone.kurtarmaCoz("CPID: 0x8110\nECID: 0x1A2B3C\nPRODUCT: iPhone14,5\nMODEL: d17ap\nMODE: Recovery\n")!!
+        assertEquals(Cihaz.Durum.KURTARMA, d.durum); assertEquals("iPhone 13", d.model); assertEquals("ecid:0x1A2B3C", d.id)
+        assertEquals(Cihaz.Durum.DFU, IPhone.kurtarmaCoz("ECID: 0x1\nPRODUCT: iPhone10,6\nMODE: DFU\n")!!.durum)
+        assertNull(IPhone.kurtarmaCoz("ERROR: Unable to connect to device"))
+    }
+
+    @Test fun android() {
+        val l = Android.listeCoz("List of devices attached\nR58N12ABC    device usb:1-1 product:a52qnsxx model:SM_A525F device:a52q transport_id:1\nZY22 unauthorized usb:1-2 transport_id:2\n\n")
+        assertEquals(2, l.size); assertEquals("SM A525F", l[0].model); assertEquals(Cihaz.Durum.YETKISIZ, l[1].durum)
+        val props = Android.propsCoz("[ro.product.brand]: [samsung]\n[ro.product.model]: [SM-A525F]\n[ro.product.marketname]: [Galaxy A52]\n[ro.build.version.release]: [14]\n[ro.boot.verifiedbootstate]: [green]")
+        val bat = "Current Battery Service state:\n  AC powered: false\n  level: 76\n  health: 2\n  temperature: 312\n  mSavedBatteryAsoc: 91\n"
+        val df = "Filesystem     1K-blocks     Used Available Use% Mounted on\n/dev/block/dm-8 110000000 60000000 50000000  55% /data\n"
+        val d = Android.coz("R58N12ABC", props, bat, 230, df, 1, listOf("351234567890123"), 128_035_676_160)
+        assertEquals("Samsung", d.marka); assertEquals("Galaxy A52", d.model); assertEquals("128 GB", d.depolama)
+        assertEquals(91, d.pilSaglik); assertEquals(230, d.pilDongu); assertEquals(76, d.pilSeviye); assertEquals(31.2, d.pilSicaklik!!, 0.01)
+        assertEquals(true, d.kilit); assertEquals("351234567890123", d.imei)
+        assertEquals("351234567890123", Android.parcelString("Result: Parcel(\n  0x00000000: 00000000 0000000f 00350033 00320031 '........3.5.1.2.'\n  0x00000010: 00340033 00360035 00380037 00300039 '3.4.5.6.7.8.9.0.'\n  0x00000020: 00320031 00000033                   '1.2.3...        ')"))
+    }
+
+    @Test fun panic() {
+        val head = """{"bug_type":"210","timestamp":"2024-06-01 10:22:33.00 +0300","os_version":"iPhone OS 17.5.1 (21F90)"}"""
+        val body = """{"product":"iPhone12,1","panicString":"panic(cpu 4 caller 0xfffffff01): userspace watchdog timeout: no successful checkins from com.apple.thermalmonitord in 180 seconds\nservice: com.apple.thermalmonitord, total successful checkins since load (0 seconds ago): 0\nMissing sensor(s): mic1 \nDebugger message: panic\nKernel Extensions in backtrace: com.apple.driver.AppleH13CamIn AppleANS2 AppleBaseband"}"""
+        val k = Panic.coz("panic-full-2024-06-01-102233.0002.ips", head + "\n" + body)
+        assertEquals("iPhone 11", k.model)
+        assertEquals("Sensör bulunamadı: mic1", k.bulgular.first().baslik)
+        assertTrue(k.bulgular.any { it.baslik.startsWith("thermalmonitord") })
+        // Sürücü listesindeki kamera/NAND/modem adları bulgu sayılmaz
+        assertFalse(k.bulgular.any { it.baslik.contains("Kamera") || it.baslik.contains("NAND") || it.baslik.contains("Modem") })
+        assertFalse(k.bulgular.any { it.baslik == "Sensör bulunamadı" })
+        val k2 = Panic.coz("x.ips", """{"panicString":"panic(cpu 0 caller 0x1): ANS2 Recoverable Panic - assert failed: [384]:nand0\nDebugger message: x"}""")
+        assertEquals("Depolama (NAND) hatası", k2.bulgular.first().baslik)
+        val oz = Panic.ozet(listOf(k, k, k2))
+        assertEquals(2, oz.first().second)
+    }
+
+    @Test fun yazilim() {
+        val json = """{"name":"iPhone 13","identifier":"iPhone14,5","firmwares":[
+            {"identifier":"iPhone14,5","version":"18.2","buildid":"22C152","sha1sum":"abc","filesize":7000000000,"url":"https://updates.cdn-apple.com/x/iPhone14,5_18.2_22C152_Restore.ipsw","releasedate":"2024-12-11T18:00:00Z","signed":true},
+            {"identifier":"iPhone14,5","version":"18.1","buildid":"22B83","sha1sum":"def","filesize":6900000000,"url":"https://x/y.ipsw","releasedate":"2024-10-28","signed":false}]}"""
+        val l = Yazilim.imzaliCoz(json)
+        assertEquals(1, l.size); assertEquals("18.2", l[0].surum); assertEquals("iPhone14,5_18.2_22C152_Restore.ipsw", l[0].dosyaAdi)
+        assertEquals(45.5, Yazilim.adimCoz("Sending filesystem now... [=====      ]  45.5%")!!.yuzde!!, 0.01)
+        assertEquals("Sistem dosyaları gönderiliyor", Yazilim.adimCoz("Sending filesystem now...")!!.metin)
+        assertTrue(Yazilim.dfuTalimati("iPhone9,3").contains("Sesi Kısma"))
+        assertTrue(Yazilim.dfuTalimati("iPhone8,1").contains("Home"))
+        assertTrue(Yazilim.hataAciklama("ERROR: This device isn't eligible for the requested build.").contains("imzalamıyor"))
+    }
+}

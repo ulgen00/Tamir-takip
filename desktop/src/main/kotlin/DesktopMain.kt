@@ -37,11 +37,13 @@ object DesktopApp : android.app.Application()
 object BuildConfigInfo {
     fun versionName(ctx: android.content.Context): String = DESKTOP_VERSION + " (Mac/PC)"
 }
-const val DESKTOP_VERSION = "6.0"
+const val DESKTOP_VERSION = "8.6"
 
 fun main() = application {
+    // Kablolu cihaz ekranı yalnızca masaüstünde
+    com.cepatolyesi.app.ui.DeviceHook.screen = { vm, padding, open -> com.cepatolyesi.app.cihaz.CihazEkrani(vm, padding, open) }
     val vm = remember { AppViewModel(DesktopApp) }
-    val state = rememberWindowState(size = DpSize(460.dp, 900.dp), position = WindowPosition(Alignment.Center))
+    val state = rememberWindowState(size = DpSize(1280.dp, 820.dp), position = WindowPosition(Alignment.Center))
     val icon = remember { runCatching { BitmapPainter(DesktopApp::class.java.getResourceAsStream("/simge.png")!!.use { loadImageBitmap(it) }) }.getOrNull() }
     Window(onCloseRequest = ::exitApplication, state = state, title = "Cihazio", icon = icon) {
         window.minimumSize = java.awt.Dimension(380, 600)

@@ -17,6 +17,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import com.cepatolyesi.app.imeiFromAll
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
@@ -48,17 +62,39 @@ suspend fun scanPhoto(ctx: Context, uri: Uri): List<String>? = withContext(Dispa
     found.toList()
 }
 
-/** Masaüstünde kamera yok: USB barkod okuyucu ya da fotoğraftan okuma anlatılır */
+/** Masaüstünde kamera yok: IMEI için USB/Bluetooth barkod okuyucu ya da fotoğraftan okuma */
 @Composable
-fun ScannerDialog(onImei: (String) -> Unit, onClose: () -> Unit) {
+fun ScannerDialog(onImei: (String) -> Unit, onClose: () -> Unit) =
+    BarcodeScanDialog("IMEI barkodunu okutun", "Okunan barkod IMEI değil. IMEI barkodunu okutun.", pick = { imeiFromAll(it) }, onCode = onImei, onClose = onClose)
+
+/**
+ * Masaüstünde barkod: USB ya da Bluetooth barkod okuyucu klavye gibi yazar ve Enter'a basar.
+ * Pencere açılınca kutu odaklanır; okutulan her kod pick ile süzülür. continuous ise pencere açık kalır (stok sayımı).
+ */
+@Composable
+fun BarcodeScanDialog(startHint: String, wrongHint: String = startHint, pick: (List<String>) -> String? = { it.firstOrNull() },
+                      continuous: Boolean = false, status: String = "", onCode: (String) -> Unit, onClose: () -> Unit) {
     val c = LocalColors.current
+    var text by remember { mutableStateOf("") }
+    var hint by remember { mutableStateOf(startHint) }
+    val focus = remember { FocusRequester() }
+    fun submit() {
+        val raw = text.trim(); if (raw.isEmpty()) return
+        val code = pick(listOf(raw)); text = ""
+        if (code == null) { hint = wrongHint; return }
+        hint = startHint; onCode(code); if (!continuous) onClose()
+    }
     Dialog(onDismissRequest = onClose) {
-        Column(Modifier.widthIn(max = 420.dp).fillMaxWidth().background(c.surf, RoundedCornerShape(20.dp)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Barkod okuma", style = MaterialTheme.typography.titleLarge)
-            Text("Bilgisayarda kamerayla okuma yok. İki kolay yol:", style = mutStyle)
-            Text("• USB ya da Bluetooth barkod okuyucu: IMEI kutusuna tıklayıp barkodu okutun; numara kendiliğinden yazılır.")
-            Text("• Fotoğraf: kutunun ya da ekranın fotoğrafını bilgisayara alıp “Galeriden seç” ile açın; barkod fotoğraftan okunur.")
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { TextButton(onClick = onClose) { Text("Tamam") } }
+        Column(Modifier.widthIn(max = 460.dp).fillMaxWidth().background(c.surf, RoundedCornerShape(20.dp)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Barkod okut", style = MaterialTheme.typography.titleLarge)
+            Text(hint, color = if (hint == startHint) c.ink else c.out)
+            OutlinedTextField(text, { v -> if (v.endsWith("\n")) { text = v.trimEnd(); submit() } else text = v }, Modifier.fillMaxWidth().focusRequester(focus)
+                .onPreviewKeyEvent { e -> if (e.type == KeyEventType.KeyDown && (e.key == Key.Enter || e.key == Key.NumPadEnter)) { submit(); true } else false },
+                singleLine = true, placeholder = { Text("Barkod okuyucuyla okutun ya da yazıp Enter'a basın") })
+            if (status.isNotEmpty()) Text(status, style = mutStyle)
+            Text("Bilgisayarda kamerayla okuma yok. Fotoğraftaki barkod için formdaki “Galeriden seç”i kullanın.", style = mutStyle)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { TextButton(onClick = onClose) { Text(if (continuous) "Bitti" else "Kapat") } }
         }
     }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 }
