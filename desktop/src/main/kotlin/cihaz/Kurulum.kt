@@ -128,6 +128,24 @@ object Kurulum {
 
     class Esles(val ok: Boolean, val mesaj: String, val kayitYenilendi: Boolean)
     /** Eşleşmeyi kontrol eder; eski (geçersiz) kayıt varsa silip yeniden eşleşir */
+    /** Aktivasyon olmazsa ayrıntılı tanılama: araçların tam çıktısı masaüstündeki bir dosyaya yazılır, dosya döner */
+    fun tani(udid: String): java.io.File? = runCatching {
+        val sb = StringBuilder("Cihazio tanılama · ${java.time.LocalDateTime.now()}\n")
+        fun ekle(baslik: String, vararg a: String, sn: Long = 60) {
+            val r = Araclar.run(a[0], *a.drop(1).toTypedArray(), timeoutSec = sn)
+            sb.append("\n===== ").append(baslik).append(" (kod ${r.kod}) =====\n").append(r.cikti.take(20_000)).append('\n').append(r.hata.take(40_000)).append('\n')
+        }
+        ekle("Cihaz listesi", "idevice_id", "-l")
+        ekle("Ağdaki cihazlar", "idevice_id", "-n", sn = 10)
+        ekle("Temel bilgi (eşleşmesiz)", "ideviceinfo", "-u", udid, "-s")
+        ekle("Eşleşme doğrula", "idevicepair", "-u", udid, "validate")
+        ekle("Eşleşme yenile", "cihazio-kurulum", "-u", udid, "esles", sn = 40)
+        ekle("Aktivasyon (ayrıntılı)", "ideviceactivation", "-d", "activate", "-b", "-u", udid, sn = 150)
+        val masa = javax.swing.filechooser.FileSystemView.getFileSystemView().homeDirectory.takeIf { it.isDirectory }
+            ?: java.io.File(System.getProperty("user.home"))
+        java.io.File(masa, "Cihazio-tani.txt").also { it.writeText(sb.toString()) }
+    }.getOrNull()
+
     fun esles(udid: String): Esles = eslesCoz(Araclar.run("cihazio-kurulum", "-u", udid, "esles", timeoutSec = 40))
     fun eslesCoz(r: Araclar.Sonuc): Esles {
         val t = r.cikti + "\n" + r.hata

@@ -66,6 +66,9 @@ static int esles(idevice_t dev) {
 	if (e == LOCKDOWN_E_SUCCESS) { lockdownd_client_free(l); free(u); printf("TAMAM\n"); return 0; }
 	int d = u ? usbmuxd_delete_pair_record(u) : -1;
 	printf("ESLESME kayit_sil %d\n", d);
+	/* Cihazio'nun yerel yedek kaydı da silinir */
+	const char *k = getenv("LOCALAPPDATA");
+	if (k && u) { char y[700]; snprintf(y, sizeof y, "%s\\Cihazio\\Lockdown\\%s.plist", k, u); printf("ESLESME yerel_sil %d\n", remove(y)); }
 	free(u);
 	l = NULL;
 	e = lockdownd_client_new(dev, &l, "cihazio");

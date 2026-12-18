@@ -96,7 +96,13 @@ class YazilimDurum {
                     }
                     c = withContext(Dispatchers.IO) { Kurulum.aktive(udid) }; deneme++
                 }
-                if (c.bekle) ekle("Telefonla bağlantı kurulamadı. Kabloyu çıkarıp takın, 'Bu bilgisayara güven' sorusu çıkarsa Güven'e basın ve 'Şimdi aktive et'e tekrar basın. Sorun sürerse Ham kayıttaki hata kodunu gönderin.", Ceviri.Tur.HATA)
+                if (c.bekle) ekle("Telefonla bağlantı kurulamadı. Kabloyu çıkarıp takın ve 'Şimdi aktive et'e tekrar basın.", Ceviri.Tur.HATA)
+                if (c.sonuc == Kurulum.Sonuc.HATA && !iptal) {
+                    adim = "Tanılama kaydı hazırlanıyor"; ekle("Ayrıntılı tanılama kaydı hazırlanıyor (1-2 dakika)", Ceviri.Tur.ADIM)
+                    val f = withContext(Dispatchers.IO) { Kurulum.tani(udid) }
+                    if (f != null && f.readText().contains("Successfully activated")) c = Kurulum.Cevap(Kurulum.Sonuc.TAMAM, "Telefon aktive edildi")
+                    else if (f != null) ekle("Tanılama kaydı masaüstüne kaydedildi: ${f.name} · bu dosyayı gönderin", Ceviri.Tur.UYARI)
+                }
                 // Aktivasyon Kilidi: sahibinin Apple hesabı ve şifresi sorulur
                 var icloudDeneme = 0
                 while (c.sonuc == Kurulum.Sonuc.KILITLI && c.alanlar.isNotEmpty() && !iptal && icloudDeneme < 5) {

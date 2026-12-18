@@ -64,6 +64,12 @@ lib libtatsu libimobiledevice/libtatsu
 get libimobiledevice libimobiledevice/libimobiledevice
 # common/debug.c Windows'ta GetLocalTime için windows.h'yi eklemiyor
 grep -q "include <windows.h>" src/libimobiledevice/common/debug.c || sed -i 's|#include <time.h>|#include <time.h>\n#ifdef _WIN32\n#include <windows.h>\n#endif|' src/libimobiledevice/common/debug.c
+# Eşleşme kaydı yerel yedek depo (Apple servisi kaydı yazmazsa)
+U=src/libimobiledevice/common/userpref.c
+if ! grep -q cz_orig_save_pair_record $U; then
+  sed -i 's/^userpref_error_t userpref_save_pair_record(/userpref_error_t cz_orig_save_pair_record(/; s/^userpref_error_t userpref_read_pair_record(/userpref_error_t cz_orig_read_pair_record(/' $U
+  cat "$D/userpref-yerel.c" >> $U
+fi
 lib libimobiledevice libimobiledevice/libimobiledevice --without-cython --enable-debug
 lib libirecovery libimobiledevice/libirecovery
 # libtatsu değişince yeniden bağlansın
