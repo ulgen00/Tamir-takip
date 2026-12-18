@@ -48,6 +48,7 @@ tasks.test {
     systemProperty("cihazio.veri", layout.buildDirectory.dir("test-veri").get().asFile.path)
     systemProperty("cep.girisSiz", "0")
     workingDir = projectDir
+    forkEvery = 1   // her test sınıfı ayrı JVM: bellekteki ayarlar sınıflar arasında taşınmasın
 }
 
 // Mac paketi: Apple Silicon ve Intel için Compose çizim kütüphaneleri (Linux'ta derlenip .app olarak paketlenir, paketle-mac.sh)

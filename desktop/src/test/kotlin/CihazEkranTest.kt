@@ -49,6 +49,8 @@ class CihazEkranTest {
         shot("cihaz-panic")
         onNodeWithText("Yazılım yükle").performClick(); waitForIdle()
         onNodeWithText("Kurtarma moduna al").assertExists()
+        // Başlığa dokununca açılır (sürüm listesi alınamadıysa kendiliğinden açık gelir)
+        if (onAllNodes(hasText("Dosya seç (.ipsw)")).fetchSemanticsNodes().isEmpty()) { onNodeWithText("Bilgisayardaki dosyadan yükle").performClick(); waitForIdle() }
         onNodeWithText("Dosya seç (.ipsw)").assertExists()
         shot("cihaz-yazilim")
     }

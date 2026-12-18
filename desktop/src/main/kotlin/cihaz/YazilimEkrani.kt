@@ -1,6 +1,11 @@
 package com.cepatolyesi.app.cihaz
 
 import androidx.compose.foundation.background
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.Icons
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -220,23 +225,32 @@ fun YazilimSol(st: YazilimDurum, cihaz: Cihaz?, okuyucu: (Cihaz) -> Cihaz) {
             else -> Text("Liste alınıyor…", color = c.mut, fontSize = 13.sp)
         }
         HorizontalDivider(Modifier.padding(vertical = 8.dp), color = c.line)
-        Text("Bilgisayardaki dosya", fontWeight = FontWeight.SemiBold)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            RadioButton(st.yerel != null, null, enabled = st.yerel != null && !st.calisiyor)
-            Text(st.yerel?.let { "iOS ${it.surum} (${it.yapi})\n${it.dosya.name}" } ?: "Seçilmedi", Modifier.weight(1f), fontSize = 14.sp)
+        // Bilgisayardaki dosya: başlığa dokununca açılır (dosya seçiliyse açık gelir)
+        var dosyaAcik by remember { mutableStateOf(false) }
+        val acik = dosyaAcik || st.yerel != null || st.listeHata.isNotBlank()
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { dosyaAcik = !acik }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Bilgisayardaki dosyadan yükle", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+            st.yerel?.let { Text("iOS ${it.surum}", color = c.acc, fontSize = 13.sp, modifier = Modifier.padding(end = 6.dp)) }
+            Icon(if (acik) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, if (acik) "Kapat" else "Aç", tint = c.mut)
         }
-        Row {
-            OutlinedButton({
-                val f = dosyaSec("iPhone yazılımı seçin (.ipsw)", coklu = false, uzanti = "ipsw").firstOrNull() ?: return@OutlinedButton
-                scope.launch {
-                    val r = withContext(Dispatchers.IO) { runCatching { Yazilim.yerelOku(f) } }
-                    r.onSuccess { y ->
-                        if (!y.uyar(st.kod)) { mesaj = "Bu dosya ${IPhone.modelAdi(st.kod)} için değil (${y.modeller.joinToString { IPhone.modelAdi(it) }})."; return@onSuccess }
-                        st.yerel = y; mesaj = ""
-                    }.onFailure { mesaj = it.message ?: "Dosya okunamadı" }
-                }
-            }, enabled = !st.calisiyor) { Text("Dosya seç (.ipsw)") }
-            if (st.yerel != null) TextButton({ st.yerel = null }, enabled = !st.calisiyor) { Text("Kaldır") }
+        if (acik) Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(st.yerel != null, null, enabled = st.yerel != null && !st.calisiyor)
+                Text(st.yerel?.let { "iOS ${it.surum} (${it.yapi})\n${it.dosya.name}" } ?: "Seçilmedi", Modifier.weight(1f), fontSize = 14.sp)
+            }
+            Row {
+                OutlinedButton({
+                    val f = dosyaSec("iPhone yazılımı seçin (.ipsw)", coklu = false, uzanti = "ipsw").firstOrNull() ?: return@OutlinedButton
+                    scope.launch {
+                        val r = withContext(Dispatchers.IO) { runCatching { Yazilim.yerelOku(f) } }
+                        r.onSuccess { y ->
+                            if (!y.uyar(st.kod)) { mesaj = "Bu dosya ${IPhone.modelAdi(st.kod)} için değil (${y.modeller.joinToString { IPhone.modelAdi(it) }})."; return@onSuccess }
+                            st.yerel = y; mesaj = ""
+                        }.onFailure { mesaj = it.message ?: "Dosya okunamadı" }
+                    }
+                }, enabled = !st.calisiyor) { Text("Dosya seç (.ipsw)") }
+                if (st.yerel != null) TextButton({ st.yerel = null }, enabled = !st.calisiyor) { Text("Kaldır") }
+            }
         }
         Text("Apple'ın imzalamadığı eski bir sürüm seçilirse yükleme imza adımında durur; telefona bir şey olmaz.", color = c.mut, fontSize = 12.sp)
         val hazir = (st.yerel != null || st.secim != null) && cihaz != null && iphone
