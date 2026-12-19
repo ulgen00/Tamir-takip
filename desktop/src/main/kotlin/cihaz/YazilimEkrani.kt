@@ -86,7 +86,16 @@ class YazilimDurum {
         if (!iptal) {
             adim = "Telefonun tamamen açılması bekleniyor"
             ekle("Telefonun tamamen açılması bekleniyor (birkaç dakika sürebilir)", Ceviri.Tur.ADIM)
-            val hazir = withContext(Dispatchers.IO) { Kurulum.hazirBekle(udid, bekleDk) { iptal } }
+            val hazir = withContext(Dispatchers.IO) {
+                Kurulum.hazirBekle(udid, bekleDk, takildi = {
+                    java.awt.EventQueue.invokeLater {
+                        ekle("Telefon bağlantı vermiyor: kabloyu telefondan çıkarıp tekrar takın. Takınca işlem kendiliğinden devam eder.", Ceviri.Tur.UYARI)
+                        adim = "Kabloyu çıkarıp tekrar takın"
+                    }
+                    if (Kurulum.sesli) Ses.cal(false)
+                    Bildirim.windows("Kabloyu çıkarıp tekrar takın", "Telefon bağlantı vermiyor. Kabloyu çıkarıp takınca aktivasyon ve kurulum kendiliğinden devam eder.")
+                }) { iptal }
+            }
             ekle(if (hazir) "Telefon hazır" else "Telefon $bekleDk dakikada hazır olmadı; yine de deneniyor", if (hazir) Ceviri.Tur.BASARI else Ceviri.Tur.UYARI)
         }
         if (aktiveEt) {

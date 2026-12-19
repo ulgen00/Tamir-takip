@@ -174,15 +174,42 @@ object Kurulum {
      * Yüklemeden sonra telefon USB'de görünse de bir süre daha açılmaya devam eder (servisler hazır değildir).
      * Servis arka arkaya iki kez cevap verene kadar beklenir (en fazla dk dakika).
      */
-    fun hazirBekle(udid: String, dk: Int = 8, iptal: () -> Boolean): Boolean {
-        val son = System.currentTimeMillis() + dk * 60_000L
+    fun hazirBekle(udid: String, dk: Int = 8, takildi: (() -> Unit)? = null, iptal: () -> Boolean): Boolean {
+        val bas = System.currentTimeMillis()
+        val son = bas + dk * 60_000L
         var arka = 0
+        var uyarildi = false
         while (System.currentTimeMillis() < son && !iptal()) {
-            if (servisHazir(udid)) { if (++arka >= 2) return true; Thread.sleep(5000) }
-            else { arka = 0; Thread.sleep(8000) }
+            if (servisHazir(udid)) { if (++arka >= 2) return true; Thread.sleep(5000); continue }
+            arka = 0
+            // Windows'ta telefon yüklemeden sonra bazen kablo çıkarılıp takılana kadar bağlantı vermiyor:
+            // 90 saniye sonra durum kaydedilir ve kullanıcı uyarılır; kablo takılınca bekleme kendiliğinden sürer
+            if (!uyarildi && takildi != null && System.currentTimeMillis() - bas > 90_000L) {
+                uyarildi = true
+                baglantiTani(udid)
+                takildi()
+            }
+            Thread.sleep(6000)
         }
         return false
     }
+
+    /** Bağlantı takıldığında araçların gördüğü durum (sebebi anlamak için) masaüstüne yazılır */
+    fun baglantiTani(udid: String): java.io.File? = runCatching {
+        val sb = StringBuilder("Cihazio bağlantı tanılaması · ${java.time.LocalDateTime.now()}\nUDID: $udid\n")
+        fun ekle(baslik: String, vararg a: String, sn: Long = 30) {
+            val r = Araclar.run(a[0], *a.drop(1).toTypedArray(), timeoutSec = sn)
+            sb.append("\n===== ").append(baslik).append(" (kod ${r.kod}) =====\n").append(r.cikti.take(10_000)).append('\n').append(r.hata.take(20_000)).append('\n')
+        }
+        ekle("Cihaz listesi", "idevice_id", "-l")
+        ekle("Temel bilgi (eşleşmesiz)", "ideviceinfo", "-u", udid, "-s", "-k", "ProductType")
+        ekle("Eşleşme doğrula", "idevicepair", "-u", udid, "validate")
+        ekle("Yapılandırma servisi", "cihazio-kurulum", "-u", udid, "durum", sn = 45)
+        ekle("Eşleşme yenile", "cihazio-kurulum", "-u", udid, "esles", sn = 40)
+        val masa = javax.swing.filechooser.FileSystemView.getFileSystemView().homeDirectory.takeIf { it.isDirectory }
+            ?: java.io.File(System.getProperty("user.home"))
+        java.io.File(masa, "Cihazio-tani-baglanti.txt").also { it.writeText(sb.toString()) }
+    }.getOrNull()
     fun atlaCoz(r: Araclar.Sonuc): Cevap {
         val t = (r.cikti + "\n" + r.hata).trim()
         return when {
