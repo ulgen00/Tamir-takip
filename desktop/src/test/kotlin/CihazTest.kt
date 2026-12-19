@@ -168,4 +168,13 @@ class CihazTest {
         val a = Kurulum.aktiveCoz(Araclar.Sonuc(1, "", "Failed to connect to lockdownd (-21)\n"))
         assertTrue(a.bekle); assertTrue(a.mesaj, a.mesaj.contains("geçersiz"))
     }
+
+    @Test fun eslesmeYenileCeviri() {
+        assertTrue(Ceviri.cevir("Could not connect to lockdownd: Invalid HostID (-21)")!!.metin.contains("eşleşme kaydı geçersiz"))
+        assertTrue(Ceviri.cevir("CIHAZIO_ESLESME yenileniyor -21")!!.metin.contains("yeniden eşleşiliyor"))
+        assertEquals(Ceviri.Tur.BASARI, Ceviri.cevir("CIHAZIO_ESLESME sonuc 0")!!.tur)
+        assertTrue(Ceviri.cevir("CIHAZIO_GUVEN")!!.metin.contains("Güven"))
+        assertEquals(Ceviri.Tur.AYRINTI, Ceviri.cevir("CIHAZIO_KAYIT yerel_okundu")!!.tur)
+        assertTrue(Yazilim.hataAciklama("Unable to place device into recovery mode from normal mode").contains("kurtarma moduna alınamadı"))
+    }
 }

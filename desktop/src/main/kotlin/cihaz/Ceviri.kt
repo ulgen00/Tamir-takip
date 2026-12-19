@@ -94,6 +94,12 @@ object Ceviri {
 
     /** Sıra önemli: özel kalıplar genel olanlardan önce */
     private val KURAL = listOf(
+        k("^CIHAZIO_ESLESME yenileniyor") { Satir("Bilgisayardaki eski eşleşme kaydı telefonda geçersiz (telefon silinmiş). Kayıt silinip telefonla yeniden eşleşiliyor", Tur.UYARI) },
+        k("^CIHAZIO_ESLESME sonuc (-?\\d+)") { m -> if (g(m) == "0") ok("Telefonla yeniden eşleşildi") else Satir("Telefonla eşleşilemedi (${Kurulum.lockdownTr(g(m).toInt())})", Tur.HATA) },
+        k("^CIHAZIO_GUVEN") { Satir("Telefonda \"Bu bilgisayara güvenilsin mi?\" sorusuna Güven'e basın (ekran kilidi şifresi istenebilir)", Tur.UYARI) },
+        k("^CIHAZIO_KILITLI") { Satir("Telefonun ekran kilidini açın; eşleşme için kilidin açık olması gerekiyor", Tur.UYARI) },
+        k("Could not connect to lockdownd.*\\((-?\\d+)\\)") { m -> Satir("Telefonla bağlantı kurulamadı (${Kurulum.lockdownTr(g(m).toInt())})", Tur.HATA) },
+        k("^Unable to place device into recovery mode from normal mode") { Satir("Telefon kurtarma moduna alınamadı", Tur.HATA) },
         k("^idevicerestore\\s+(\\S+)") { b("Yükleme aracı başlatıldı (sürüm ${g(it)})") },
         k("^Found device in (.+) mode") { ok("Telefon ${mod(g(it))} modda bulundu") },
         k("^Device mode changed from (.+) to (.+)") { b("Telefonun modu değişti: ${mod(g(it))} → ${mod(g(it, 2))}") },

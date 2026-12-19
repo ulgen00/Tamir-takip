@@ -43,3 +43,9 @@ userpref_error_t userpref_read_pair_record(const char *udid, plist_t *pair_recor
 	if (*pair_record) { fprintf(stderr, "CIHAZIO_KAYIT yerel_okundu\n"); return USERPREF_E_SUCCESS; }
 	return r;
 }
+userpref_error_t userpref_delete_pair_record(const char *udid)
+{
+	char yol[700];
+	if (cz_yol(udid, yol, sizeof yol)) remove(yol);
+	return cz_orig_delete_pair_record(udid);
+}

@@ -67,8 +67,15 @@ grep -q "include <windows.h>" src/libimobiledevice/common/debug.c || sed -i 's|#
 # Eşleşme kaydı yerel yedek depo (Apple servisi kaydı yazmazsa)
 U=src/libimobiledevice/common/userpref.c
 if ! grep -q cz_orig_save_pair_record $U; then
-  sed -i 's/^userpref_error_t userpref_save_pair_record(/userpref_error_t cz_orig_save_pair_record(/; s/^userpref_error_t userpref_read_pair_record(/userpref_error_t cz_orig_read_pair_record(/' $U
+  sed -i 's/^userpref_error_t userpref_save_pair_record(/userpref_error_t cz_orig_save_pair_record(/; s/^userpref_error_t userpref_read_pair_record(/userpref_error_t cz_orig_read_pair_record(/; s/^userpref_error_t userpref_delete_pair_record(/userpref_error_t cz_orig_delete_pair_record(/' $U
   cat "$D/userpref-yerel.c" >> $U
+fi
+# Eski (geçersiz) eşleşme kaydı varsa kendiliğinden silinip yeniden eşleşilsin
+L=src/libimobiledevice/src/lockdown.c
+if ! grep -q cz_orig_handshake $L; then
+  sed -i 's/^lockdownd_error_t lockdownd_client_new_with_handshake(idevice_t device, lockdownd_client_t \*client, const char \*label)$/static lockdownd_error_t cz_orig_handshake(idevice_t device, lockdownd_client_t *client, const char *label)/' $L
+  grep -q "^static lockdownd_error_t cz_orig_handshake" $L || { echo "lockdown.c yaması uygulanamadı"; exit 1; }
+  cat "$D/lockdown-yenile.c" >> $L
 fi
 lib libimobiledevice libimobiledevice/libimobiledevice --without-cython --enable-debug
 lib libirecovery libimobiledevice/libirecovery

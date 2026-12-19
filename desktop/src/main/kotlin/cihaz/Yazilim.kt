@@ -127,6 +127,7 @@ object Yazilim {
 
     /** idevicerestore hata koduna göre Türkçe açıklama (bilinen sık hatalar) */
     fun hataAciklama(log: String): String = when {
+        log.contains("Unable to place device into recovery mode", true) -> "Telefon kurtarma moduna alınamadı (bağlantı/eşleşme kurulamadı). Kabloyu çıkarıp takıp tekrar deneyin; olmazsa telefonu elle kurtarma moduna alıp öyle yükleyin."
         log.contains("not signed", true) || log.contains("This device isn't eligible", true) -> "Apple bu sürümü artık imzalamıyor. Listeyi yenileyip imzalı sürümü seçin."
         log.contains("Unable to connect to device", true) || log.contains("No device found", true) -> "Cihaz bulunamadı. Kabloyu değiştirip tekrar deneyin; gerekirse kurtarma/DFU moduna alın."
         log.contains("NAND", true) || log.contains("storage", true) && log.contains("fail", true) -> "Depolama hatası. Depolama (NAND) arızalı olabilir."
