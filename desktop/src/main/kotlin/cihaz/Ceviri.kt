@@ -29,6 +29,8 @@ object Ceviri {
         "ftap" to "Dokunmatik yazılımı", "ftsp" to "Dokunmatik yazılımı", "rtp" to "Dokunmatik yazılımı", "multitouch" to "Dokunmatik yazılımı",
         "aop" to "Sensör işlemcisi", "avefw" to "Görüntü işlemci yazılımı", "pmp" to "Güç yönetimi", "dcp" to "Ekran işlemcisi", "ans" to "Depolama denetleyicisi",
         "audiocodec" to "Ses yongası", "wifi" to "Wi-Fi", "bluetooth" to "Bluetooth", "systoppatch" to "sistem yaması", "trustcache" to "Güvenilir dosya listesi",
+        "fdr trust" to "Fabrika kalibrasyon güven verisi", "fdr trust data" to "Fabrika kalibrasyon güven verisi",
+        "firmwareupdaterpreflight" to "Parça yazılımı ön kontrolü", "firmwareupdaterpreflight response" to "Parça yazılımı ön kontrol yanıtı",
     )
     fun bilesen(raw: String): String {
         val s = raw.trim().trimEnd('.', ':').trim()
@@ -137,6 +139,7 @@ object Ceviri {
         k("^Received (.+?),?\\s*Ticket$") { ok("İmza alındı: ${bilesen(g(it))}") },
         k("^Received (.+?) ticket") { ok("İmza alındı: ${bilesen(g(it))}") },
         k("^Received (.+)") { ok("Alındı: ${bilesen(g(it))}") },
+        k("^Sending proxy payload failed") { h("HATA: Telefonun aracı internet bağlantısında veri gönderilemedi") },
         k("^Sending (.+?) TSS request") { a("Apple'dan imza isteniyor: ${bilesen(g(it))}") },
         k("^Sending (.+?) for (.+?)\\.\\.\\.") { a("${bilesen(g(it, 2))} için ${bilesen(g(it))} gönderiliyor") },
         k("^Sending filesystem now") { a("Sistem dosyaları telefona gönderiliyor (en uzun adım)") },
@@ -184,7 +187,7 @@ object Ceviri {
         k("^INFO: device serial number is (.+)") { b("Seri numarası: ${g(it)}") },
         k("^Previous restore exit status:\\s*(.+)") { b("Önceki kurulumun sonucu: ${g(it)}") },
         k("^Got status message") { b("Telefondan durum bilgisi geldi") },
-        k("^Status:\\s*(.+)") { STATUS[g(it)] ?: b("Telefon durumu: ${g(it)}") },
+        k("^Status:\\s*(.+)") { STATUS[g(it).trim()] ?: Satir("Telefon durumu: ${g(it)}", Tur.AYRINTI) },
         k("^RESTORE FAILED") { h("HATA: Kurulum başarısız oldu") },
         k("^DONE$|^Restored\\s*$|Restore successful|^Restore Finished") { ok("Kurulum başarıyla tamamlandı. Telefon yeniden başlıyor.") },
         k("^Checking if device requires stashbag") { a("Telefonun veri koruma anahtarı gerekip gerekmediği kontrol ediliyor") },
@@ -201,18 +204,31 @@ object Ceviri {
         k("^Panic log is available") { u("Telefonda panic kaydı oluştu") },
         k("^\\*\\*\\* restored crashed") { h("HATA: Telefondaki kurulum servisi çöktü") },
         k("^Could not resolve host") { h("HATA: İnternet adresi çözülemedi (internet bağlantısını kontrol edin)") },
-        k("SSL|schannel|certificate") { h("HATA: Güvenli bağlantı kurulamadı: ${it.value}") },
+        k("SSL (connect|error|certificate|routines)|schannel|SEC_E_|certificate (verify|problem)|unable to get local issuer") { h("HATA: Güvenli bağlantı kurulamadı (bilgisayarın saatini ve internet bağlantısını kontrol edin)") },
         k("timed out|Timeout") { h("HATA: Bağlantı zaman aşımına uğradı") },
         k("^Waiting for device") { a("Telefonun bağlanması bekleniyor") },
         k("^Cleaning up") { b("Geçici dosyalar temizleniyor") },
-        k("^ERROR:\\s*(.+)") { h("HATA: ${g(it)}") },
-        k("^WARNING:\\s*(.+)") { u("Uyarı: ${g(it)}") },
+        k("^ERROR:.*TSS") { h("HATA: Apple'ın imza sunucusundan gelen yanıt işlenemedi; biraz sonra tekrar deneyin") },
+        k("^ERROR:.*(required .+ in (parameters|request)|Missing required)") { h("HATA: İmza isteği için gereken bilgi telefondan alınamadı; telefonu yeniden bağlayıp tekrar deneyin") },
+        k("^ERROR:.*(manifest|Manifest|node|entry|blob|digest|TicketName)") { h("HATA: Yazılım dosyasında beklenen bilgi yok; dosya bu cihaza uygun değil ya da bozuk olabilir") },
+        k("^ERROR:.*\\b(open|read|write|extract)") { h("HATA: Dosya açılamadı ya da okunamadı; diskte yer olduğundan emin olun") },
+        k("^ERROR:") { h("HATA: Kurulum aracı bir hata bildirdi (ayrıntı \"Ham kayıt\" bölümünde)") },
+        k("^WARNING:") { Satir(it.value, Tur.AYRINTI) },
     )
 
     /** "Yonkers,SysTopPatch1: 45.0%" gibi parça ilerleme satırı: o anki adımın adı */
     fun ilerlemeAdi(line: String): String? {
         val m = Regex("^(.+?):\\s*\\[?[=#\\- ]*\\]?\\s*\\d{1,3}(?:\\.\\d+)?%$").find(line.trim()) ?: return null
-        return "${bilesen(m.groupValues[1])} gönderiliyor"
+        return when (m.groupValues[1].trim().lowercase()) {
+            "uploading filesystem" -> "Sistem dosyaları gönderiliyor"
+            "verifying filesystem" -> "Sistem dosyaları doğrulanıyor"
+            "flashing firmware" -> "Donanım yazılımı yazılıyor"
+            "extracting" -> "Yazılım dosyası açılıyor"
+            "downloading" -> "İndiriliyor"
+            "verifying" -> "Yazılım dosyası doğrulanıyor"
+            "uploading" -> "Başlatıcı dosyalar gönderiliyor"
+            else -> "${bilesen(m.groupValues[1])} gönderiliyor"
+        }
     }
 
     fun cevir(line: String): Satir? {

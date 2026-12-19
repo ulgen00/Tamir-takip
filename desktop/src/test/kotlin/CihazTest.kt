@@ -88,6 +88,16 @@ class CihazTest {
             assertFalse("$l → ${t.metin}", Regex("\\b(Done|Sending|Received|Unknown|Updating|About|Connecting|data|now)\\b").containsMatchIn(t.metin)) }
         assertNull(Ceviri.cevir("Yonkers,SysTopPatch1: 45.0%"))
         assertTrue(Ceviri.ilerlemeAdi("Yonkers,SysTopPatch1: 45.0%")!!.startsWith("Yonkers"))
+        assertEquals("Sistem dosyaları gönderiliyor", Ceviri.ilerlemeAdi("Uploading filesystem:  45.0%"))
+        assertEquals("Sistem dosyaları doğrulanıyor", Ceviri.ilerlemeAdi("Verifying filesystem:  10.0%"))
+        for (l in listOf("ERROR: Unable to parse TSS response", "ERROR: Unable to find required ApNonce in parameters", "ERROR: Unable to find restore manifest", "ERROR: Something odd happened",
+                "Sending proxy payload failed: -1. Sent 0 of 10 bytes.")) {
+            val t = Ceviri.cevir(l)!!; assertEquals(l, Ceviri.Tur.HATA, t.tur); assertFalse(t.metin, t.metin.contains(Regex("Unable|parse|required|Something|proxy")))
+        }
+        assertEquals(Ceviri.Tur.AYRINTI, Ceviri.cevir("WARNING: Unhandled condition 'x' while parsing RestoreRequestRules")!!.tur)
+        assertEquals(Ceviri.Tur.AYRINTI, Ceviri.cevir("Yonkers: new OEM signature and certificate chain are bigger than the source")!!.tur)
+        assertEquals(Ceviri.Tur.HATA, Ceviri.cevir("Status: X-Gold Baseband Update Failed. Defective Unit?")!!.tur)
+        assertFalse(Ceviri.cevir("Done sending FirmwareUpdaterPreflight response")!!.metin.contains("Firmware"))
         assertEquals("Kurulum adımı sürüyor (işlem 85)", Ceviri.cevir("Unknown operation (85)")!!.metin)
     }
 
@@ -138,18 +148,21 @@ class CihazTest {
 
     @Test fun genelIlerleme() {
         val g = GenelIlerleme()
-        val satirlar = listOf("Extracting BuildManifest from IPSW", "Getting ApNonce in normal mode... 01 02", "Sending TSS request attempt 1... response successfully received",
-            "Entering recovery mode...", "Device entered recovery mode", "Sending iBEC (1234 bytes)...", "[==========          ]  50.0%", "Waiting for device to enter restore mode...",
-            "Connected to com.apple.mobile.restored", "Waiting for NAND (28)", "Creating partition map (11)", "About to send filesystem...", "Sending filesystem now...",
-            "[====                ]  20.0%", "[==========          ]  50.0%", "[====================] 100.0%", "Done sending filesystem", "Verifying restore (14)", "[==========          ]  50.0%",
-            "Flashing firmware (18)", "Yonkers,SysTopPatch1: 45.0%", "Updating Baseband in progress...", "Unknown operation (85)", "Status: Restore Finished", "DONE")
-        var onceki = 0.0; val degerler = mutableListOf<Double>()
-        for (l in satirlar) { val v = g.satir(l); assertTrue("$l: $v < $onceki", v >= onceki); onceki = v; degerler += v }
-        // Bileşen yüzdesi ve iBEC çubuğu genel çubuğu fırlatmaz; dosya sistemi %50 iken genel yaklaşık %40
-        assertTrue(degerler[6] < 0.15)
-        assertEquals(0.395, degerler[14], 0.01)
-        assertTrue(degerler[20] < 0.8)
-        assertEquals(1.0, degerler.last(), 0.0001)
+        val satirlar = listOf("Extracting BuildManifest from IPSW", "Extracting:  50.0%", "Getting ApNonce in normal mode... 01 02", "Sending TSS request attempt 1... response successfully received",
+            "Personalizing IMG4 component iBSS...", "Entering recovery mode...", "Sending iBEC (1234 bytes)...", "Uploading:  50.0%", "Personalizing IMG4 component RestoreSEP...",
+            "Updating SE Firmware", "Installing firmware", "Sending data (1234 bytes)...", "Waiting for device to enter restore mode...", "Device 0001 has successfully entered restore mode",
+            "Flashing firmware (18)", "Waiting for NAND (28)", "Creating partition map (11)", "About to send filesystem...", "Sending filesystem now...",
+            "Uploading filesystem:  20.0%", "Uploading filesystem:  50.0%", "Uploading filesystem: 100.0%", "Done sending filesystem", "Verifying restore (15)", "Verifying filesystem:  50.0%",
+            "Flashing firmware (18)", "Flashing firmware:  50.0%", "Yonkers,SysTopPatch1:  45.0%", "Updating Baseband in progress...", "Unknown operation (85)", "Status: Restore Finished", "DONE")
+        var onceki = 0.0; val d = mutableMapOf<String, Double>()
+        for (l in satirlar) { val v = g.satir(l); assertTrue("$l: $v < $onceki", v >= onceki); onceki = v; d[l] = v }
+        // Dosya gönderme başlamadan çubuk %15'i geçmez (erken "Personalizing", "Flashing", "Sending data" satırları atlatmaz)
+        assertTrue("${d["Creating partition map (11)"]}", d.getValue("Creating partition map (11)") <= 0.15)
+        assertEquals(0.375, d.getValue("Uploading filesystem:  50.0%"), 0.005)
+        assertEquals(0.60, d.getValue("Uploading filesystem: 100.0%"), 0.005)
+        assertEquals(0.675, d.getValue("Verifying filesystem:  50.0%"), 0.005)
+        assertEquals(0.86, d.getValue("Flashing firmware:  50.0%"), 0.005)
+        assertEquals(1.0, d.getValue("DONE"), 0.0001)
     }
 
     @Test fun ses() {
