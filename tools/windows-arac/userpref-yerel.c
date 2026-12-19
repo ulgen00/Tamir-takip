@@ -28,20 +28,23 @@ userpref_error_t userpref_save_pair_record(const char *udid, uint32_t device_id,
 	if (r != USERPREF_E_SUCCESS) fprintf(stderr, "CIHAZIO_KAYIT servis_yazmadi %d yerel %d\n", r, yerel);
 	return (r == USERPREF_E_SUCCESS || yerel) ? USERPREF_E_SUCCESS : r;
 }
+/* Önce programın kendi kaydı okunur: Apple servisi eski kaydı silmeyip yenisini yazmazsa (Windows'ta olabiliyor)
+   servisten okunan eski kayıt telefonda "Invalid HostID" hatası verir. */
 userpref_error_t userpref_read_pair_record(const char *udid, plist_t *pair_record)
 {
-	userpref_error_t r = cz_orig_read_pair_record(udid, pair_record);
-	if (r == USERPREF_E_SUCCESS) return r;
 	char yol[700];
-	if (!cz_yol(udid, yol, sizeof yol)) return r;
-	FILE *f = fopen(yol, "rb");
-	if (!f) return r;
-	fseek(f, 0, SEEK_END); long n = ftell(f); fseek(f, 0, SEEK_SET);
-	char *b = n > 0 ? malloc(n) : NULL;
-	if (b && fread(b, 1, n, f) == (size_t)n) { *pair_record = NULL; plist_from_memory(b, (uint32_t)n, pair_record, NULL); }
-	free(b); fclose(f);
-	if (*pair_record) { fprintf(stderr, "CIHAZIO_KAYIT yerel_okundu\n"); return USERPREF_E_SUCCESS; }
-	return r;
+	if (cz_yol(udid, yol, sizeof yol)) {
+		FILE *f = fopen(yol, "rb");
+		if (f) {
+			fseek(f, 0, SEEK_END); long n = ftell(f); fseek(f, 0, SEEK_SET);
+			char *b = n > 0 ? malloc(n) : NULL;
+			*pair_record = NULL;
+			if (b && fread(b, 1, n, f) == (size_t)n) plist_from_memory(b, (uint32_t)n, pair_record, NULL);
+			free(b); fclose(f);
+			if (*pair_record) { fprintf(stderr, "CIHAZIO_KAYIT yerel_okundu\n"); return USERPREF_E_SUCCESS; }
+		}
+	}
+	return cz_orig_read_pair_record(udid, pair_record);
 }
 userpref_error_t userpref_delete_pair_record(const char *udid)
 {
