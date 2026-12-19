@@ -59,7 +59,18 @@ class YazilimDurum {
     var hedef by mutableStateOf<Cihaz?>(null)
 
     private val saat = SimpleDateFormat("HH:mm:ss")
-    fun ekle(metin: String, tur: Ceviri.Tur) { satirlar += saat.format(Date()) to Ceviri.Satir(metin, tur); if (satirlar.size > 1500) satirlar.removeRange(0, 300) }
+    /** Kayda satır ekler. Arka plandan (yükleme aracının çıktısı) çağrılsa da liste yalnızca arayüz iş parçacığında değişir;
+     *  yoksa ekran listeyi çizerken boyutu değişip "Index 8, size 8" hatası çıkar. tekrarsiz: son satırla aynıysa eklenmez */
+    fun ekle(metin: String, tur: Ceviri.Tur, tekrarsiz: Boolean = false) {
+        val z = saat.format(Date())
+        val f = Runnable {
+            if (!(tekrarsiz && satirlar.lastOrNull()?.second?.metin == metin)) {
+                satirlar += z to Ceviri.Satir(metin, tur)
+                if (satirlar.size > 1500) satirlar.removeRange(0, 300)
+            }
+        }
+        if (java.awt.EventQueue.isDispatchThread()) f.run() else java.awt.EventQueue.invokeLater(f)
+    }
 
     /** Aktivasyon ve kurulum ekranlarını atlama (yükleme sonrası ya da elle) */
     /** İş bitince: ses ve ekranda bildirim */
@@ -169,7 +180,7 @@ class YazilimDurum {
     fun baslat(scope: CoroutineScope, d: Cihaz, sil: Boolean) {
         val y = yerel; val s = secim
         if (y == null && s == null) return
-        calisiyor = true; iptal = false; sonuc = null; satirlar.clear(); ham.clear(); hedef = d
+        calisiyor = true; iptal = false; sonuc = null; satirlar.clear(); synchronized(ham) { ham.clear() }; hedef = d
         val indirilecek = y == null && s != null && !Yazilim.hazir(s)
         val sonrasi = Kurulum.otoAktive || (sil && Kurulum.otoAtla)
         // Pay: indirme %30, yükleme kalan, yükleme sonrası %8
@@ -201,7 +212,7 @@ class YazilimDurum {
                     // Çevrilemeyen satırlar Türkçe kayda girmez (ham kayıtta durur)
                     Ceviri.cevir(line)?.takeIf { it.tur != Ceviri.Tur.AYRINTI }?.let { t ->
                         // Aynı satır art arda gelirse tekrar yazılmaz
-                        if (satirlar.lastOrNull()?.second?.metin != t.metin) ekle(t.metin, t.tur)
+                        ekle(t.metin, t.tur, tekrarsiz = true)
                         if (t.tur == Ceviri.Tur.ADIM || t.tur == Ceviri.Tur.BASARI) { adim = t.metin; if (!line.contains('%')) adimYuzde = null }
                     }
                 }
