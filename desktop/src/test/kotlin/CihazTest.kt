@@ -177,4 +177,51 @@ class CihazTest {
         assertEquals(Ceviri.Tur.AYRINTI, Ceviri.cevir("CIHAZIO_KAYIT yerel_okundu")!!.tur)
         assertTrue(Yazilim.hataAciklama("Unable to place device into recovery mode from normal mode").contains("kurtarma moduna alınamadı"))
     }
+
+    @Test fun kontrolIphone() {
+        val info = mapOf("BasebandVersion" to "2.20.03", "SIMStatus" to "kCTSIMSupportSIMStatusReady", "WiFiAddress" to "aa:bb", "BluetoothAddress" to "",
+            "ActivationState" to "Activated", "RegionInfo" to "LL/A", "InternationalMobileEquipmentIdentity" to "356000000000000")
+        val bat = mapOf("ExternalConnected" to true, "BatteryIsCharging" to true)
+        val ioreg = mapOf("InstantAmperage" to 450L, "Voltage" to 4100L, "AdapterDetails" to mapOf("Watts" to 5L))
+        val bulut = mapOf("OrganizationName" to "Acme Ltd", "ConfigurationURL" to "https://mdm.acme.com", "IsSupervised" to true)
+        val k = Kontrol.iphone(info, bat, ioreg, bulut, null).associateBy { it.k }
+        assertEquals("ok", k["sarjgirisi"]!!.r); assertTrue(k["sarjgirisi"]!!.n.contains("450 mA"))
+        assertEquals("ok", k["modem"]!!.r); assertEquals("ok", k["sim"]!!.r)
+        assertEquals("fail", k["wifibt"]!!.r); assertTrue(k["wifibt"]!!.n.contains("Bluetooth"))
+        assertEquals("skip", k["bolge"]!!.r); assertTrue(k["bolge"]!!.n.startsWith("ABD"))
+        assertEquals("fail", k["mdm"]!!.r); assertTrue(k["mdm"]!!.n.contains("Acme"))
+        val temiz = Kontrol.iphone(info + ("RegionInfo" to "TU/A") + ("BasebandVersion" to ""), mapOf("ExternalConnected" to false), null, emptyMap<String, Any>(), null).associateBy { it.k }
+        assertEquals("fail", temiz["sarjgirisi"]!!.r); assertEquals("fail", temiz["modem"]!!.r)
+        assertEquals("ok", temiz["bolge"]!!.r); assertEquals("ok", temiz["mdm"]!!.r)
+        // Kontroller test sonucuna eklenir
+        val d = Cihaz(Cihaz.Tur.IPHONE, "u", model = "iPhone 13", kontroller = temiz.values.toList())
+        assertTrue(d.test().items.any { it.k == "mdm" })
+    }
+
+    @Test fun kontrolAndroid() {
+        val g = Kontrol.AndroidGirdi(
+            props = mapOf("gsm.sim.state" to "READY,ABSENT", "gsm.sim.operator.alpha" to "Turkcell,", "gsm.version.baseband" to "G991BXXU5,G991BXXU5", "ro.boot.verifiedbootstate" to "green", "ro.boot.warranty_bit" to "0"),
+            battery = "Current Battery Service state:\n  AC powered: false\n  USB powered: true\n  Wireless powered: false\n  Max charging current: 500000\n  level: 80",
+            su = "",
+            sensors = "Sensor List:\n0x0000000b) LSM6DSO Accelerometer | STM | ver: 1\n0x0000000c) LSM6DSO Gyroscope | STM\n0x0000000d) TMD4910 Proximity Sensor | AMS\n0x0000000e) TMD4910 Light Sensor | AMS\n0x0000000f) AK09918 Magnetic field Sensor | AKM",
+            camera = "Number of camera devices: 4\nNumber of normal camera devices: 3",
+            getevent = "add device 1: /dev/input/event1\n  name:     \"gpio_keys\"\n  events:\n    KEY (0001): KEY_VOLUMEDOWN\nadd device 2: /dev/input/event2\n  name:     \"sec_touchscreen\"\n  events:\n    ABS (0003): ABS_MT_SLOT : value 0\n                ABS_MT_POSITION_X : value 0",
+            dpm = "no owners",
+            meminfo = "MemTotal:        7612344 kB",
+        )
+        val k = Kontrol.android(g).associateBy { it.k }
+        assertEquals("ok", k["sarjgirisi"]!!.r); assertTrue(k["sarjgirisi"]!!.n.contains("500 mA"))
+        assertEquals("ok", k["sim"]!!.r); assertTrue(k["sim"]!!.n.contains("Turkcell"))
+        assertEquals("G991BXXU5", k["modem"]!!.n)
+        assertEquals("ok", k["root"]!!.r); assertEquals("ok", k["mdm"]!!.r)
+        assertEquals("ok", k["dokunpanel"]!!.r); assertTrue(k["dokunpanel"]!!.n.contains("sec_touchscreen"))
+        assertEquals("ok", k["sensorler"]!!.r); assertTrue(k["sensorler"]!!.n.contains("Pusula"))
+        assertEquals("ok", k["kameralar"]!!.r); assertEquals("8 GB", k["ram"]!!.n)
+        val kotu = Kontrol.android(Kontrol.AndroidGirdi(mapOf("ro.boot.verifiedbootstate" to "orange"), "  USB powered: false\n  AC powered: false", "/system/xbin/su",
+            "0x1) BMI Accelerometer", "Number of camera devices: 1", "add device 1: /dev/input/event1\n  name:     \"gpio_keys\"",
+            "Device owner (User 0): ComponentInfo{com.acme.mdm/com.acme.mdm.Admin}", "")).associateBy { it.k }
+        assertEquals("fail", kotu["sarjgirisi"]!!.r); assertEquals("fail", kotu["root"]!!.r)
+        assertEquals("fail", kotu["mdm"]!!.r); assertTrue(kotu["mdm"]!!.n.contains("com.acme.mdm"))
+        assertEquals("fail", kotu["dokunpanel"]!!.r); assertEquals("fail", kotu["sensorler"]!!.r); assertEquals("fail", kotu["kameralar"]!!.r)
+    }
 }

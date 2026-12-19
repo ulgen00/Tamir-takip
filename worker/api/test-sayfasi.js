@@ -90,7 +90,7 @@ STEPS.push({run(){
  app.append($(baslik('Ekran renkleri','Ekran sırayla tek renk olacak. Her renkte ölü piksel, leke, çizgi ya da gölge var mı bakın; sonraki renk için ekrana dokunun.')+'<button id="b">Başla</button> <button class="ikinci" id="a">Atla</button>'));
  document.getElementById('a').onclick=()=>{kaydet('renk','Ekran (ölü piksel, leke)','skip');sonraki()};
  document.getElementById('b').onclick=()=>{
-  const renk=['#FF0000','#00FF00','#0000FF','#FFFFFF','#000000','#808080'];let k=0;
+  const renk=['#FF0000','#00FF00','#0000FF','#FFFFFF','#000000','#808080','linear-gradient(90deg,#000,#fff)','linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f)','repeating-conic-gradient(#000 0 25%,#fff 0 50%) 0 0/4px 4px'];let k=0;
   const d=document.createElement('div');d.className='tam';d.style.background=renk[0];document.body.append(d);
   d.onclick=()=>{k++;if(k<renk.length){d.style.background=renk[k]}else{d.remove();app.innerHTML='';app.append($(baslik('Ekran renkleri','')));
    app.append(karar('renk','Ekran (ölü piksel, leke)','Renklerde ölü piksel, leke, çizgi ya da gölge <b>yok</b> muydu?'))}};
@@ -102,6 +102,19 @@ STEPS.push({run(){
  document.getElementById('b').onclick=()=>{try{const A=new (window.AudioContext||window.webkitAudioContext)();const o=A.createOscillator(),g=A.createGain();o.connect(g);g.connect(A.destination);
   o.frequency.setValueAtTime(440,A.currentTime);o.frequency.linearRampToValueAtTime(1200,A.currentTime+1.8);g.gain.setValueAtTime(.6,A.currentTime);g.gain.linearRampToValueAtTime(0,A.currentTime+2);o.start();o.stop(A.currentTime+2)}catch(e){}
   if(!document.getElementById('kr'))app.append(Object.assign(karar('hoparlor','Hoparlör','Sesi net duydunuz mu? (Cızırtı yoksa "Evet")'),{id:'kr'}))};
+}});
+
+// Üst ve alt hoparlör (stereo): sol ve sağ kanal ayrı çalınır
+STEPS.push({run(){
+ app.append($(baslik('Üst ve alt hoparlör','Telefonu yatay tutun. Sol ve sağ düğmeyle ses ayrı ayrı çalar; çoğu telefonda biri üst (ahize), biri alt hoparlörden gelir.')+'<button id="l">◀ Sol</button> <button id="r">Sağ ▶</button> <button class="ikinci" id="a">Atla</button>'));
+ const bas=new Set();
+ function cal(pan){try{const A=new (window.AudioContext||window.webkitAudioContext)();const o=A.createOscillator(),g=A.createGain();o.frequency.value=pan<0?520:780;g.gain.setValueAtTime(.6,A.currentTime);g.gain.linearRampToValueAtTime(0,A.currentTime+1.2);
+  if(A.createStereoPanner){const p=A.createStereoPanner();p.pan.value=pan;o.connect(g);g.connect(p);p.connect(A.destination)}
+  else{const m=A.createChannelMerger(2);o.connect(g);g.connect(m,0,pan<0?0:1);m.connect(A.destination)}
+  o.start();o.stop(A.currentTime+1.2)}catch(e){}
+  bas.add(pan);if(bas.size===2&&!document.getElementById('kr'))app.append(Object.assign(karar('stereo','Üst/alt hoparlör (stereo)','İki taraftan da ses geldi mi?'),{id:'kr'}))}
+ document.getElementById('l').onclick=()=>cal(-1);document.getElementById('r').onclick=()=>cal(1);
+ document.getElementById('a').onclick=()=>{kaydet('stereo','Üst/alt hoparlör (stereo)','skip');sonraki()};
 }});
 
 // Mikrofon: 3 sn kayıt, seviye ölçümü, geri dinletme
@@ -131,6 +144,36 @@ for(const [k,t,yon] of [['onkamera','Ön kamera','user'],['arkakamera','Arka kam
    kaydet(k,t,'fail','Kamera açılamadı: '+e.name);app.append(karar(k,t,'Kamera izni verilmediyse sayfayı yenileyip izin verebilirsiniz. Kamera çalışıyor mu?'))});
  }});
 
+// Diğer kameralar (geniş açı, telefoto, makro): izin verildikten sonra bütün kameralar listelenir
+STEPS.push({run(){
+ if(!navigator.mediaDevices||!navigator.mediaDevices.enumerateDevices){sonraki();return}
+ navigator.mediaDevices.enumerateDevices().then(l=>{const k=l.filter(d=>d.kind==='videoinput');
+  if(k.length<3||!k[0].label){sonraki();return}
+  app.append($(baslik('Diğer kameralar',k.length+' kamera bulundu. Her birine dokunup görüntüye bakın (geniş açı, telefoto, makro).')+'<div class="kart"><video id="v" playsinline autoplay muted></video><div id="ks"></div><p class="not" id="d"></p></div>'));
+  const ks=document.getElementById('ks'),v=document.getElementById('v'),bak=new Set();
+  k.forEach((c,n)=>{const b=document.createElement('button');b.className='ikinci';b.textContent=c.label||('Kamera '+(n+1));
+   b.onclick=()=>{durdur();navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:c.deviceId}}}).then(s=>{akis=s;v.srcObject=s;bak.add(n);b.className='';document.getElementById('d').textContent=bak.size+' / '+k.length+' kamera açıldı'})
+    .catch(e=>{document.getElementById('d').textContent=(c.label||'Kamera')+' açılamadı ('+e.name+')'})};ks.append(b)});
+  app.append(karar('kameralar','Diğer kameralar','Açtığınız bütün kameralarda görüntü net ve temiz miydi?'));
+ }).catch(()=>sonraki());
+}});
+
+// El feneri: Android tarayıcısı arka flaşı yakabiliyor; iPhone'da yakamıyor (elle kontrole kalır)
+STEPS.push({run(){
+ app.append($(baslik('El feneri (flaş)','Düğmeye basınca arka flaş yanmalı.')+'<div class="kart"><p class="not" id="d"></p><button id="b">Feneri yak</button> <button class="ikinci" id="a">Atla</button></div>'));
+ document.getElementById('a').onclick=()=>{kaydet('fener','El feneri','skip');sonraki()};
+ document.getElementById('b').onclick=async(ev)=>{const d=document.getElementById('d');ev.target.disabled=true;
+  try{akis=await navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:'environment'}}}).catch(()=>navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}}));
+   const tr=akis.getVideoTracks()[0],c=tr.getCapabilities?tr.getCapabilities():{};
+   if(!c.torch)throw new Error('yok');
+   await tr.applyConstraints({advanced:[{torch:true}]});d.textContent='Fener açıldı.';
+   app.append(karar('fener','El feneri','Arka flaş yandı mı?'));
+  }catch(e){durdur();kaydet('fener','El feneri','skip','Tarayıcı feneri yakamadı; elle kontrolde işaretleyin');
+   d.textContent='Bu telefonda tarayıcı feneri yakamıyor. Feneri Denetim Merkezi / bildirim panelinden açıp sonda elle işaretleyin.';
+   const b=document.createElement('button');b.textContent='Devam';b.onclick=sonraki;app.append(b)}
+ };
+}});
+
 // Hareket sensörleri
 STEPS.push({run(){
  app.append($(baslik('Hareket sensörleri','Düğmeye basın ve telefonu birkaç saniye sallayıp çevirin.')+'<div class="kart"><p class="not" id="d">Bekleniyor</p><button id="b">Başla</button> <button class="kotu" id="k">Olmuyor</button> <button class="ikinci" id="a">Atla</button></div>'));
@@ -142,6 +185,77 @@ STEPS.push({run(){
    d.textContent='İvme: '+ivme.toFixed(0)+' · Dönüş: '+don.toFixed(0);if(!bitti&&ivme>15&&don>60){bitti=true;removeEventListener('devicemotion',f);kaydet('sensor','Hareket sensörleri','ok');setTimeout(sonraki,400)}};
   addEventListener('devicemotion',f);d.textContent='Telefonu sallayın…';
  };
+}});
+
+// Pusula (manyetik sensör)
+STEPS.push({run(){
+ app.append($(baslik('Pusula','Düğmeye basın, telefonu düz tutup kendi çevrenizde yavaşça bir tur dönün.')+'<div class="kart"><p style="font-size:40px;font-weight:800;margin:6px 0" id="y">–</p><p class="not" id="d">Bekleniyor</p><button id="b">Başla</button> <button class="kotu" id="k">Olmuyor</button> <button class="ikinci" id="a">Atla</button></div>'));
+ let f=null;const kapat=()=>{if(f){removeEventListener('deviceorientationabsolute',f);removeEventListener('deviceorientation',f);f=null}};
+ document.getElementById('a').onclick=()=>{kapat();kaydet('pusula','Pusula','skip');sonraki()};
+ document.getElementById('k').onclick=()=>{kapat();kaydet('pusula','Pusula','fail','Yön değişimi algılanmadı');sonraki()};
+ document.getElementById('b').onclick=async(ev)=>{ev.target.disabled=true;const d=document.getElementById('d');
+  try{if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission){const r=await DeviceOrientationEvent.requestPermission();if(r!=='granted'){d.textContent='İzin verilmedi.';return}}}catch(e){}
+  const dilim=new Set();let geldi=false,bitti=false;
+  f=(e)=>{let h=e.webkitCompassHeading;if(h==null&&e.absolute&&e.alpha!=null)h=360-e.alpha;if(h==null)return;geldi=true;
+   document.getElementById('y').textContent=Math.round(h)+'°';dilim.add(Math.floor(h/30)%12);d.textContent='Taranan yön: '+dilim.size+' / 12';
+   if(!bitti&&dilim.size>=9){bitti=true;kapat();kaydet('pusula','Pusula','ok');setTimeout(sonraki,400)}};
+  addEventListener('deviceorientationabsolute',f);addEventListener('deviceorientation',f);
+  setTimeout(()=>{if(!geldi)d.textContent='Pusula verisi gelmedi. Telefonda pusula yoksa ya da tarayıcı vermiyorsa Atla düğmesine basın.'},5000);
+ };
+}});
+
+// Konum (GPS): yalnızca doğruluk kaydedilir, konum gönderilmez
+STEPS.push({run(){
+ app.append($(baslik('Konum (GPS)','Konum izni istenecek. Konumunuz kaydedilmez ve gönderilmez; yalnızca bulunup bulunmadığı ve doğruluğu not edilir. Açık havada daha iyi sonuç verir.')+'<div class="kart"><p class="not" id="d"></p><button id="b">Konumu bul</button> <button class="ikinci" id="a">Atla</button></div>'));
+ document.getElementById('a').onclick=()=>{kaydet('konum','Konum (GPS)','skip');sonraki()};
+ document.getElementById('b').onclick=(ev)=>{const d=document.getElementById('d');ev.target.disabled=true;d.textContent='Konum aranıyor (en fazla 30 saniye)…';
+  if(!navigator.geolocation){kaydet('konum','Konum (GPS)','skip','Tarayıcı konum vermiyor');sonraki();return}
+  navigator.geolocation.getCurrentPosition(p=>{const m=Math.round(p.coords.accuracy);kaydet('konum','Konum (GPS)','ok','Doğruluk ±'+m+' m'+(m>500?' (zayıf; kapalı alanda olabilir)':''));d.textContent='Konum bulundu (±'+m+' m).';setTimeout(sonraki,900)},
+   e=>{if(e.code===1){kaydet('konum','Konum (GPS)','skip','Konum izni verilmedi');d.textContent='Konum izni verilmedi.'}else{kaydet('konum','Konum (GPS)','fail',e.code===3?'Konum bulunamadı (zaman aşımı)':'Konum alınamadı');d.textContent='Konum bulunamadı.'}
+    const b=document.createElement('button');b.textContent='Devam';b.onclick=sonraki;app.append(b)},
+   {enableHighAccuracy:true,timeout:30000,maximumAge:0});
+ };
+}});
+
+// NFC (yalnızca Android Chrome'da tarayıcıdan denenebilir)
+STEPS.push({run(){
+ if(!('NDEFReader' in window)){sonraki();return}
+ app.append($(baslik('NFC','Düğmeye basın, sonra bir NFC kartını (banka kartı, toplu taşıma kartı) telefonun arkasına yaklaştırın. NFC ayarlardan açık olmalı.')+'<div class="kart"><p class="not" id="d"></p><button id="b">Kartı okut</button> <button class="kotu" id="k">Okumuyor</button> <button class="ikinci" id="a">Atla</button></div>'));
+ let iptal=null;const bitir=(r,n)=>{try{iptal&&iptal.abort()}catch(e){}kaydet('nfc','NFC',r,n);sonraki()};
+ document.getElementById('a').onclick=()=>bitir('skip');document.getElementById('k').onclick=()=>bitir('fail','Kart algılanmadı');
+ document.getElementById('b').onclick=async(ev)=>{const d=document.getElementById('d');ev.target.disabled=true;
+  try{iptal=new AbortController();const r=new NDEFReader();await r.scan({signal:iptal.signal});d.textContent='Kartı yaklaştırın…';
+   let tamam=false;const ok=(n)=>{if(tamam)return;tamam=true;d.textContent='Kart algılandı ✓';setTimeout(()=>bitir('ok',n),500)};
+   r.onreading=()=>ok('Kart okundu');r.onreadingerror=()=>ok('Kart algılandı');
+  }catch(e){d.textContent='NFC başlatılamadı ('+e.name+'). NFC kapalı olabilir.';ev.target.disabled=false}
+ };
+}});
+
+// Bağlantı ve ekran: kendiliğinden ölçülür
+STEPS.push({run(){
+ app.append($(baslik('Bağlantı ve ekran','Birkaç saniye içinde kendiliğinden ölçülür.')+'<div class="kart" id="l"><p class="not">Ölçülüyor…</p></div>'));
+ const l=document.getElementById('l'),sat=[];
+ const yaz=()=>{l.innerHTML=sat.map(x=>'<div class="satir"><span>'+x[0]+'</span><span class="sonuc '+x[2]+'">'+x[1]+'</span></div>').join('')};
+ (async()=>{
+  // Ekran yenileme hızı
+  const hz=await new Promise(r=>{let n=0,b=0;const f=(t)=>{if(!b)b=t;n++;if(t-b<1000)requestAnimationFrame(f);else r(Math.round(n*1000/(t-b)))};requestAnimationFrame(f)});
+  const yuvar=[60,90,120,144].reduce((a,c)=>Math.abs(c-hz)<Math.abs(a-hz)?c:a,60);
+  const dpr=devicePixelRatio||1,cozum=Math.round(screen.width*dpr)+'×'+Math.round(screen.height*dpr);
+  kaydet('yenileme','Ekran yenileme hızı','ok','~'+yuvar+' Hz · '+cozum+' piksel');sat.push(['Ekran','~'+yuvar+' Hz · '+cozum,'ok']);yaz();
+  const don=[];if(navigator.hardwareConcurrency)don.push(navigator.hardwareConcurrency+' çekirdek');if(navigator.deviceMemory)don.push('≥'+navigator.deviceMemory+' GB RAM');
+  if(don.length){kaydet('donanim','Donanım bilgisi','ok',don.join(' · '));sat.push(['Donanım',don.join(' · '),'ok']);yaz()}
+  // İnternet
+  const c=navigator.connection||{};
+  try{const t0=performance.now();const r=await fetch(location.href,{cache:'no-store'});await r.text();const ms=Math.round(performance.now()-t0);
+   const tur=c.type==='wifi'?'Wi-Fi':c.type==='cellular'?'mobil veri':(c.effectiveType||'');
+   kaydet('internet','İnternet bağlantısı','ok','Yanıt '+ms+' ms'+(tur?' · '+tur:''));sat.push(['İnternet',ms+' ms'+(tur?' · '+tur:''),'ok'])
+  }catch(e){kaydet('internet','İnternet bağlantısı','fail','Sunucuya ulaşılamadı');sat.push(['İnternet','ulaşılamadı','fail'])}
+  if(c.type==='wifi'){kaydet('wifi','Wi-Fi','ok','Wi-Fi ile bağlı');sat.push(['Wi-Fi','bağlı','ok'])}
+  yaz();
+  // Bluetooth (Android Chrome): donanım var ve açıksa
+  try{if(navigator.bluetooth&&navigator.bluetooth.getAvailability&&await navigator.bluetooth.getAvailability()){kaydet('bluetooth','Bluetooth','ok','Bluetooth açık');sat.push(['Bluetooth','açık','ok']);yaz()}}catch(e){}
+  const b=document.createElement('button');b.textContent='Devam';b.onclick=sonraki;app.append(b);
+ })();
 }});
 
 // Titreşim (yalnızca destekleyen tarayıcı)
@@ -165,9 +279,10 @@ STEPS.push({run(){
 
 // Elle kontrol edilenler
 STEPS.push({run(){
- const liste=[['tuslar','Ses tuşları'],['guc','Güç tuşu'],['biyometrik',ios?'Face ID / Touch ID':'Parmak izi / yüz tanıma'],['yakinlik','Yakınlık sensörü (aramada ekran kararıyor)'],['ahize','Ahize (arama sesi)'],['fener','El feneri'],['sebeke','Şebeke / SIM'],['wifi','Wi-Fi'],['bluetooth','Bluetooth']];
- if(R.titresim&&R.titresim.r==='skip')liste.push(['titresim','Titreşim']);
- if(R.sarj&&R.sarj.r==='skip')liste.push(['sarj','Şarj girişi']);
+ const tum=[['tuslar','Ses tuşları'],['guc','Güç tuşu'],['sessiz',ios?'Sessiz mod düğmesi / Eylem tuşu':'Bildirim / sessiz tuşu'],['biyometrik',ios?'Face ID / Touch ID':'Parmak izi / yüz tanıma'],['yakinlik','Yakınlık sensörü (aramada ekran kararıyor)'],['isik','Otomatik parlaklık (ışık sensörü)'],['ahize','Ahize (arama sesi)'],['arama','Arama yapma ve alma'],['fener','El feneri'],['sebeke','Şebeke / SIM'],['wifi','Wi-Fi'],['bluetooth','Bluetooth'],['nfc',ios?'NFC / Apple Pay':'NFC'],['kablosuz','Kablosuz şarj'],['kulaklik','Kulaklık (kablolu / Bluetooth)'],['titresim','Titreşim'],['sarj','Şarj girişi']];
+ // Sayfada denenip geçen ya da kalan maddeler tekrar sorulmaz; atlananlar ve denenemeyenler sorulur
+ const ancakAtlandiysa=['titresim','sarj'];   // bunlar sayfada denenemediyse sorulur
+ const liste=tum.filter(([k])=>!(R[k]&&R[k].r!=='skip')&&(!ancakAtlandiysa.includes(k)||R[k]));
  const d=$(baslik('Elle kontrol','Bunları tarayıcı deneyemiyor; telefonda kontrol edip işaretleyin. Bakmadıklarınızı boş bırakın.')+'<div class="kart" id="l"></div><div class="kart"><p class="not">Not (isteğe bağlı)</p><textarea id="n" maxlength="500" placeholder="Örn. arka cam çatlak"></textarea></div><button id="g">Sonuçları gönder</button>');app.append(d);
  const l=document.getElementById('l');
  for(const [k,t] of liste){const s=$('<div class="satir"><span>'+t+'</span><span class="secim"><button class="iyi">Geçti</button><button class="kotu">Kaldı</button></span></div>').firstElementChild;

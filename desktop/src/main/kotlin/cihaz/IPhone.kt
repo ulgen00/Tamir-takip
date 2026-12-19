@@ -82,7 +82,11 @@ object IPhone {
         val bat = Plist.parse(Araclar.run("ideviceinfo", "-u", udid, "-q", "com.apple.mobile.battery", "-x", timeoutSec = 10).cikti) as? Map<*, *>
         val ioreg = Plist.parse(Araclar.run("idevicediagnostics", "-u", udid, "ioregentry", "AppleSmartBattery", timeoutSec = 15).cikti)
         val fmip = Plist.parse(Araclar.run("ideviceinfo", "-u", udid, "-q", "com.apple.fmip", "-x", timeoutSec = 10).cikti) as? Map<*, *>
-        return coz(udid, info, disk, bat, ioreg, fmip)
+        // Kurumsal yönetim (MDM): yapılandırma ve yüklü profiller
+        val bulut = Plist.parse(Araclar.run("cihazio-kurulum", "-u", udid, "durum", timeoutSec = 15).cikti) as? Map<*, *>
+        val profiller = Plist.parse(Araclar.run("cihazio-kurulum", "-u", udid, "profiller", timeoutSec = 15).cikti) as? Map<*, *>
+        val d = coz(udid, info, disk, bat, ioreg, fmip)
+        return d.copy(kontroller = Kontrol.iphone(info, bat, ioreg, bulut, profiller))
     }
 
     private fun oku2(udid: String): Cihaz {

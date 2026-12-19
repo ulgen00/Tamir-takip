@@ -675,7 +675,7 @@ async function submitTest(req, env, token) {
   const r = await env.DB.prepare("SELECT expires FROM tests WHERE token = ?").bind(token).first();
   if (!r || r.expires < now()) return fail("Test bağlantısının süresi doldu.", 404);
   const b = await body(req);
-  if (!b || !Array.isArray(b.items) || b.items.length > 40) return fail("Geçersiz sonuç.");
+  if (!b || !Array.isArray(b.items) || b.items.length > 60) return fail("Geçersiz sonuç.");
   const items = b.items.filter((x) => x && TEST_KEYS.test(String(x.k)) && ["ok", "fail", "skip"].includes(x.r))
     .map((x) => ({ k: String(x.k), t: String(x.t ?? "").slice(0, 60), r: x.r, n: String(x.n ?? "").slice(0, 200) }));
   const result = { items, note: String(b.note ?? "").slice(0, 500), device: String(b.device ?? "").slice(0, 80), at: now() };

@@ -7,6 +7,7 @@
  * Kullanım:
  *   cihazio-kurulum [-u UDID] atla ANAHTAR...   SkipSetup listesini yazar (ör. Location Siri Passcode ...)
  *   cihazio-kurulum [-u UDID] durum              Telefondaki yapılandırmayı yazdırır
+ *   cihazio-kurulum [-u UDID] profiller          Yüklü yapılandırma profillerini (MDM) yazdırır
  *   cihazio-kurulum [-u UDID] esles              Eşleşmeyi dener; eski (geçersiz) kayıt varsa silip yeniden eşleşir
  *                                                Çıktı: "ESLESME <adım> <kod>" satırları, son satır TAMAM ya da HATA
  * Çıktı: son satır "TAMAM" ya da "HATA: ..." (çıkış kodu 0 / 1)
@@ -124,6 +125,17 @@ int main(int argc, char **argv) {
 			char *xml = NULL; uint32_t len = 0;
 			if (c) plist_to_xml(c, &xml, &len);
 			printf("%s\nTAMAM\n", xml ? xml : "(yapılandırma yok)");
+			if (xml) plist_mem_free(xml);
+			plist_free(r);
+		}
+	} else if (strcmp(komut, "profiller") == 0) {
+		/* Yüklü yapılandırma profilleri (MDM, kurumsal profiller) */
+		r = istek(tip("GetProfileList"), hata, sizeof hata);
+		if (!r) sonuc = fail(hata, 0);
+		else {
+			char *xml = NULL; uint32_t len = 0;
+			plist_to_xml(r, &xml, &len);
+			printf("%s\nTAMAM\n", xml ? xml : "");
 			if (xml) plist_mem_free(xml);
 			plist_free(r);
 		}

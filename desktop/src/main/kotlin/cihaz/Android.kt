@@ -24,7 +24,16 @@ object Android {
         val acc = sh(id, "dumpsys account 2>/dev/null | grep -c 'type=com.google'").trim().toIntOrNull()
         val imeis = imei(id)
         val size = sh(id, "cat /sys/block/sda/size /sys/block/mmcblk0/size 2>/dev/null").lines().firstNotNullOfOrNull { it.trim().toLongOrNull() }?.times(512)
-        return coz(id, props, bat, cycle, df, acc, imeis, size)
+        val g = Kontrol.AndroidGirdi(
+            props, bat,
+            su = sh(id, "which su 2>/dev/null; ls /system/xbin/su /system/bin/su /sbin/su 2>/dev/null"),
+            sensors = sh(id, "dumpsys sensorservice 2>/dev/null | head -150"),
+            camera = sh(id, "dumpsys media.camera 2>/dev/null | grep -m3 -i 'camera devices'"),
+            getevent = sh(id, "getevent -lp 2>/dev/null", 10),
+            dpm = sh(id, "dpm list-owners 2>/dev/null"),
+            meminfo = sh(id, "grep MemTotal /proc/meminfo"),
+        )
+        return coz(id, props, bat, cycle, df, acc, imeis, size).copy(kontroller = Kontrol.android(g))
     }
 
     /** IMEI: yeni Android'lerde izinsiz okunamıyor; servis çağrısıyla dener, olmazsa boş kalır */

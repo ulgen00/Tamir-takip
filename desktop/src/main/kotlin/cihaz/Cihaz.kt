@@ -17,6 +17,8 @@ data class Cihaz(
     /** Bul (Find My) / Google hesabı (FRP): true açık, false kapalı, null bilinmiyor */
     val kilit: Boolean? = null, val kilitNot: String = "",
     val ekstra: List<Pair<String, String>> = emptyList(),
+    /** Otomatik kontroller (şarj girişi, SIM, modem, MDM, root, sensörler…) */
+    val kontroller: List<TestItem> = emptyList(),
 ) {
     enum class Tur { IPHONE, ANDROID }
     enum class Durum { HAZIR, GUVEN_BEKLIYOR, YETKISIZ, KURTARMA, DFU, BAGLANAMADI }
@@ -31,6 +33,7 @@ data class Cihaz(
         if (aktivasyon.isNotBlank()) items += TestItem("aktivasyon", "Aktivasyon", if (aktivasyon == "Activated") "ok" else "fail", aktivasyonTr(aktivasyon))
         if (depolama.isNotBlank()) items += TestItem("depolama", "Depolama", "ok", depolama + if (bosAlan.isNotBlank()) " (boş $bosAlan)" else "")
         if (surum.isNotBlank()) items += TestItem("surum", "Yazılım", "ok", surum)
+        items += kontroller.filter { k -> items.none { it.k == k.k } }
         val note = listOfNotNull("Kablolu test", seri.takeIf { it.isNotBlank() }?.let { "Seri no $it" }, imei.takeIf { it.isNotBlank() }?.let { "IMEI $it" }).joinToString(" · ")
         return DeviceTest(at, ad, note, items)
     }
