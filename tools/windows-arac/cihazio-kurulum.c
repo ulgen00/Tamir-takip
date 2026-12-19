@@ -15,6 +15,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <libimobiledevice/libimobiledevice.h>
 #include <libimobiledevice/lockdown.h>
 #include <libimobiledevice/property_list_service.h>
@@ -155,6 +156,13 @@ int main(int argc, char **argv) {
 		plist_dict_set_item(cfg, "ConfigurationSource", plist_new_uint(2));
 		if (!plist_dict_get_item(cfg, "IsSupervised")) plist_dict_set_item(cfg, "IsSupervised", plist_new_bool(0));
 		plist_dict_set_item(cfg, "IsMandatory", plist_new_bool(0));
+		/* Apple Configurator'ın hazırlama ayarındaki kurum alanları (yoksa eklenir) */
+		if (!plist_dict_get_item(cfg, "OrganizationName")) plist_dict_set_item(cfg, "OrganizationName", plist_new_string("Cihazio"));
+		if (!plist_dict_get_item(cfg, "OrganizationMagic")) {
+			char m[40]; unsigned int t = (unsigned int)time(NULL);
+			snprintf(m, sizeof m, "%08X-CA2E-4C1D-9A7B-%04X%08X", t, (t >> 7) & 0xFFFF, t ^ 0x5A5A5A5Au);
+			plist_dict_set_item(cfg, "OrganizationMagic", plist_new_string(m));
+		}
 		plist_dict_set_item(cfg, "IsMDMUnremovable", plist_new_bool(0));
 		plist_t req = tip("SetCloudConfiguration");
 		plist_dict_set_item(req, "CloudConfiguration", cfg);

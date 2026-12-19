@@ -129,7 +129,7 @@ object Kurulum {
     class Esles(val ok: Boolean, val mesaj: String, val kayitYenilendi: Boolean)
     /** Eşleşmeyi kontrol eder; eski (geçersiz) kayıt varsa silip yeniden eşleşir */
     /** Aktivasyon olmazsa ayrıntılı tanılama: araçların tam çıktısı masaüstündeki bir dosyaya yazılır, dosya döner */
-    fun tani(udid: String): java.io.File? = runCatching {
+    fun tani(udid: String, atla: Boolean = false): java.io.File? = runCatching {
         val sb = StringBuilder("Cihazio tanılama · ${java.time.LocalDateTime.now()}\n")
         fun ekle(baslik: String, vararg a: String, sn: Long = 60) {
             val r = Araclar.run(a[0], *a.drop(1).toTypedArray(), timeoutSec = sn)
@@ -140,7 +140,13 @@ object Kurulum {
         ekle("Temel bilgi (eşleşmesiz)", "ideviceinfo", "-u", udid, "-s")
         ekle("Eşleşme doğrula", "idevicepair", "-u", udid, "validate")
         ekle("Eşleşme yenile", "cihazio-kurulum", "-u", udid, "esles", sn = 40)
-        ekle("Aktivasyon (ayrıntılı)", "ideviceactivation", "-d", "activate", "-b", "-u", udid, sn = 150)
+        ekle("Aktivasyon durumu", "ideviceactivation", "state", "-u", udid, sn = 20)
+        if (atla) {
+            ekle("Kurulum yardımcısı", "ideviceinfo", "-u", udid, "-q", "com.apple.purplebuddy", "-x")
+            ekle("Telefondaki yapılandırma", "cihazio-kurulum", "-u", udid, "durum", sn = 30)
+            ekle("Ekran atlama", "cihazio-kurulum", "-u", udid, "atla", *secili.toTypedArray(), sn = 30)
+            ekle("Yapılandırma (atlamadan sonra)", "cihazio-kurulum", "-u", udid, "durum", sn = 30)
+        } else ekle("Aktivasyon (ayrıntılı)", "ideviceactivation", "-d", "activate", "-b", "-u", udid, sn = 150)
         val masa = javax.swing.filechooser.FileSystemView.getFileSystemView().homeDirectory.takeIf { it.isDirectory }
             ?: java.io.File(System.getProperty("user.home"))
         java.io.File(masa, "Cihazio-tani.txt").also { it.writeText(sb.toString()) }

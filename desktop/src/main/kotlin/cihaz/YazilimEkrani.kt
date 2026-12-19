@@ -154,7 +154,14 @@ class YazilimDurum {
             catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (e: Exception) { ok = false; ekle(e.message ?: "Hata", Ceviri.Tur.HATA) }
             finally { Yazilim.mesgul = false }
-            if (!iptal) bitti(ok, if (ok) "İşlem tamamlandı" else "İşlem tamamlanamadı", "${d.ad}: " + (satirlar.lastOrNull()?.second?.metin ?: ""))
+            val sonMesaj = satirlar.lastOrNull()?.second?.metin ?: ""
+            // Kurulum atlama olmadıysa ayrıntılı tanılama kaydı (aktivasyon hatasında zaten hazırlanır)
+            if (!ok && !iptal && atlaEt && !sonMesaj.startsWith("Tanılama kaydı")) {
+                adim = "Tanılama kaydı hazırlanıyor"; ekle("Ayrıntılı tanılama kaydı hazırlanıyor", Ceviri.Tur.ADIM)
+                val f = withContext(Dispatchers.IO) { Kurulum.tani(d.id, atla = true) }
+                if (f != null) ekle("Tanılama kaydı masaüstüne kaydedildi: ${f.name} · bu dosyayı gönderin", Ceviri.Tur.UYARI)
+            }
+            if (!iptal) bitti(ok, if (ok) "İşlem tamamlandı" else "İşlem tamamlanamadı", "${d.ad}: $sonMesaj")
             calisiyor = false; ilerleme = null; adimYuzde = null; adim = ""
         }
     }
