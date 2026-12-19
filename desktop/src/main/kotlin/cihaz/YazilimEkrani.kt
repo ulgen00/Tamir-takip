@@ -80,8 +80,15 @@ class YazilimDurum {
     }
 
     /** Başarılıysa true */
-    suspend fun kurulumAdimlari(udid: String, aktiveEt: Boolean, atlaEt: Boolean): Boolean {
+    suspend fun kurulumAdimlari(udid: String, aktiveEt: Boolean, atlaEt: Boolean, bekleDk: Int = 8): Boolean {
         var aktif = false
+        // Telefon tamamen açılana kadar beklenir (yüklemeden hemen sonra servisler birkaç dakika hazır olmayabilir)
+        if (!iptal) {
+            adim = "Telefonun tamamen açılması bekleniyor"
+            ekle("Telefonun tamamen açılması bekleniyor (birkaç dakika sürebilir)", Ceviri.Tur.ADIM)
+            val hazir = withContext(Dispatchers.IO) { Kurulum.hazirBekle(udid, bekleDk) { iptal } }
+            ekle(if (hazir) "Telefon hazır" else "Telefon $bekleDk dakikada hazır olmadı; yine de deneniyor", if (hazir) Ceviri.Tur.BASARI else Ceviri.Tur.UYARI)
+        }
         if (aktiveEt) {
             adim = "Aktivasyon"; genel(0.45)
             val durum = withContext(Dispatchers.IO) { Kurulum.aktifMi(udid) }
@@ -142,13 +149,20 @@ class YazilimDurum {
             }
             val ekranlar = Kurulum.secili
             ekle("${ekranlar.size} kurulum ekranı atlanacak şekilde ayarlanıyor", Ceviri.Tur.ADIM)
-            val c = withContext(Dispatchers.IO) { Kurulum.atla(udid, ekranlar) }
+            var c = withContext(Dispatchers.IO) { Kurulum.atla(udid, ekranlar) }
+            // Telefon ayarı reddetmediyse (zaman aşımı, bağlantı) birkaç kez daha denenir
+            var deneme = 1
+            while (c.sonuc != Kurulum.Sonuc.TAMAM && !c.mesaj.contains("kabul etmedi") && deneme < 5 && !iptal) {
+                ekle(c.mesaj + " · tekrar deneniyor ($deneme)", Ceviri.Tur.UYARI)
+                kotlinx.coroutines.delay(12_000L)
+                withContext(Dispatchers.IO) { Kurulum.hazirBekle(udid, dk = 2) { iptal } }
+                c = withContext(Dispatchers.IO) { Kurulum.atla(udid, ekranlar) }; deneme++
+            }
             ekle(c.mesaj, if (c.sonuc == Kurulum.Sonuc.TAMAM) Ceviri.Tur.BASARI else Ceviri.Tur.HATA)
             if (c.sonuc == Kurulum.Sonuc.TAMAM) {
                 genel(1.0)
-                val r = withContext(Dispatchers.IO) { Kurulum.yenidenBaslat(udid) }
-                if (r.ok) ekle("Ayarın uygulanması için telefon yeniden başlatılıyor. Açılınca yalnızca dil ve bölge gibi birkaç ekran sorulacak.", Ceviri.Tur.BILGI)
-                else ekle("Telefonu bir kez kapatıp açın; açılınca seçilen ekranlar atlanacak.", Ceviri.Tur.BILGI)
+                // Yeniden başlatmaya gerek yok: Kurulum Yardımcısı ayarı akış başlarken okur
+                ekle("Telefonda Merhaba ekranını kaydırıp devam edin; seçilen ekranlar sorulmayacak. (Yine de sorulursa telefonu bir kez kapatıp açın.)", Ceviri.Tur.BILGI)
             } else return false
         }
         return !iptal
@@ -161,7 +175,7 @@ class YazilimDurum {
         isScope.launch {
             Yazilim.mesgul = true
             var ok = true
-            try { ok = kurulumAdimlari(d.id, aktiveEt, atlaEt) }
+            try { ok = kurulumAdimlari(d.id, aktiveEt, atlaEt, bekleDk = 1) }
             catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (e: Exception) { ok = false; ekle(e.message ?: "Hata", Ceviri.Tur.HATA) }
             finally { Yazilim.mesgul = false }

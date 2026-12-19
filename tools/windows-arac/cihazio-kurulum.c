@@ -36,7 +36,8 @@ static plist_t istek(plist_t req, char *hata, size_t n) {
 	property_list_service_error_t e = property_list_service_send_xml_plist(svc, req);
 	plist_free(req);
 	if (e != PROPERTY_LIST_SERVICE_E_SUCCESS) { snprintf(hata, n, "gönderilemedi (%d)", e); return NULL; }
-	e = property_list_service_receive_plist(svc, &res);
+	/* Telefon henüz tam açılmadıysa servis cevap vermeyebilir: sonsuza kadar beklenmez */
+	e = property_list_service_receive_plist_with_timeout(svc, &res, 20000);
 	if (e != PROPERTY_LIST_SERVICE_E_SUCCESS || !res) { snprintf(hata, n, "cevap alınamadı (%d)", e); return NULL; }
 	plist_t st = plist_dict_get_item(res, "Status");
 	const char *s = st ? plist_get_string_ptr(st, NULL) : NULL;

@@ -164,7 +164,25 @@ object Kurulum {
         return Esles(false, "$asama: $neden", yenilendi)
     }
 
-    fun atla(udid: String, ekranlar: Collection<String>): Cevap = atlaCoz(Araclar.run("cihazio-kurulum", "-u", udid, "atla", *ekranlar.toTypedArray(), timeoutSec = 30))
+    fun atla(udid: String, ekranlar: Collection<String>): Cevap = atlaCoz(Araclar.run("cihazio-kurulum", "-u", udid, "atla", *ekranlar.toTypedArray(), timeoutSec = 60))
+
+    /** Telefonun yapılandırma servisi cevap veriyor mu (telefon tamamen açılmış ve eşleşilmiş) */
+    fun servisHazir(udid: String): Boolean =
+        Araclar.run("cihazio-kurulum", "-u", udid, "durum", timeoutSec = 45).let { r -> r.ok && r.cikti.lines().any { it.trim() == "TAMAM" } }
+
+    /**
+     * Yüklemeden sonra telefon USB'de görünse de bir süre daha açılmaya devam eder (servisler hazır değildir).
+     * Servis arka arkaya iki kez cevap verene kadar beklenir (en fazla dk dakika).
+     */
+    fun hazirBekle(udid: String, dk: Int = 8, iptal: () -> Boolean): Boolean {
+        val son = System.currentTimeMillis() + dk * 60_000L
+        var arka = 0
+        while (System.currentTimeMillis() < son && !iptal()) {
+            if (servisHazir(udid)) { if (++arka >= 2) return true; Thread.sleep(5000) }
+            else { arka = 0; Thread.sleep(8000) }
+        }
+        return false
+    }
     fun atlaCoz(r: Araclar.Sonuc): Cevap {
         val t = (r.cikti + "\n" + r.hata).trim()
         return when {
